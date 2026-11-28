@@ -107,7 +107,7 @@
 | 现状 | P0 第四周：`wit-bindgen 0.63.0` 的 MoonBit 后端可用；G1（最小组件）、G2（resource drop）、G3（string/list/record）已通过；G4–G7 与 LS-WASM 草案 world 尚未验证 |
 | 缓解 | 隔离 `backend/wasm`；固定草案 commit/工具版本；可行性门槛 G1–G7；G4 通过前不承诺 LS-WASM 兼容 |
 | 应急 | WASM 保持实验性；先做自定义 core wasm 试验；不阻塞本机版本 |
-| 关联 | [`../design/wasm-strategy.md`](../design/wasm-strategy.md) §8、[`p0-report.md`](p0-report.md) §3 |
+| 关联 | [`../design/wasm-strategy.md`](../design/wasm-strategy.md) §8、[`../records/2026-11-02.md`](../records/2026-11-02.md) §9 |
 
 ### R-09 · MoonBit wasm 运行时与 component 不兼容
 

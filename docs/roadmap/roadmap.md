@@ -24,8 +24,7 @@
 
 ## P0 · 先确认关键环节走得通
 
-> 详细执行计划（做什么 / 参考什么 / 验收标准）：[`p0-plan.md`](p0-plan.md)
-> 阶段报告（环境 / 命令 / 结果 / 五个决定）：[`p0-report.md`](p0-report.md)
+> P0 已收口。实施过程、环境、命令与五个决定见 [`../records/2026-11-02.md`](../records/2026-11-02.md) §7–§9。
 
 ### 目标
 
@@ -370,7 +369,7 @@
 
 ## 相关文档
 
-- P0 详细计划：[`p0-plan.md`](p0-plan.md)
+- P0 实施记录：[`../records/2026-11-02.md`](../records/2026-11-02.md)
 - 任务清单：[`backlog.md`](backlog.md)
 - 风险：[`risks.md`](risks.md)
 - 设计：[`../design/README.md`](../design/README.md)

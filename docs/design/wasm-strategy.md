@@ -370,7 +370,7 @@ node tests/spikes/wasm-component/run.mjs test
 - `string`、`list<u8>`、record 和 `cabi_realloc` 在 10 万字符 / 1 MiB 量级上往返正确；
 - 生成的 component 很小（adder 3.2 KB，codec 19.6 KB），但 jco 转译后的 JS 胶水约 120 KiB。
 
-完整命令、数字和坑见 [`../roadmap/p0-report.md`](../roadmap/p0-report.md) §3。
+完整命令、数字和坑见 [`../records/2026-11-02.md`](../records/2026-11-02.md) §9。
 
 ---
 

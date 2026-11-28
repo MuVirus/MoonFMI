@@ -67,7 +67,7 @@ MoonFMI 的目标是用 MoonBit 构建一套可用的 FMI 工具链，优先级�
 1. [`research/wasm-fmi.md`](research/wasm-fmi.md)
 2. [`design/exporter.md`](design/exporter.md)
 3. [`design/wasm-strategy.md`](design/wasm-strategy.md)
-4. [`roadmap/p0-report.md`](roadmap/p0-report.md) §3（已跑通的 G1–G3 与命令）
+4. [`records/2026-11-02.md`](records/2026-11-02.md) §9（已跑通的 G1–G3 与命令）
 5. [`design/packaging.md`](design/packaging.md)
 
 **准备做验证与测试：**
@@ -78,7 +78,7 @@ MoonFMI 的目标是用 MoonBit 构建一套可用的 FMI 工具链，优先级�
 
 **准备复现或审查已完成的阶段：**
 
-1. [`roadmap/p0-report.md`](roadmap/p0-report.md)
+1. [`records/2026-11-02.md`](records/2026-11-02.md)
 2. [`records/README.md`](records/README.md)
 3. 按日期归档的记录，例如 [`records/2026-10-30.md`](records/2026-10-30.md)
 
@@ -119,7 +119,7 @@ MoonFMI 的目标是用 MoonBit 构建一套可用的 FMI 工具链，优先级�
 | P7 WASM/LS-WASM | ✅ 完成（2026-11-17，实验性） | CS component、浏览器 POC（F-06）、WASM 导出器（F-08） |
 | P8 硬化 | ✅ 首轮完成 | fuzz、性能基线、安全审查、发布清单/SBOM；持续项见 roadmap |
 | FMI-LS-WASM POC | ✅ G1–G7 收口 | component/宿主/浏览器均可运行；全量 SE/ME world 不在范围；见 [`records/2026-11-17-b.md`](records/2026-11-17-b.md) |
-| P0 总结报告 | ✅ 完成 | [`roadmap/p0-report.md`](roadmap/p0-report.md)，五个决定已定 |
+| P0 总结报告 | ✅ 完成 | 原 `roadmap/p0-report.md` 已删除；五个决定见 [`records/2026-11-02.md`](records/2026-11-02.md) §9.8 |
 | CLI 配置层 | ✅ 完成（2026-11-20） | `simulate`/`couple` 支持 `--config`（JSON/INI/dotenv）与 `MOONFMI_` 环境变量；基于第一方库 `moonfig@0.2.5`，见 [`design/config-layer.md`](design/config-layer.md) |
 
 状态图例：✅ 完成，🟡 进行中，⬜ 未开始，⚠️ 有阻塞或待验证。
@@ -221,6 +221,8 @@ tests/
 - 标准升级时，先更新 `standards/` 的随附文件与清单，再更新受影响的 API/模型描述文档，最后更新设计与路线图。
 - 任何设计决策变更，应在 `design/` 对应文档中记录“决策 / 理由 / 替代方案 / 影响”。
 - 每个阶段结束，在 `records/` 新增一份实施记录，写清实际命令、证据、与计划的偏差和遗留问题；记录是历史快照，不回改。
+- **文档删除即定稿**：用户删除的文档或条目不再恢复。若其它文档仍引用它，把引用改到对应的归档记录（`records/`），不要把文件从 git 拉回来。
+- 工作区出现“HEAD 里有、磁盘上没有”的文件时，先确认是不是用户有意删除（对话里有删除要求，或 `records/` 里有记录）；两者都不成立才当作异常处理。
 - 新增外部依赖前，先在 `research/moonbit-ecosystem.md` 中补充评估，避免核心包被不成熟依赖锁死；**并且必须先告知用户**：为什么需要、候选版本与是否最新、许可证、维护状态、替代方案、不引入的后果，得到确认后再改 `moon.mod`。已用依赖的升级同样要先告知。评估结果与当前版本清单写在 `research/moonbit-ecosystem.md` §13。
 - 「可运行证明」放仓库根目录的 [`../examples/`](../examples/README.md)：每个子目录是一个独立的可执行包，只依赖 `src/` 下的公开 API。示例会被 `scripts/check.mbtx` 的 examples 步骤执行，因此文档里的代码不会腐烂；改公开 API 后要同步示例。
 - 路线图中的阶段完成标准应可验证（测试、交叉检查、性能指标），避免“代码写完即完成”。

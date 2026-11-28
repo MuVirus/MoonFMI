@@ -1,7 +1,7 @@
 # 任务 Backlog
 
 > 状态：提案。优先级 P0/P1/P2/P3；规模 S（≤1 天）、M（2–5 天）、L（1–2 周）、XL（>2 周）。依赖用任务 ID 表示。
-> P0 阶段的展开（做什么/参考什么/验收标准）见 [`p0-plan.md`](p0-plan.md)。
+> P0 阶段已收口，展开过程与验收结果见 [`../records/2026-11-02.md`](../records/2026-11-02.md)。
 
 ---
 
@@ -129,7 +129,7 @@
 | F-07 ✅ | WASM FMU 打包/manifest | P2 | M | F-04 | LS-WASM 布局,MoonFMI 校验 |
 | F-08 ✅ | WASM 导出器 | P3 | XL | F-04/E-01 | `export_wasm_fmu` 生成 wit/guest/build.mjs;e2e 构建+Dahlquist 轨迹验证 |
 
-> F-01 / F-03 是 P0 第四周的探针，结论见 [`p0-report.md`](p0-report.md) §3 和 [`../../tests/spikes/wasm-component/`](../../tests/spikes/wasm-component/README.md)。F-02 起进入 P7。
+> F-01 / F-03 是 P0 第四周的探针，结论见 [`../records/2026-11-02.md`](../records/2026-11-02.md) §9 和 [`../../tests/spikes/wasm-component/`](../../tests/spikes/wasm-component/README.md)。F-02 起进入 P7。
 
 ---
 
