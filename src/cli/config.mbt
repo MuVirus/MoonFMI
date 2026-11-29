@@ -102,6 +102,22 @@ fn load_config(path : String?) -> @config.Config raise ConfigLoadError {
 }
 
 ///|
+/// 把错误位置变成消息后缀：`Text` 是行列，`Bytes` 是字节偏移，缺失返回空串。
+
+///|
+fn parse_error_suffix(position : @config.SourcePosition?) -> String {
+  match position {
+    None => ""
+    Some(@config.SourcePosition::Text(line, column)) =>
+      match column {
+        Some(col) => " at line \{line}, column \{col}"
+        None => " at line \{line}"
+      }
+    Some(@config.SourcePosition::Bytes(offset)) => " at byte \{offset}"
+  }
+}
+
+///|
 /// 把 moonfig 的配置错误翻译成 MoonFMI 的错误类型。
 
 ///|
@@ -114,8 +130,10 @@ fn map_config_error(error : @config.ConfigError) -> ConfigLoadError {
       ConfigLoadError::Usage(
         "key '" + path + "': expected " + expected + ", got " + actual,
       )
-    @config.ConfigError::ParseError(message) =>
-      ConfigLoadError::Usage("parse error: " + message)
+    @config.ConfigError::ParseError(message, position) =>
+      ConfigLoadError::Usage(
+        "parse error: " + message + parse_error_suffix(position),
+      )
     @config.ConfigError::MergeConflict(path, left, right) =>
       ConfigLoadError::Usage(
         "merge conflict at '" + path + "': " + left + " vs " + right,

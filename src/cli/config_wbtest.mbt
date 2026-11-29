@@ -326,6 +326,43 @@ test "undecidable config format is a usage error" {
 }
 
 ///|
+/// A config file that parses to no value is a usage error carrying the
+/// position where parsing gave up.
+
+///|
+test "malformed config file is a parse error with a position" {
+  clear_config_env()
+  let path = write_config("p.json", "{\"simulate\": {\"stop_time\": }}")
+  match load_config_error(Some(path)) {
+    Some(ConfigLoadError::Usage(message)) => {
+      assert_true(message.contains("parse error"))
+      assert_true(message.contains("at line"))
+    }
+    _ => assert_true(false)
+  }
+}
+
+///|
+/// The position suffix covers all three shapes a parse error can carry.
+
+///|
+test "parse error suffix formats text and byte positions" {
+  assert_eq(parse_error_suffix(None), "")
+  assert_eq(
+    parse_error_suffix(Some(@config.SourcePosition::Text(3, Some(7)))),
+    " at line 3, column 7",
+  )
+  assert_eq(
+    parse_error_suffix(Some(@config.SourcePosition::Text(3, None))),
+    " at line 3",
+  )
+  assert_eq(
+    parse_error_suffix(Some(@config.SourcePosition::Bytes(42))),
+    " at byte 42",
+  )
+}
+
+///|
 /// Keys outside the simulate and couple sections are not reported: they
 /// belong to other tools that share the MOONFMI_ prefix.
 

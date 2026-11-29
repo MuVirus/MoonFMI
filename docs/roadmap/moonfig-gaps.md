@@ -6,7 +6,7 @@
 >
 > 维护规则：**条目被上游关闭后，即从本文件删除其全部内容**（清单行、逐条说明、临时替代条目一并删掉），不保留"已解决"段落；关闭记录只留在 §5 版本追踪。
 >
-> 当前基准：moonfig **0.2.5**（2026-11-27 13:35 UTC）。本文件只保留开放条目。
+> 当前基准：moonfig **0.3.1**（2026-11-29 13:38 UTC）。本文件只保留开放条目。
 
 ---
 
@@ -27,7 +27,6 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 
 | 编号 | 缺口 | 优先级 | 状态 | 临时替代 | 上游建议 |
 | --- | --- | --- | --- | --- | --- |
-| G-02 | 数组型键只能整体覆盖，没有追加语义 | 中 | 开放 | MoonFMI 在回填阶段自己拼接 | 为列表型键提供 append / union 合并策略 |
 | G-04 | 错误消息不可定制，默认不含来源 | 中 | 开放 | MoonFMI 捕获 `ConfigError` 后用 `origin_of` 重写 | 提供错误消息渲染钩子 / 默认带 origin |
 | G-05 | 校验规则没有"警告"级别 | 中 | 开放 | MoonFMI 用 `snapshot()` 自己比对 | `Rule` 增加 severity 或"只收警告"模式 |
 | G-06 | 没有声明式"选项规格"单一事实来源 | 中 | 开放 | MoonFMI 自建规格表 | 提供可驱动校验与文档的 schema |
@@ -41,19 +40,9 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 
 ## 3. 逐条说明
 
-### G-02 数组型键只能整体覆盖
-
-**现象**：`MergeRule` 只有 `LastWins`（默认）、`FirstWins`、`ByKind`、`Custom`；按键合并语义是"后加入的来源只覆盖先加入来源的同名键"，数组整体替换。
-
-**影响**：配置文件里的 `simulate.set` 与命令行 `--set` 无法合并，只能二选一。MoonFMI 期望列表型选项是**并集**——配置文件给默认输入覆盖，命令行追加。
-
-**临时替代**：配置层只合并标量键；数组型键（`set`、`connect`）在回填阶段由 MoonFMI 自己拼接，顺序为"配置文件在前、命令行在后"。这与字段级回填的整体设计一致，不需要动 moonfig。
-
-**上游建议**：为列表型键提供显式的合并策略（append / union / 按元素去重）。注意 `MergeRule::Custom` 收到的是两个 `Value`，能否按路径区分数组与标量需要确认。
-
 ### G-04 错误消息不可定制，默认不含来源
 
-**现象**：`ConfigError` 的默认文本是英文，例如 `key 'db.host': expected Int, got Str`、`missing key 'db.user': no source provides it`。来源信息不在文本里，要另外用 `origin_of` / `Origin::label` 查。
+**现象**：`ConfigError` 的默认文本是英文，例如 `key 'db.host': expected Int, got Str`、`missing key 'db.user': no source provides it`。来源信息不在文本里，要另外用 `origin_of` / `Origin::label` 查。（0.3.1 新增了 `SourcePosition` 与 `position_of_error`/`Config::position_at`，解析错误可带行列位置，MoonFMI 已在 `parse error` 消息里使用；但默认文本仍不含 origin label，也没有渲染钩子。）
 
 **影响**：MoonFMI 的错误规范要求"带阶段、文件、变量、规则"，且要映射到退出码矩阵。缺文件名的英文消息不满足要求。
 
@@ -121,7 +110,6 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 
 | 上游能力 | 回收 MoonFMI 侧的什么 |
 | --- | --- |
-| G-02 列表合并 | 删掉回填阶段对 `set`/`connect` 的手工拼接，改用 `MergeRule` |
 | G-04 错误渲染 | 删掉 MoonFMI 的 `ConfigError` 包装层，直接用 moonfig 的消息 |
 | G-05 警告级 | 删掉 MoonFMI 用 `snapshot()` 做的未知键比对 |
 | G-06 规格表 | 规格表若上移到 moonfig，MoonFMI 侧改为消费 schema |
@@ -139,6 +127,7 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 | 0.2.3 | 2026-11-20 01:10 UTC | 初版方案的基准；G-01、G-03、G-08 由此发现 |
 | 0.2.4 | 2026-11-20 15:11 UTC | 关闭 G-01（`with_separator`）、G-03（`CliHyphenValues`），两条已按维护规则从本文件删除；G-08 仍开 |
 | 0.2.5 | 2026-11-27 13:35 UTC | 库接口相对 0.2.4 未变（上游只锁定 MoonBit 1.0 工具链并在 README 写明 1.0 要求），台账无新增条目；G-08 仍开 |
+| 0.3.1 | 2026-11-29 13:38 UTC | 关闭 G-02：`MergeStrategy::{Replace, Append, Union}` + `Config::with_strategy` 按路径声明列表合并（Append 先处理的来源在前，Union 拼接后按首次出现去重）。MoonFMI 侧的回填拼接**暂不回收**——`set`/`connect` 的另一端是命令行选项，CLI 值不经 moonfig 来源，收口依赖命令行解析迁到 `CliSource`（`config-layer.md` §5）；G-04 部分推进（`SourcePosition` 只补位置），仍开 |
 
 ---
 

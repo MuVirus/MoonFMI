@@ -484,8 +484,8 @@ import {
 | --- | --- | --- | --- | --- | --- |
 | `Milky2018/xml` | 0.6.1 | 0.6.1 | Apache-2.0 | `src/xml` | 无传递依赖；pull 模式；位置信息完整 |
 | `hustcer/fzip` | 0.8.8 | 0.8.8 | Apache-2.0 | `src/zip` | 无传递依赖；只用来解压，安全策略自写 |
-| `moonbitlang/async` | 0.22.9 | 0.22.9 | Apache-2.0 | `scripts/check.mbtx`（frontmatter 锁定，不进 `moon.mod`） | 官方异步运行时；门禁脚本靠它的 `@process` 派生工具链子进程（仅 native 后端），2026-11-10 发布，Windows 走 IOCP 实现 |
-| `moonbitlang/x` | 0.5.7 | 0.5.9 | Apache-2.0 | `src/xml`（`encoding`）、native 后端与集成测试（`fs`） | 官方实验包，接口可能变；**留在 0.5.7**：0.5.9 是 2026-11-23 之后的新版本，但 `moonfig@0.2.5` 的传递依赖锁在 0.5.7，且本包用到的是 `fs`/`crypto` 这类稳定面；升级另案评估，不夹在这次发布里 |
+| `moonbitlang/async` | 0.22.11 | 0.22.11 | Apache-2.0 | `moon.mod` + `src/cli`（`@process`）、`scripts/*.mbtx`（frontmatter 锁定） | 官方异步运行时；CLI 的崩溃隔离子进程与门禁脚本都靠它的 `@process`（仅 native 后端），0.22.11 于 2026-11-27 发布，Windows 走 IOCP 实现 |
+| `moonbitlang/x` | 0.5.9 | 0.5.9 | Apache-2.0 | `src/xml`（`encoding`）、native 后端与集成测试（`fs`） | 官方实验包，接口可能变；0.5.9（2026-11-23 发布）的 `@fs` 新增同步 File API 均为可加项，`fs`/`crypto` 稳定面无破坏；与 `moonfig@0.3.1` 的传递依赖（x@0.5.9）一起升级 |
 | `tonyfettes/c` | 0.8.0 | 0.8.0 | Apache-2.0 | `src/backend/native`、集成测试 | 传递依赖 `tonyfettes/nat@0.1.2` |
 
 `moonbitlang/core` 随工具链发布，不在 `moon.mod` 里，版本由 `moon` 的版本固定——1.0 里程碑起固定在 `moonc v1.0.0-rc1+3c0520448`（见 §13.4）。
@@ -502,6 +502,8 @@ import {
 **2026-11-20 评估：`MuVirus/moonfig@0.2.4`（第一方自有库）。** 背景：CLI 只有命令行一种输入通道——17 个长选项分散在 6 个手写解析点，没有配置文件入口，环境变量只用于 `doctor` 读 `PATH` 与 `--sandbox` 的子进程标记；实验规格无法存盘、无法进 CI 复现。`moonfig` 是同作者（MuVirus）的 MoonBit 原生配置库，提供多来源合并、类型化提取、来源追踪与校验。版本 0.2.4 经 mooncakes API 核实为最新（2026-11-20 15:11 UTC 发布，未 yanked，build_status success），Apache-2.0，下载量 285，依赖者 0（MoonFMI 将是第一个消费者）；传递依赖仅 `moonbitlang/x@0.5.7`，与本项目已锁版本一致，**不引入新的传递依赖**。0.2.x 相对 0.1.x 是破坏性重构（包路径由 `core/source/*` 改为 `core/format/*`，TOML/YAML/XML/CBOR/serde 拆成独立适配器模块），0.2.4 相对 0.2.3 同样是破坏性变更（环境变量分隔符改为按需开启、`CliSource` 接受负数值），接入须锁 `@0.2.4` 且只用 core 稳定面（`Config`/`Getter`/`Rule`）。替代方案：自研最小配置读取（约 200–300 行），但合并、校验、来源追踪都要重造并与同作者的库分叉。不引入的后果：配置层缺口保留，CLI 取值解析继续分散在 6 处。方案与取舍见 [`../design/config-layer.md`](../design/config-layer.md)，集成过程中发现的库能力缺口与临时替代见 [`../roadmap/moonfig-gaps.md`](../roadmap/moonfig-gaps.md)。关于 §13.3 规则 5（发布不足一个月不进核心路径）：该条针对未审计的第三方包，moonfig 是第一方自有库，风险性质不同——但 0.2.x 当天两次破坏性变更且无依赖者，接入会替上游试错，因此设计按阶段落地并保留行为等价性测试作闸门。
 
 **2026-11-27 评估：`MuVirus/moonfig@0.2.5`（版本升级，用户批准）。** 背景：这次发布要落到 MoonBit 1.0 工具链上（见 §13.4），上游正好在 2026-11-27 发布了"锁定 MoonBit 1.0 发布候选版"的 0.2.5，配置层与工具链基线因此对齐。版本经 mooncakes API 核实为最新（0.2.5，2026-11-27 13:35 UTC 发布，未 yanked，build_status success，`latest_version` = 0.2.5），Apache-2.0，同作者第一方库；传递依赖仍只有 `moonbitlang/x@0.5.7`，与本项目已锁版本一致，**不引入新的传递依赖**。上游 0.2.4 → 0.2.5 的差异只有两笔提交：把 CI 锁到 `1.0.0-rc1+3c0520448` 并在 README 写明 1.0 要求——**库 API 相对 0.2.4 未变**（上一处破坏性变更仍在 0.2.4 的 `with_separator` / `CliHyphenValues`），所以这是零接口改动的升级。替代方案：继续锁 0.2.4（可行，但上游已把 1.0 要求写进 README，两边的工具链基线会对不上）。不升级的后果：配置层仍跑在未声明 MoonBit 1.0 的上游构建上，1.0 的发布说明无法一句话说清工具链基线。
+
+**2026-11-29 已升级：moonfig@0.3.1、async@0.22.11、x@0.5.9 三件套（用户发起）。** 背景：moonfig@0.3.1（2026-11-29 13:38 UTC 发布，未 yanked）带来配置层等了很久的错误定位能力，同时其传递依赖升到 `moonbitlang/x@0.5.9`，解除了 x 锁在 0.5.7 的约束（见上表 0.5.7 的旧备注），async 与 x 顺势一起升。版本均经 mooncakes API 核实为最新、未 yanked，Apache-2.0；无新增传递依赖（moonfig 的依赖面仍只有 x）。API 差异逐包核对 `.mbti`：**唯一破坏性变更**是 core 的 `ConfigError::ParseError(String)` → `ParseError(String, SourcePosition?)`；其余为纯新增（`Config::position_at`/`position_of`、`origin_of_error`/`position_of_error`、`MergeStrategy` 枚举、`Origin::position`，各格式包的 `positions` 查询），async 0.22.9 → 0.22.11 用到的根包/`process`/`stdio`/`fs` 完全一致，x 0.5.7 → 0.5.9 的 `fs`/`crypto` 稳定面无破坏。代码适配只有 `src/cli/config.mbt` 一处：`map_config_error` 匹配新的位置参数，新增 `parse_error_suffix` 把 `Text(行,列?)`/`Bytes(偏移)` 拼进 parse error 消息；`scripts/*.mbtx` 的 frontmatter 版本锁同步升到 0.22.11。`moon info` 的 `.mbti` diff 为空（配置层公开 API 未变）；`moon test` 全量 250 通过（其中 2 个新增测试覆盖 ParseError 映射与位置后缀），native 与 wasm 双目标 `moon check` 通过。升级前 ParseError 路径本就无覆盖，这次补上了。
 
 ### 13.2 计划需要、但生态里没有（或不能用）的能力
 

@@ -15,6 +15,16 @@ ships as `0.9.0` until that gate opens.
 
 ## [Unreleased]
 
+### Changed
+
+- The configuration layer moves to `MuVirus/moonfig@0.3.1`. The one breaking
+  upstream change (`ConfigError::ParseError` now carries a source position) is
+  adapted: parse errors in a config file now name the line and column where
+  parsing gave up (`parse error: … at line 3, column 7`). moonfig 0.3.1 also
+  moves its transitive dependency to `moonbitlang/x@0.5.9`, which unlocks
+  `moonbitlang/x` 0.5.7 → 0.5.9 and `moonbitlang/async` 0.22.9 → 0.22.11 here;
+  neither of those changes any API this project uses.
+
 ## [0.9.0] - 2026-11-27
 
 The `1.0` milestone content — hardening, docs, cross-check standards met —
