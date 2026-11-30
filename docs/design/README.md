@@ -37,20 +37,20 @@
 
 ## 3. 关键决策摘要
 
-| 决策 | 选择 | 理由 | 替代方案 |
-| --- | --- | --- | --- |
-| 标准版本 | FMI 2.0.4 + 3.0.2 | 存量 + 新特性 | 只做 2.0；只做 3.0 |
-| 首个接口 | CS | 主算法简单、覆盖广 | ME |
-| 首个后端 | native | 生态成熟、语料多 | wasm |
-| 解析方式 | 手写类型化解析 + 语义校验 | MoonBit 无 XSD 校验器；错误信息可控 | 运行时 XSD |
-| XSD 用途 | CI 独立对照检查 + 字段参考 | 用来分清样品问题和解析器问题 | 运行时代码生成 |
-| 后端抽象 | trait + 版本分派 | 隔离平台 | 单一万能 API |
-| 字符串 | UTF-8 边界层 | FMI 用 UTF-8，MoonBit 用 UTF-16 | 直接映射 |
-| 布尔 | 按版本分别处理 | FMI 2 `int` vs FMI 3 `bool` | 共用 `Bool` |
-| 结构体 | C shim | 布局/对齐风险 | MoonBit 直接映射 |
-| 导出顺序 | 源码 → WASM → native | MoonBit 不能直接导出动态库 | 先 native |
-| WASM 标准 | FMI-LS-WASM | 唯一标准 component 路径 | 自定义 ABI |
-| CLI 配置层 | moonfig core + 字段级回填 | 零新增传递依赖；补上配置文件与环境变量入口 | 自研最小配置层；全部交给 moonfig `CliSource` |
+| 决策 | 选择 | 理由 | 替代方案 | 证据 |
+| --- | --- | --- | --- | --- |
+| 标准版本 | FMI 2.0.4 + 3.0.2 | 存量 + 新特性 | 只做 2.0；只做 3.0 | [标准总览 §8](../standards/fmi-overview.md)、[交叉检查](../reports/crosscheck.md) |
+| 首个接口 | CS | 主算法简单、覆盖广 | ME | [交叉检查](../reports/crosscheck.md)、[FMPy 对照](../reports/fmpy-comparison.md) |
+| 首个后端 | native | 生态成熟、语料多 | wasm | [标准总览 §8](../standards/fmi-overview.md)、[实施记录 2026-11-24](../records/2026-11-24.md) |
+| 解析方式 | 手写类型化解析 + 语义校验 | MoonBit 无 XSD 校验器；错误信息可控 | 运行时 XSD | [生态调研 §6.4](../research/moonbit-ecosystem.md)、[字段覆盖率](../reports/field-coverage.md) |
+| XSD 用途 | CI 独立对照检查 + 字段参考 | 用来分清样品问题和解析器问题 | 运行时代码生成 | [生态调研 §6.4](../research/moonbit-ecosystem.md)、[XSD 清单](../standards/xsd-inventory.md) |
+| 后端抽象 | trait + 版本分派 | 隔离平台 | 单一万能 API | [实例 trait](../../src/fmi/instance.mbt)、[实施记录 2026-11-15](../records/2026-11-15.md) |
+| 字符串 | UTF-8 边界层 | FMI 用 UTF-8，MoonBit 用 UTF-16 | 直接映射 | [生态调研 §4](../research/moonbit-ecosystem.md) |
+| 布尔 | 按版本分别处理 | FMI 2 `int` vs FMI 3 `bool` | 共用 `Bool` | [生态调研 §5](../research/moonbit-ecosystem.md)、[WASM 研究 §3.7](../research/wasm-fmi.md) |
+| 结构体 | C shim | 布局/对齐风险 | MoonBit 直接映射 | [生态调研 §3.2](../research/moonbit-ecosystem.md) |
+| 导出顺序 | 源码 → WASM → native | MoonBit 不能直接导出动态库 | 先 native | [标准总览 §8](../standards/fmi-overview.md)、[WASM 研究 §5.1](../research/wasm-fmi.md) |
+| WASM 标准 | FMI-LS-WASM | 唯一标准 component 路径 | 自定义 ABI | [WASM 研究 §2.2](../research/wasm-fmi.md)、[实施记录 2026-11-02 §9](../records/2026-11-02.md) |
+| CLI 配置层 | moonfig core + 字段级回填 | 零新增传递依赖；补上配置文件与环境变量入口 | 自研最小配置层；全部交给 moonfig `CliSource` | [生态调研 §13.1](../research/moonbit-ecosystem.md)、[配置层单测](../../src/cli/config_wbtest.mbt) |
 
 > `config-layer.md` 的配置层已实现；S4（命令行解析迁到 `CliSource`）尚未实施。
 

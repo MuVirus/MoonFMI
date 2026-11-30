@@ -139,6 +139,10 @@ pub(open) trait CsInstance {
   fn write_integer(Self, UInt32, Int32) -> Unit raise SimulationError = _
   fn read_boolean(Self, UInt32) -> Bool raise SimulationError = _
   fn write_boolean(Self, UInt32, Bool) -> Unit raise SimulationError = _
+  fn read_string(Self, UInt32) -> String raise SimulationError = _
+  fn write_string(Self, UInt32, String) -> Unit raise SimulationError = _
+  fn read_binary(Self, UInt32) -> Bytes raise SimulationError = _
+  fn write_binary(Self, UInt32, Bytes) -> Unit raise SimulationError = _
   fn finish(Self) -> Unit raise SimulationError
   fn intermediate_update_count(Self) -> Int64 raise SimulationError = _
 }
@@ -159,6 +163,10 @@ pub(open) trait MeInstance {
   fn read_real(Self, UInt32) -> Double raise SimulationError
   fn read_real_values(Self, UInt32, Int32) -> Array[Double] raise SimulationError = _
   fn write_real(Self, UInt32, Double) -> Unit raise SimulationError
+  fn read_string(Self, UInt32) -> String raise SimulationError = _
+  fn write_string(Self, UInt32, String) -> Unit raise SimulationError = _
+  fn read_binary(Self, UInt32) -> Bytes raise SimulationError = _
+  fn write_binary(Self, UInt32, Bytes) -> Unit raise SimulationError = _
   fn finish(Self) -> Unit raise SimulationError
 }
 

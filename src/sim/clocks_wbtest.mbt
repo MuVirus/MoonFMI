@@ -248,8 +248,24 @@ test "clock connection without hooks is rejected" {
   let outcome = run_coupled_simulation(config~) catch {
     error =>
       match error {
-        Config(_) => { times: [], series: [], steps: -1, events: 0, }
-        _ => { times: [], series: [], steps: -2, events: 0, }
+        Config(_) =>
+          {
+            times: [],
+            series: [],
+            string_series: [],
+            binary_series: [],
+            steps: -1,
+            events: 0,
+          }
+        _ =>
+          {
+            times: [],
+            series: [],
+            string_series: [],
+            binary_series: [],
+            steps: -2,
+            events: 0,
+          }
       }
   }
   assert_eq(outcome.steps(), -1)

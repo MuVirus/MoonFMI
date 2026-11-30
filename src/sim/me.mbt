@@ -25,6 +25,10 @@ pub struct MeConfig {
   /// Array outputs to record element by element (FMI 2: consecutive
   /// references; FMI 3: one reference with an element count).
   record_arrays : Array[RecordedArray]
+  /// String outputs to record at every recording point.
+  record_strings : Array[UInt32]
+  /// Binary outputs to record at every recording point.
+  record_binaries : Array[UInt32]
   /// When `Some`, the master runs SE-style clock activation rounds while
   /// in event mode — after the initial event and after every settled
   /// event — and observes the output clocks (FMI 3 clocked partitions,
@@ -61,6 +65,8 @@ pub fn MeConfig::new(
   step_size~ : Double,
   record~ : Array[UInt32],
   record_arrays~ : Array[RecordedArray] = [],
+  record_strings~ : Array[UInt32] = [],
+  record_binaries~ : Array[UInt32] = [],
   clocks~ : ClockScheduling? = None,
   solver~ : MeSolver = Rk4,
   state_count~ : Int32,
@@ -77,6 +83,8 @@ pub fn MeConfig::new(
     step_size,
     record,
     record_arrays,
+    record_strings,
+    record_binaries,
     clocks,
     solver,
     state_count,
@@ -614,6 +622,14 @@ pub fn run_me_simulation(
       series.push([])
     }
   }
+  let string_series : Array[Array[String]] = []
+  for _ in config.record_strings {
+    string_series.push([])
+  }
+  let binary_series : Array[Array[Bytes]] = []
+  for _ in config.record_binaries {
+    binary_series.push([])
+  }
   let record = fn(time) raise @fmi.SimulationError {
     times.push(time)
     for index, value_reference in config.record {
@@ -629,6 +645,12 @@ pub fn run_me_simulation(
         series[offset + index].push(value)
       }
       offset += values.length()
+    }
+    for index, value_reference in config.record_strings {
+      string_series[index].push(instance.read_string(value_reference))
+    }
+    for index, value_reference in config.record_binaries {
+      binary_series[index].push(instance.read_binary(value_reference))
     }
   }
   record(config.start_time)
@@ -925,5 +947,5 @@ pub fn run_me_simulation(
     }
   }
   instance.finish()
-  { times, series, steps, events, }
+  { times, series, string_series, binary_series, steps, events, }
 }

@@ -67,20 +67,60 @@ fn csv_number(text : String) -> Double? {
 }
 
 ///|
-/// Parses MoonFMI's CSV output into (header, numeric rows).
-fn parse_csv(text : String) -> (Array[String], Array[Array[Double]]) {
+/// Split one CSV line into its fields, honouring the RFC 4180 quoting the
+/// recorder uses for String columns: a field may be wrapped in double
+/// quotes, and an inner quote is written twice.
+fn split_csv_line(line : String) -> Array[String] {
+  let chars : Array[Char] = []
+  for ch in line {
+    chars.push(ch)
+  }
+  let cells : Array[String] = []
+  let mut current = StringBuilder()
+  let mut quoted = false
+  let mut index = 0
+  while index < chars.length() {
+    let ch = chars[index]
+    if quoted {
+      if ch == '"' {
+        // A doubled quote inside a quoted field is one literal quote.
+        if index + 1 < chars.length() && chars[index + 1] == '"' {
+          current.write_char('"')
+          index += 2
+          continue
+        }
+        quoted = false
+      } else {
+        current.write_char(ch)
+      }
+    } else if ch == '"' {
+      quoted = true
+    } else if ch == ',' {
+      cells.push(current.to_string())
+      current = StringBuilder()
+    } else {
+      current.write_char(ch)
+    }
+    index += 1
+  }
+  cells.push(current.to_string())
+  cells
+}
+
+///|
+/// Parses MoonFMI's CSV output into (header, numeric rows). A field that
+/// is not a number (a String or a hex Binary column) becomes `None` so
+/// the caller can tell the numeric columns from the others.
+fn parse_csv(text : String) -> (Array[String], Array[Array[Double?]]) {
   let header : Array[String] = []
-  let rows : Array[Array[Double]] = []
+  let rows : Array[Array[Double?]] = []
   let mut first = true
   for line in text.split("\n") {
     let trimmed = line.trim()
     if trimmed.is_empty() {
       continue
     }
-    let cells : Array[String] = []
-    for cell in trimmed.split(",") {
-      cells.push(cell.to_owned())
-    }
+    let cells = split_csv_line(trimmed.to_owned())
     if first {
       for cell in cells {
         header.push(cell)
@@ -88,9 +128,9 @@ fn parse_csv(text : String) -> (Array[String], Array[Array[Double]]) {
       first = false
       continue
     }
-    let numbers : Array[Double] = []
+    let numbers : Array[Double?] = []
     for cell in cells {
-      numbers.push(csv_number(cell).unwrap_or(0.0))
+      numbers.push(csv_number(cell))
     }
     rows.push(numbers)
   }
@@ -98,20 +138,79 @@ fn parse_csv(text : String) -> (Array[String], Array[Array[Double]]) {
 }
 
 ///|
-/// Largest absolute difference over the shared grid; `None` when the shapes
-/// differ (reported as a structural deviation).
-fn max_abs_diff(a : Array[Array[Double]], b : Array[Array[Double]]) -> Double? {
-  if a.length() != b.length() {
+/// The number of leading numeric columns of a CSV run. The recorder
+/// writes the numeric columns first, then the String ones, then the
+/// Binary ones, so the numeric block is a prefix — counting it that way
+/// keeps a String whose text happens to look like a number ("42") out of
+/// the comparison.
+fn numeric_column_count(
+  header : Array[String],
+  rows : Array[Array[Double?]],
+) -> Int32 {
+  if rows.is_empty() {
+    return 0
+  }
+  let mut count = 0
+  let mut index = 0
+  while index < header.length() && index < rows[0].length() {
+    match rows[0][index] {
+      Some(_) => count += 1
+      None => break
+    }
+    index += 1
+  }
+  count
+}
+
+///|
+/// Largest absolute difference over the numeric columns the two runs
+/// share, matched by column name. `None` when the runs have no shared
+/// numeric column or their row counts differ (a structural deviation).
+///
+/// The match is by name on purpose: the FMI 3 model of a pair may
+/// declare channels the FMI 2 model does not (a Binary output, for
+/// instance), and the non-numeric columns carry no trajectory to
+/// compare. Requiring identical shapes would report a deviation where
+/// the numeric trajectories actually agree.
+fn max_abs_diff(
+  old_header : Array[String],
+  old_rows : Array[Array[Double?]],
+  new_header : Array[String],
+  new_rows : Array[Array[Double?]],
+) -> Double? {
+  if old_rows.length() != new_rows.length() {
+    return None
+  }
+  let old_numeric = numeric_column_count(old_header, old_rows)
+  let new_numeric = numeric_column_count(new_header, new_rows)
+  // The comparable columns: numeric in both runs and carrying the same
+  // name.
+  let old_index : Array[Int32] = []
+  let new_index : Array[Int32] = []
+  for column = 0; column < old_numeric; column = column + 1 {
+    for other = 0; other < new_numeric; other = other + 1 {
+      if old_header[column] == new_header[other] {
+        old_index.push(column)
+        new_index.push(other)
+        break
+      }
+    }
+  }
+  if old_index.is_empty() {
     return None
   }
   let mut worst = 0.0
-  for i, row_a in a {
-    let row_b = b[i]
-    if row_a.length() != row_b.length() {
-      return None
-    }
-    for j, value_a in row_a {
-      let delta = (value_a - row_b[j]).abs()
+  for row = 0; row < old_rows.length(); row = row + 1 {
+    for pair, column in old_index {
+      let value_a = match old_rows[row][column] {
+        Some(value) => value
+        None => return None
+      }
+      let value_b = match new_rows[row][new_index[pair]] {
+        Some(value) => value
+        None => return None
+      }
+      let delta = (value_a - value_b).abs()
       if delta > worst {
         worst = delta
       }
@@ -370,6 +469,10 @@ async fn main raise {
   @fs.mkdir(scratch, recursive=true, allow_exist=true) catch { _ => () }
   let samples : Array[SampleResult] = []
   let rows : Array[String] = []
+  // Every skipped combination is collected so the prose below is derived
+  // from the run instead of hardcoded: a hardcoded sentence goes stale as
+  // soon as a backend learns to handle a case it used to skip.
+  let skips : Array[String] = []
   rows.push("| sample | interface | validate | info | simulate (0..1s, h=0.1) |")
   rows.push("| --- | --- | --- | --- | --- |")
   for dir in ["fmi2", "fmi3"] {
@@ -418,6 +521,9 @@ async fn main raise {
           ""
         } else {
           " — " + first_line(output)
+        }
+        if status == "skip" {
+          skips.push("`\{dir}/\{name}` under \{interface}")
         }
         rows.push(
           "| \{dir}/\{name} | \{interface} | \{check(v.exit_code() == 0)} | \{check(i.exit_code() == 0)} | \{status}\{detail} |",
@@ -477,14 +583,14 @@ async fn main raise {
     let new_text = @fs.read_file(new_csv) catch {
       _ => fail("reading \{new_csv} failed")
     }
-    let (_, old_rows) = parse_csv(old_text.text() catch { _ => fail("decoding old csv") })
-    let (_, new_rows) = parse_csv(new_text.text() catch { _ => fail("decoding new csv") })
-    match max_abs_diff(old_rows, new_rows) {
+    let (old_header, old_rows) = parse_csv(old_text.text() catch { _ => fail("decoding old csv") })
+    let (new_header, new_rows) = parse_csv(new_text.text() catch { _ => fail("decoding new csv") })
+    match max_abs_diff(old_header, old_rows, new_header, new_rows) {
       Some(diff) =>
         comparisons.push(
           (model, if diff <= 0.000001 { "match" } else { "deviation" }, Some(diff)),
         )
-      None => comparisons.push((model, "deviation (shape mismatch)", None))
+      None => comparisons.push((model, "deviation (no shared numeric column)", None))
     }
   }
   let report = StringBuilder()
@@ -495,7 +601,19 @@ async fn main raise {
     report.write_string(row)
     report.write_string("\n")
   }
-  report.write_string("\n`skip` means the FMU does not offer that interface or state shape (an\nSE-only model under CS, or an ME run of a stateless model); the P4/P7\nintegration tests cover those directly. `fmi3/Roberts.fmu under CS skips\nbecause the FMU requires FMI 3 intermediate-update capabilities (declares\n`providesIntermediateUpdate/`hasEventMode and returns no component\nwithout them); its ME path runs, and CS support for intermediate-update\nFMUs is future work.\n\n")
+  report.write_string("\n`skip` means the FMU does not offer that interface or state shape (an\nSE-only model under CS, or an ME run of a stateless model); the P4/P7\nintegration tests cover those directly.\n\n")
+  if skips.is_empty() {
+    report.write_string("No combination was skipped in this run.\n\n")
+  } else {
+    report.write_string("Skipped in this run: ")
+    for index, skip in skips {
+      if index > 0 {
+        report.write_string(", ")
+      }
+      report.write_string(skip)
+    }
+    report.write_string(".\n\n")
+  }
   report.write_string("## 2. Cross-version trajectory comparison (FMI 2 vs FMI 3)\n\n")
   report.write_string("| model | verdict | max abs diff |\n| --- | --- | --- |\n")
   for comparison in comparisons {
@@ -506,7 +624,7 @@ async fn main raise {
     }
     report.write_string("| \{model} | \{verdict} | \{diff_text} |\n")
   }
-  report.write_string("\nTolerance: 1e-6. Both versions are driven by the same CS master\n(start 0, stop 1, h = 0.1), so the same model source has to produce the same\ntrajectory.\n")
+  report.write_string("\nTolerance: 1e-6. Both versions are driven by the same CS master\n(start 0, stop 1, h = 0.1), so the same model source has to produce the same\ntrajectory. The comparison matches the numeric columns by name and skips\nthe non-numeric ones (String and Binary outputs), which a version pair\nneed not share.\n")
   // Official fmi-cross-check submission layout (rules v4.1, import side).
   let submissionLines : Array[String] = if @fs.exists("tests/data/manifest.json") {
     generate_submission(

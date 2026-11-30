@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but reinit="true" is set on a variable that is not a
+     continuous state (MD-018). -->
+<fmiModelDescription
+  fmiVersion="2.0"
+  modelName="BadReinit"
+  guid="{md018-bad-01}"
+  numberOfEventIndicators="0">
+  <CoSimulation modelIdentifier="BadReinit"/>
+  <ModelVariables>
+    <ScalarVariable name="time" valueReference="0" causality="independent" variability="continuous">
+      <Real/>
+    </ScalarVariable>
+    <ScalarVariable name="counter" valueReference="1" causality="output" variability="discrete" initial="exact">
+      <Integer start="1" max="10"/>
+    </ScalarVariable>
+    <ScalarVariable name="p" valueReference="2" causality="parameter" variability="fixed" initial="exact">
+      <Real start="0" reinit="true"/>
+    </ScalarVariable>
+  </ModelVariables>
+  <ModelStructure>
+    <Outputs>
+      <Unknown index="2"/>
+    </Outputs>
+  </ModelStructure>
+</fmiModelDescription>

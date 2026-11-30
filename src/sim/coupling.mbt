@@ -951,5 +951,5 @@ pub fn run_coupled_simulation(
   for participant in config.participants {
     participant.instance.finish()
   }
-  { times, series, steps, events: 0, }
+  { times, series, string_series: [], binary_series: [], steps, events: 0, }
 }

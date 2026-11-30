@@ -27,11 +27,9 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 
 | 编号 | 缺口 | 优先级 | 状态 | 临时替代 | 上游建议 |
 | --- | --- | --- | --- | --- | --- |
-| G-04 | 错误消息不可定制，默认不含来源 | 中 | 开放 | MoonFMI 捕获 `ConfigError` 后用 `origin_of` 重写 | 提供错误消息渲染钩子 / 默认带 origin |
 | G-05 | 校验规则没有"警告"级别 | 中 | 开放 | MoonFMI 用 `snapshot()` 自己比对 | `Rule` 增加 severity 或"只收警告"模式 |
 | G-06 | 没有声明式"选项规格"单一事实来源 | 中 | 开放 | MoonFMI 自建规格表 | 提供可驱动校验与文档的 schema |
 | G-07 | 复合字符串数组（`name=value`）无原生支持 | 低 | 开放 | 沿用现有 `split_set_override` / `parse_connect` | 可选的 kv 数组表示 |
-| G-08 | 文档里 "core module" 一词指两样东西 | 低 | 开放 | 无（按实测包依赖图判断） | 统一术语（模块 vs 包） |
 | G-09 | 环境变量无法表达数组型配置 | 低 | 开放 | 数组型选项只支持配置文件与命令行 | 约定型数组变量（如 `NAME_1`、`NAME_2`）或明确声明为设计取舍 |
 
 编号一经分配不再复用；条目关闭后按上面的维护规则删除，编号因此会留下空档，关闭记录见 §5。
@@ -39,16 +37,6 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 ---
 
 ## 3. 逐条说明
-
-### G-04 错误消息不可定制，默认不含来源
-
-**现象**：`ConfigError` 的默认文本是英文，例如 `key 'db.host': expected Int, got Str`、`missing key 'db.user': no source provides it`。来源信息不在文本里，要另外用 `origin_of` / `Origin::label` 查。（0.3.1 新增了 `SourcePosition` 与 `position_of_error`/`Config::position_at`，解析错误可带行列位置，MoonFMI 已在 `parse error` 消息里使用；但默认文本仍不含 origin label，也没有渲染钩子。）
-
-**影响**：MoonFMI 的错误规范要求"带阶段、文件、变量、规则"，且要映射到退出码矩阵。缺文件名的英文消息不满足要求。
-
-**临时替代**：MoonFMI 在配置层捕获 `ConfigError`，用 `origin_of` 取出来源（`file:moonfmi.json` 或 `env:MOONFMI_*`），补上文件路径与键路径，包装成 MoonFMI 自己的错误类型再映射退出码。
-
-**上游建议**：允许调用方提供错误消息渲染函数（formatter 钩子），或至少在默认文本里带上 origin label。
 
 ### G-05 校验规则没有"警告"级别
 
@@ -64,7 +52,7 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 
 **现象**：moonfig 不提供声明式规格。`FromConfig` 要逐字段手写，`Rule` 要逐条手写，文档与帮助文本不在库内。
 
-**影响**：MoonFMI 的 `usage()`、`command_help()`、配置键清单、取值域校验目前分散在 4 处以上；引入配置层后，若各处各写一份，配置键与帮助文本必然漂移。
+**影响**：MoonFMI 的 `usage()`、`command_help()`、配置键清单、取值域校验目前分散在 4 处以上；引入配置层后，若各处各写一份，配置键与帮助文本必然漂移。错误消息的来源标注同理——moonfig 抛出的错误已按 `origin_of_error` 查询带上 `file:` / `env:` 标签，MoonFMI 侧自产的结构与取值域检查（数组元素类型、枚举校验）仍只报键路径，待规格表统一。
 
 **临时替代**：MoonFMI 自己维护一张规格表（键名、类型、默认值、取值域、帮助文本），帮助文本、配置校验、未知键检测、来源追踪全部从它派生；moonfig 只负责"按这张表取值与合并"。规格表是 MoonFMI 自己的代码，不依赖上游。
 
@@ -79,18 +67,6 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 **临时替代**：沿用现有的 `split_set_override` 与 `parse_connect`（已实现且有测试覆盖）。
 
 **上游建议**：可选的低优先级能力——提供 kv 数组的表示与提取（元素按首个分隔符拆分）。
-
-### G-08 文档里 "core module" 一词指两样东西
-
-**现象**：moonfig **模块级**的 README（`modules/moonfig/README.md`，也就是 mooncakes 上发布的那份）仍写着 "This is the core module. It contains the sources, merging, the JSON / INI / .env formats…"，而紧接着的包表里有一个叫 `core` 的包；`file_source`、`env_source`、`cli_source` 是 `core` 的**同级包**，不在 `core` 里面。
-
-（0.2.4 重写了仓库根的 `README.mbt.md`，不再有这句话；但发布到 mooncakes 的模块 README 仍是旧文案，歧义保留在用户实际会看到的地方。）
-
-**影响**：下游容易误以为 `file_source` 属于 `core` 包，或误判哪些包带 IO 依赖——本次核对 MoonFMI 依赖边界时就踩到这个歧义。
-
-**临时替代**：无（MoonFMI 侧按实测的包依赖图判断：`core`、`core/format/*`、`format_detect` 不含 IO；`file_source`、`env_source`、`cli_source` 含）。
-
-**上游建议**：模块级 README 统一术语，把模块称作 "the moonfig module"，包名一律带 `core/` 前缀。
 
 ### G-09 环境变量无法表达数组型配置
 
@@ -110,7 +86,6 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 
 | 上游能力 | 回收 MoonFMI 侧的什么 |
 | --- | --- |
-| G-04 错误渲染 | 删掉 MoonFMI 的 `ConfigError` 包装层，直接用 moonfig 的消息 |
 | G-05 警告级 | 删掉 MoonFMI 用 `snapshot()` 做的未知键比对 |
 | G-06 规格表 | 规格表若上移到 moonfig，MoonFMI 侧改为消费 schema |
 
@@ -127,14 +102,14 @@ moonfig（MuVirus/moonfig）与 MoonFMI 同作者。集成方案见 [`../design/
 | 0.2.3 | 2026-11-20 01:10 UTC | 初版方案的基准；G-01、G-03、G-08 由此发现 |
 | 0.2.4 | 2026-11-20 15:11 UTC | 关闭 G-01（`with_separator`）、G-03（`CliHyphenValues`），两条已按维护规则从本文件删除；G-08 仍开 |
 | 0.2.5 | 2026-11-27 13:35 UTC | 库接口相对 0.2.4 未变（上游只锁定 MoonBit 1.0 工具链并在 README 写明 1.0 要求），台账无新增条目；G-08 仍开 |
-| 0.3.1 | 2026-11-29 13:38 UTC | 关闭 G-02：`MergeStrategy::{Replace, Append, Union}` + `Config::with_strategy` 按路径声明列表合并（Append 先处理的来源在前，Union 拼接后按首次出现去重）。MoonFMI 侧的回填拼接**暂不回收**——`set`/`connect` 的另一端是命令行选项，CLI 值不经 moonfig 来源，收口依赖命令行解析迁到 `CliSource`（`config-layer.md` §5）；G-04 部分推进（`SourcePosition` 只补位置），仍开 |
+| 0.3.1 | 2026-11-29 13:38 UTC | 关闭 G-02：`MergeStrategy::{Replace, Append, Union}` + `Config::with_strategy` 按路径声明列表合并（Append 先处理的来源在前，Union 拼接后按首次出现去重）。MoonFMI 侧的回填拼接**暂不回收**——`set`/`connect` 的另一端是命令行选项，CLI 值不经 moonfig 来源，收口依赖命令行解析迁到 `CliSource`（`config-layer.md` §5）；关闭 G-04：渲染钩子建议被上游决策 #19 否决（错误来源是查询不是文本字段），`origin_of_error` 落地后 MoonFMI 接线完毕——getter 阶段错误附 `file:<路径>` / `env:<变量名>` 来源标签，构建阶段沿用默认文本的文件前缀；关闭 G-08（mooncakes 发布的模块 README 中英文均已统一术语，"the moonfig module"，并注明来源包在 `core` 旁边） |
 
 ---
 
 ## 6. 上游同步节奏
 
 - 本文件是唯一台账，MoonFMI 与 moonfig 两边都以它为准，避免口头约定丢失。
-- 每条缺口按"优先级 → 影响面"排序处理；G-04 优先级最高，因为它直接影响配置层的错误质量。G-02、G-05、G-06 影响的是"好用"而非"能用"。
+- 每条缺口按"优先级 → 影响面"排序处理；当前开放的 G-05、G-06、G-07、G-09 影响的是"好用"而非"能用"。
 - 上游落地后按维护规则从本文件删除该条目，并在 §5 版本追踪里记下关闭它的版本号；同时在 [`../research/moonbit-ecosystem.md`](../research/moonbit-ecosystem.md) §13.1 的依赖记录里同步版本。
 - MoonFMI 侧升级 moonfig 版本时，先看本文件是否有未回收的临时替代，再决定是否升级。
 

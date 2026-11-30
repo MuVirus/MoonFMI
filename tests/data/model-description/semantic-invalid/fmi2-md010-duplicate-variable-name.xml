@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but two <ScalarVariable> elements share the name
+     'counter' (MD-010: variable names must be unique). -->
+<fmiModelDescription
+  fmiVersion="2.0"
+  modelName="DupName"
+  guid="{md010-bad-01}"
+  numberOfEventIndicators="0">
+  <CoSimulation modelIdentifier="DupName"/>
+  <ModelVariables>
+    <ScalarVariable name="time" valueReference="0" causality="independent" variability="continuous">
+      <Real/>
+    </ScalarVariable>
+    <ScalarVariable name="counter" valueReference="1" causality="output" variability="discrete" initial="exact">
+      <Integer start="1" max="10"/>
+    </ScalarVariable>
+    <ScalarVariable name="counter" valueReference="2" causality="local" variability="fixed" initial="calculated">
+      <Integer/>
+    </ScalarVariable>
+  </ModelVariables>
+  <ModelStructure>
+    <Outputs>
+      <Unknown index="2"/>
+    </Outputs>
+  </ModelStructure>
+</fmiModelDescription>

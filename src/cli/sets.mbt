@@ -21,6 +21,7 @@ priv enum SetValueKind {
   UInt64Value(UInt64)
   BoolValue(Bool)
   StrValue(String)
+  BinaryValue(Bytes)
 }
 
 ///|
@@ -76,10 +77,51 @@ fn resolve_set_fmi2(
 }
 
 ///|
+/// One hexadecimal digit as its value (0..15); `None` for anything else.
+fn hex_value(ch : Char) -> Int32? {
+  let code = ch.to_int()
+  if code >= 0x30 && code <= 0x39 {
+    Some(code - 0x30)
+  } else if code >= 0x41 && code <= 0x46 {
+    Some(code - 0x41 + 10)
+  } else if code >= 0x61 && code <= 0x66 {
+    Some(code - 0x61 + 10)
+  } else {
+    None
+  }
+}
+
+///|
+/// Parse a hexadecimal byte string — two digits per byte, upper or lower
+/// case — into the bytes it spells. `None` for an odd length or a
+/// non-hexadecimal digit. This is the same spelling the recorder writes
+/// for Binary outputs, so a recorded value can be fed back in.
+fn parse_set_binary(text : String) -> Bytes? {
+  let digits : Array[Char] = []
+  for ch in text {
+    digits.push(ch)
+  }
+  if digits.length() % 2 != 0 {
+    return None
+  }
+  let buffer : Array[Byte] = []
+  let mut index = 0
+  while index < digits.length() {
+    match (hex_value(digits[index]), hex_value(digits[index + 1])) {
+      (Some(high), Some(low)) => buffer.push(((high << 4) | low).to_byte())
+      _ => return None
+    }
+    index += 2
+  }
+  Some(Bytes::from_array(buffer))
+}
+
+///|
 /// Resolve a `--set` operand against an FMI 3 typed model description.
 /// Every numeric kind the binding layer can write is settable (Float32
 /// rides Double, Int8/UInt8/Int16/UInt16/Int32 and enumerations ride
-/// Int32); Binary and Clock have no scalar `--set` form.
+/// Int32); Binary is settable as a hexadecimal byte string. Clock has no
+/// scalar `--set` form.
 fn resolve_set_fmi3(
   model : @schema.Fmi3ModelDescription,
   name : String,
@@ -114,9 +156,10 @@ fn resolve_set_fmi3(
           UInt64 => Some(SetPayloadKind::UInt64)
           Boolean => Some(SetPayloadKind::Bool)
           Str => Some(SetPayloadKind::Str)
-          Binary | Clock => None
+          Binary => Some(SetPayloadKind::Binary)
+          Clock => None
         },
-        "Float32, Float64, Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Boolean, String or Enumeration",
+        "Float32, Float64, Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Boolean, String, Binary or Enumeration",
       )
     }
   }
@@ -138,6 +181,7 @@ priv enum SetPayloadKind {
   UInt64
   Bool
   Str
+  Binary
 }
 
 ///|
@@ -257,6 +301,18 @@ fn resolve_set_common(
               )
           }
         Str => StrValue(raw)
+        Binary =>
+          match parse_set_binary(raw) {
+            Some(parsed) => BinaryValue(parsed)
+            None =>
+              return Err(
+                "'" +
+                raw +
+                "' is not a hexadecimal byte string for '" +
+                name +
+                "' (expected two hex digits per byte)",
+              )
+          }
       }
       Ok({ value_reference, value, })
     }
@@ -284,7 +340,8 @@ fn apply_sets_fmi2(
         | UInt16Value(_)
         | UInt32Value(_)
         | Int64Value(_)
-        | UInt64Value(_) =>
+        | UInt64Value(_)
+        | BinaryValue(_) =>
           abort("FMI 2 --set resolution cannot produce this value kind")
         Int32Value(value) => {
           instance.set_integer_one(entry.value_reference, value)
@@ -365,6 +422,10 @@ fn apply_sets_fmi3(
         }
         StrValue(value) => {
           instance.set_string_one(entry.value_reference, value)
+          None
+        }
+        BinaryValue(value) => {
+          instance.set_binary_one(entry.value_reference, value)
           None
         }
       }

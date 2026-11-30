@@ -142,6 +142,37 @@ test "overlong attribute values are rejected before they are exposed" {
 }
 
 ///|
+test "elements with too many attributes are rejected" {
+  let mut document = "<element"
+  for index in 0..<3 {
+    document = document + " a" + index.to_string() + "=\"value\""
+  }
+  document = document + "/>"
+  let observed = try {
+    let _ = XmlReader::new(document, limits=XmlLimits::new(max_attributes=2)).read_events()
+    None
+  } catch {
+    LimitExceeded(message~, line~, column~) => Some((message, line, column))
+    _ => None
+  }
+  assert_true(observed is Some(_))
+  let (message, line, column) = observed.unwrap()
+  assert_eq(message, "XML element has too many attributes")
+  assert_eq(line, 1)
+  assert_eq(column, 1)
+  // The limit itself is still accepted: the check is `> max_attributes`.
+  let events = XmlReader::new(
+    "<element a=\"1\" b=\"2\"/>",
+    limits=XmlLimits::new(max_attributes=2),
+  ).read_events()
+  let root = match events[0] {
+    Empty(element) => element
+    _ => abort("expected a self-closing element")
+  }
+  assert_eq(root.attributes().length(), 2)
+}
+
+///|
 test "oversized documents are rejected before parsing" {
   let observed = try {
     let _ = XmlReader::new("x".repeat(100), limits=XmlLimits::new(max_bytes=32))

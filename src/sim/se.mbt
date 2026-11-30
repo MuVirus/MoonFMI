@@ -235,7 +235,14 @@ pub fn run_se_simulation(
   record_values()
   instance.finish()
   let steps : Int32 = times.length() - 1
-  { times, series, steps, events: activations, }
+  {
+    times,
+    series,
+    string_series: [],
+    binary_series: [],
+    steps,
+    events: activations,
+  }
 }
 
 ///|

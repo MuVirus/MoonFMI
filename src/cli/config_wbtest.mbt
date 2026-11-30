@@ -300,6 +300,44 @@ test "wrong value type in the config is rejected" {
 }
 
 ///|
+/// A getter-phase error names the file the offending value came from,
+/// via moonfig's `origin_of_error` lookup.
+
+///|
+test "wrong value type carries the file origin" {
+  clear_config_env()
+  let path = write_config(
+    "k2.json", "{\"simulate\": {\"stop_time\": \"soon\"}}",
+  )
+  match read_simulate_error(path) {
+    Some(ConfigLoadError::Usage(message)) => {
+      assert_true(message.contains("simulate.stop_time"))
+      assert_true(message.contains(" (from file:" + path + ")"))
+    }
+    _ => assert_true(false)
+  }
+}
+
+///|
+/// When the environment provides the offending value, the message names
+/// the environment variable instead of the file.
+
+///|
+test "env-provided value error carries the env origin" {
+  clear_config_env()
+  let path = write_config("k3.json", "{\"simulate\": {\"stop_time\": 1.0}}")
+  @env.set_env_var("MOONFMI_SIMULATE__STOP_TIME", "soon")
+  match read_simulate_error(path) {
+    Some(ConfigLoadError::Usage(message)) => {
+      assert_true(message.contains("simulate.stop_time"))
+      assert_true(message.contains(" (from env:MOONFMI_SIMULATE__STOP_TIME)"))
+    }
+    _ => assert_true(false)
+  }
+  @env.unset_env_var("MOONFMI_SIMULATE__STOP_TIME")
+}
+
+///|
 /// A missing config file is an I/O error, not a usage error.
 
 ///|

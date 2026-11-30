@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but the enumeration 'Mode' defines the value 0 twice
+     (MD-054: enumeration item values must be unique). -->
+<fmiModelDescription
+  fmiVersion="2.0"
+  modelName="DupEnumValue"
+  guid="{md054-bad-01}"
+  numberOfEventIndicators="0">
+  <CoSimulation modelIdentifier="DupEnumValue"/>
+  <TypeDefinitions>
+    <SimpleType name="Mode">
+      <Enumeration>
+        <Item name="Off" value="0"/>
+        <Item name="On" value="0"/>
+      </Enumeration>
+    </SimpleType>
+  </TypeDefinitions>
+  <ModelVariables>
+    <ScalarVariable name="time" valueReference="0" causality="independent" variability="continuous">
+      <Real/>
+    </ScalarVariable>
+    <ScalarVariable name="counter" valueReference="1" causality="output" variability="discrete" initial="exact">
+      <Integer start="1" max="10"/>
+    </ScalarVariable>
+  </ModelVariables>
+  <ModelStructure>
+    <Outputs>
+      <Unknown index="2"/>
+    </Outputs>
+  </ModelStructure>
+</fmiModelDescription>

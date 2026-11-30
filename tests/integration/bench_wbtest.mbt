@@ -111,7 +111,10 @@ fn bench_parse_validate() -> UInt64 {
 ///|
 fn bench_zip_dahlquist() -> UInt64 {
   let data = @fs.read_file_to_bytes("tests/data/.cache/fmi2/Dahlquist.fmu") catch {
-    _ => abort("fetch the corpus first: node tests/data/fetch-fmus.mjs")
+    _ =>
+      abort(
+        "fetch the corpus first: moon run tests/data/fetch-fmus.mbtx --target native",
+      )
   }
   let start = @env.now()
   let archive = @zip.ZipArchive::open(data) catch {

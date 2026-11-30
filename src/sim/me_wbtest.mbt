@@ -21,6 +21,15 @@ struct MockMe {
   mut initial_done : Bool
   mut settles : Int32
   mut reinits : Int32
+  /// Nominal of the continuous state the FMU reports. The master uses it to
+  /// scale the adaptive error estimate, so a changed nominal changes how
+  /// large a step the integrator accepts.
+  mut nominal : Double
+  /// Nominal the FMU starts reporting once a mid-run event settles.
+  nominal_after_event : Double?
+  /// Every nominal the FMU handed out, in call order: index 0 is the initial
+  /// read, the later entries are the re-reads after each event settlement.
+  nominals_served : Array[Double]
   /// Derivative evaluations performed by this mock (test instrumentation).
   mut deriv_evals : Int32
   /// Scheduled time events in rising order. Every settled event reports
@@ -43,6 +52,8 @@ fn MockMe::make(
   demand_iterations~ : Int32 = 0,
   terminate_at_event~ : Bool = false,
   time_events~ : Array[Double] = [],
+  nominal_after_event? : Double,
+  nominal~ : Double = 1.0,
 ) -> MockMe {
   {
     state: 0.0,
@@ -56,6 +67,9 @@ fn MockMe::make(
     initial_done: false,
     settles: 0,
     reinits: 0,
+    nominal,
+    nominal_after_event,
+    nominals_served: [],
     deriv_evals: 0,
     time_events,
     time_event_index: 0,
@@ -118,10 +132,11 @@ impl @fmi.MeInstance for MockMe with fn get_event_indicators(self, indicators) {
 
 ///|
 impl @fmi.MeInstance for MockMe with fn get_nominals_of_continuous_states(
-  _self,
+  self,
   nominals,
 ) {
-  nominals[0] = 1.0
+  nominals[0] = self.nominal
+  self.nominals_served.push(self.nominal)
 }
 
 ///|
@@ -165,6 +180,13 @@ impl @fmi.MeInstance for MockMe with fn new_discrete_states(self) {
         self.state = value
         self.reinits += 1
       }
+      None => ()
+    }
+    // A mid-run event may also change the nominal of the continuous state.
+    // The master re-reads the nominals right after the settlement, so the
+    // new value has to be in place before this call returns.
+    match self.nominal_after_event {
+      Some(value) => self.nominal = value
       None => ()
     }
   }
@@ -349,7 +371,14 @@ test "me event iteration limit aborts the run" {
         error.message().contains("event iteration limit"),
         msg="unexpected message: \{error.message()}",
       )
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_eq(result.steps(), -1)
@@ -386,10 +415,42 @@ fn me_config_rejected(mock : MockMe, config : MeConfig) -> Bool {
   let result = run_me_simulation(mock, config~) catch {
     error =>
       match error {
-        Config(_) => { times: [], series: [], steps: -1, events: 0, }
-        Timeout(_) => { times: [], series: [], steps: -2, events: 0, }
-        FmiCall(..) => { times: [], series: [], steps: -2, events: 0, }
-        Discarded(..) => { times: [], series: [], steps: -2, events: 0, }
+        Config(_) =>
+          {
+            times: [],
+            series: [],
+            string_series: [],
+            binary_series: [],
+            steps: -1,
+            events: 0,
+          }
+        Timeout(_) =>
+          {
+            times: [],
+            series: [],
+            string_series: [],
+            binary_series: [],
+            steps: -2,
+            events: 0,
+          }
+        FmiCall(..) =>
+          {
+            times: [],
+            series: [],
+            string_series: [],
+            binary_series: [],
+            steps: -2,
+            events: 0,
+          }
+        Discarded(..) =>
+          {
+            times: [],
+            series: [],
+            string_series: [],
+            binary_series: [],
+            steps: -2,
+            events: 0,
+          }
       }
   }
   result.steps() == -1
@@ -486,6 +547,80 @@ test "me adaptive locates the event and keeps integrating after it" {
   assert_true(
     close(result.series()[0][last], -4.0, 0.000000001),
     msg="x(2)=\{result.series()[0][last]} vs -4",
+  )
+}
+
+///|
+/// The FMU may change the nominal of its continuous state at an event
+/// (FMI 2: `nominalsOfContinuousStatesChanged`). The master re-reads the
+/// nominals after every settlement and uses them to scale the adaptive
+/// error estimate, so a larger nominal widens the error scale and lets the
+/// integrator accept larger steps. Two runs of the same model — one where
+/// the nominal changes at the event, one where it stays — must therefore
+/// differ in both what the FMU handed out and how much work the integrator
+/// did.
+test "me picks up a nominal the FMU changes at an event" {
+  let config = MeConfig::new(
+    start_time=0.0,
+    stop_time=2.0,
+    step_size=0.1,
+    record=[1U],
+    solver=Rk4,
+    state_count=1,
+    event_indicator_count=1,
+    adaptive=true,
+    tolerance=0.000001,
+  )
+  // Run A: the nominal stays at 1.0 for the whole run.
+  let stable = MockMe::make(
+    derivative_kind=0,
+    indicator_count=1,
+    reinit_value=-5.0,
+  )
+  stable.state = 1.0
+  let stable_result = run_me_simulation(stable, config~)
+  // Run B: the same model, but the FMU reports nominal 1000.0 from the
+  // mid-run event onwards.
+  let changed = MockMe::make(
+    derivative_kind=0,
+    indicator_count=1,
+    reinit_value=-5.0,
+    nominal_after_event=1000.0,
+  )
+  changed.state = 1.0
+  let changed_result = run_me_simulation(changed, config~)
+  // Both runs saw the event and the state reinitialization.
+  assert_eq(stable.reinits, 1)
+  assert_eq(changed.reinits, 1)
+  assert_eq(stable_result.events(), 1)
+  assert_eq(changed_result.events(), 1)
+  // The master re-read the nominals after the settlement: the first entry
+  // is the initial read, the last one is the post-event re-read. The
+  // initial event settlement happens before the master enters continuous
+  // time mode, so it does not add a read of its own.
+  assert_eq(stable.nominals_served.length(), 2)
+  assert_eq(changed.nominals_served.length(), 2)
+  assert_true(
+    close(stable.nominals_served[0], 1.0, 0.000000001),
+    msg="initial nominal=\{stable.nominals_served[0]}",
+  )
+  assert_true(
+    close(stable.nominals_served[1], 1.0, 0.000000001),
+    msg="unchanged nominal=\{stable.nominals_served[1]}",
+  )
+  assert_true(
+    close(changed.nominals_served[0], 1.0, 0.000000001),
+    msg="initial nominal=\{changed.nominals_served[0]}",
+  )
+  assert_true(
+    close(changed.nominals_served[1], 1000.0, 0.000000001),
+    msg="post-event nominal=\{changed.nominals_served[1]}",
+  )
+  // The new nominal widened the error scale, so the integrator accepted
+  // larger steps and needed fewer derivative evaluations.
+  assert_true(
+    changed.deriv_evals < stable.deriv_evals,
+    msg="changed=\{changed.deriv_evals} vs stable=\{stable.deriv_evals}",
   )
 }
 

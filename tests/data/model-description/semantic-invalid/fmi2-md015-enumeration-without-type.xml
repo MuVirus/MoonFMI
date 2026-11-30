@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but an <Enumeration> variable does not declare the
+     declaredType naming its enumeration type (MD-015). -->
+<fmiModelDescription
+  fmiVersion="2.0"
+  modelName="NoEnumType"
+  guid="{md015-bad-01}"
+  numberOfEventIndicators="0">
+  <CoSimulation modelIdentifier="NoEnumType"/>
+  <ModelVariables>
+    <ScalarVariable name="time" valueReference="0" causality="independent" variability="continuous">
+      <Real/>
+    </ScalarVariable>
+    <ScalarVariable name="counter" valueReference="1" causality="output" variability="discrete" initial="exact">
+      <Integer start="1" max="10"/>
+    </ScalarVariable>
+    <ScalarVariable name="mode" valueReference="2" causality="local" variability="discrete" initial="calculated">
+      <Enumeration/>
+    </ScalarVariable>
+  </ModelVariables>
+  <ModelStructure>
+    <Outputs>
+      <Unknown index="2"/>
+    </Outputs>
+  </ModelStructure>
+</fmiModelDescription>

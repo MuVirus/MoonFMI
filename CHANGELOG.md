@@ -15,6 +15,56 @@ ships as `0.9.0` until that gate opens.
 
 ## [Unreleased]
 
+### Added
+
+- The FMI 3 non-Real channels now reach the top of the stack. `CsInstance`
+  and `MeInstance` gained `read_string` / `write_string` and
+  `read_binary` / `write_binary` (the FMI 2 backends implement the String
+  pair — FMI 2 has no Binary type), and `SimulationResult` carries
+  `string_series` / `binary_series` next to the numeric `series`.
+  `CsConfig` and `MeConfig` take `record_strings` / `record_binaries`, so
+  `moonfmi simulate` records a model's String and Binary outputs into the
+  CSV: strings as quoted fields (RFC 4180), binaries as lowercase hex.
+  The `moonfmi.simulate/v1` summary names the two channels in the new
+  optional `stringOutputs` / `binaryOutputs` fields (added, never changed).
+- `moonfmi simulate --set` accepts an FMI 3 Binary input as a hexadecimal
+  byte string — two hex digits per byte, the same spelling the recorder
+  writes, so a recorded value can be fed back in unchanged. A value that
+  is not a hexadecimal byte string is rejected like any other malformed
+  `--set` operand.
+- The black-box corpus matrix drives more of the official Reference-FMUs:
+  the FMI 2 Feedthrough and Dahlquist and the FMI 3 Feedthrough,
+  StateSpace and Roberts now run through the public API, so five of the
+  thirteen cached samples are exercised black-box across the FMI 2 / FMI 3
+  × CS / ME quadrants (up from three samples).
+
+### Fixed
+
+- The cross-check script's CSV reader did not understand the quoted
+  String columns and its trajectory comparison demanded that both
+  versions of a model produced the same set of columns. With the String
+  and Binary channels recorded, the FMI 2 and FMI 3 Feedthrough runs no
+  longer had the same shape and the comparison reported a deviation
+  where the numeric trajectories actually agree. The reader now parses
+  RFC 4180 quoted fields, and the comparison matches the numeric columns
+  by name and skips the non-numeric ones.
+- `docs/reports/crosscheck.md` no longer contradicts itself: the paragraph
+  under the corpus matrix claimed that the FMI 3 Roberts FMU skips under
+  co-simulation and that intermediate-update FMUs are future work, while
+  the table right above it recorded a pass. The prose is now generated from
+  the run instead of hardcoded, so it cannot drift from the table again.
+- The README "known limits" sections claimed that Model Exchange integrates
+  with fixed-step Euler or classic RK4 only and that adaptive step control
+  is out of scope. The library has shipped an adaptive RKF45 mode
+  (`MeConfig.adaptive`) since 0.7.0 and the design document documents it;
+  the READMEs now say so and point out that the `moonfmi --solver` flag
+  still only exposes `euler` and `rk4`.
+- The rule catalogue in `docs/standards/model-description.md` recorded
+  MD-019 as `error` only. The rule has two severities — an error on a
+  non-input variable, a warning when an FMI 2 model declares
+  `canHandleMultipleSetPerTimeInstant` without a `<ModelExchange>`
+  interface — and the table and the known-gaps section now say so.
+
 ### Changed
 
 - The configuration layer moves to `MuVirus/moonfig@0.3.1`. The one breaking

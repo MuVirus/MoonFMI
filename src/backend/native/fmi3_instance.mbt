@@ -383,6 +383,56 @@ pub impl @fmi.CsInstance for Fmi3Instance with fn write_boolean(
 }
 
 ///|
+/// Typed String signal access over the existing `fmi3GetString` /
+/// `fmi3SetString` channels.
+pub impl @fmi.CsInstance for Fmi3Instance with fn read_string(
+  self,
+  value_reference,
+) {
+  Fmi3Instance::get_string_one(self, value_reference) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi3GetString", detail=error.message())
+  }
+}
+
+///|
+pub impl @fmi.CsInstance for Fmi3Instance with fn write_string(
+  self,
+  value_reference,
+  value,
+) {
+  Fmi3Instance::set_string_one(self, value_reference, value) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi3SetString", detail=error.message())
+  }
+}
+
+///|
+/// Typed Binary signal access over the existing `fmi3GetBinary` /
+/// `fmi3SetBinary` channels (FMI 3 only — FMI 2 has no Binary type).
+pub impl @fmi.CsInstance for Fmi3Instance with fn read_binary(
+  self,
+  value_reference,
+) {
+  Fmi3Instance::get_binary_one(self, value_reference) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi3GetBinary", detail=error.message())
+  }
+}
+
+///|
+pub impl @fmi.CsInstance for Fmi3Instance with fn write_binary(
+  self,
+  value_reference,
+  value,
+) {
+  Fmi3Instance::set_binary_one(self, value_reference, value) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi3SetBinary", detail=error.message())
+  }
+}
+
+///|
 /// `Fmi3Instance` as a model-exchange `MeInstance` (task C-18). The
 /// operations map one to one onto the FMI 3 continuous-time functions.
 pub impl @fmi.MeInstance for Fmi3Instance with fn setup_experiment(
@@ -585,6 +635,56 @@ pub impl @fmi.MeInstance for Fmi3Instance with fn finish(self) {
   Fmi3Instance::terminate(self) catch {
     error =>
       raise @fmi.FmiCall(operation="fmi3Terminate", detail=error.message())
+  }
+}
+
+///|
+/// Typed String signal access over the existing `fmi3GetString` /
+/// `fmi3SetString` channels.
+pub impl @fmi.MeInstance for Fmi3Instance with fn read_string(
+  self,
+  value_reference,
+) {
+  Fmi3Instance::get_string_one(self, value_reference) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi3GetString", detail=error.message())
+  }
+}
+
+///|
+pub impl @fmi.MeInstance for Fmi3Instance with fn write_string(
+  self,
+  value_reference,
+  value,
+) {
+  Fmi3Instance::set_string_one(self, value_reference, value) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi3SetString", detail=error.message())
+  }
+}
+
+///|
+/// Typed Binary signal access over the existing `fmi3GetBinary` /
+/// `fmi3SetBinary` channels (FMI 3 only — FMI 2 has no Binary type).
+pub impl @fmi.MeInstance for Fmi3Instance with fn read_binary(
+  self,
+  value_reference,
+) {
+  Fmi3Instance::get_binary_one(self, value_reference) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi3GetBinary", detail=error.message())
+  }
+}
+
+///|
+pub impl @fmi.MeInstance for Fmi3Instance with fn write_binary(
+  self,
+  value_reference,
+  value,
+) {
+  Fmi3Instance::set_binary_one(self, value_reference, value) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi3SetBinary", detail=error.message())
   }
 }
 

@@ -14,3 +14,4 @@ README 面向使用者：能做什么、怎么开始。设计取舍不写在这�
 - 文档区先链 `docs/AGENTS.md`（本仓库的文档入口）；完整任务步骤放 `docs/` 的对应文档，README 只给链接和一两句结论。
 - 代码块标语言。片段用 `moonbit nocheck`，不参与校验；需要保证能跑的例子放 `///` 注释的 `mbt check` 里。
 - 不搬运 `moon doc` 能生成的 API 清单，不写内部架构宣言和开发约定。
+- 结构由 [`scripts/check-readme.mbtx`](../../../../scripts/check-readme.mbtx) 检查（`moon run scripts/check-readme.mbtx --target native`）：中英标题一一对应、功能 3–6 条、代码块标语言、相对链接可解析。增删或改名小节时，同步脚本里的标题映射。

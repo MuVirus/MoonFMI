@@ -203,7 +203,7 @@
 | R-03 ✅ | 数组 get 泛化（10 数值类 n_values）+ 数组记录器（FMI 2 连续 VR / FMI 3 nValues）+ CLI `name[i]` 列 | P1 | L | StateSpace y[1..3] 端到端 |
 | R-04 ✅ | CS/ME 时钟调度（SE 轮次提炼为 `run_clock_rounds`；CS 通信点 / ME 事件模式插入；CS do_step 消费 nextEventTime） | P1 | L | mock 白盒全覆盖；SE 集成时间线不变 |
 | R-05 ✅ | couple 跨 FMU 时钟连线（SignalType::Clock + ParticipantClocks） | P2 | M | mock 连线时序 + 缺 hooks 拒绝 |
-| R-06 ✅ | MD-007/MD-052 发自身码 + 46 条规则正例矩阵 | P1 | M | 数据驱动矩阵测试；反例 44/44 |
+| R-06 ✅ | MD-007/MD-052 发自身码 + 46 条规则正例矩阵 | P1 | M | 数据驱动矩阵测试；反例 46/46 |
 | R-07 ✅ | Stair（fmi2/fmi3 CS）+ Roberts（fmi3 ME）集成测试 | P2 | S | 语料 13 个样品全部进入至少一个接口的集成测试 |
 | R-08 ✅ | 版本对齐与版本政策（最小递增） | P2 | S | 根包测试锁 moon.mod 与 CLI 版本一致 |
 
@@ -234,6 +234,38 @@
 | R-11 ✅ | moonfig 升到 0.2.5（库接口相对 0.2.4 未变），配置层基线、台账与 SBOM 同步 | P1 | S | `moon check --target native --deny-warn` 通过；`.mbti` 无变化；`docs/roadmap/moonfig-gaps.md` 基准与 §5 版本追踪同步到 0.2.5 |
 | R-12 ✅ | 版本号 0.8.2 → 0.9.0（`moon.mod` 与 CLI 常量同步），CHANGELOG 补 `[0.9.0]` | P1 | S | 根包版本锁测试通过；`moonfmi version` → 0.9.0；JSON 契约仍是 `/v1`（无破坏性变更）；主版本 > 0 的闸门说明写进 CHANGELOG 与 roadmap |
 | R-13 ✅ | FMI 3 资源路径改成原生路径（带结尾分隔符），不再复用 FMI 2 的 `file://` URI | P1 | M | `fmi3/Resource.fmu` 的 CS 跑通（`resources/y.txt` 读出 97）；交叉检查表该行由 FAIL/skip 变 ok；新增单元测试 + 集成回归测试 |
+
+---
+
+## 10.5 0.9.1 增量（2026-11-30，需求清单复核后的缺口收尾）
+
+| ID | 任务 | 优先级 | 规模 | 验收 |
+| --- | --- | --- | --- | --- |
+| R-14 ✅ | MD-049 正例从 FMI2 文档换成真 FMI3 文档（原条目恒真，MD-049 只在 FMI 3 路径产生） | P0 | S | 正例断言零诊断；矩阵条目改为 `md049` |
+| R-15 ✅ | 18 条两版共用规则补 FMI 3 侧反例（此前只有 MD-007、MD-052 有） | P0 | M | 18 条规则在 FMI 3 路径都有负例并被测试守护 |
+| R-16 ✅ | 补规则内部未触达分支的反例（MD-053 重复定义、MD-040/041/043 越界与重复、MD-017 自导数、MD-019 无 ME 警告分支、MD-012 的 causality+initial、MD-014 的 Int/UInt、MD-051 的 displayUnit 无 unit） | P1 | M | 每个分支至少一条负例 |
+| R-17 ✅ | 补 XML/ZIP 安全边界缺口用例（`max_attributes`、`max_archive_bytes`、条目名 5 个分支、解压层 `is_unsafe_entry_name`） | P1 | M | 每个限额与分支都有白盒用例；新增 `src/fmi/extract_wbtest.mbt` |
+| R-18 ✅ | 样品文件接入数据驱动矩阵：新增 10 个规则样品、重命名 1 个、修复 1 个失效的恶意样品，语料无孤儿 | P1 | M | `tests/integration/rule_samples_wbtest.mbt` 断言码/顺序/数量/级别，并校验文件名与实际规则一致 |
+| R-19 ✅ | 文档侧补齐规则正反例对照：`docs/standards/model-description.md` §10 增加正例/反例两列，补录 MD-037/MD-038，修正 MD-036 的语义与级别 | P1 | M | 46 条规则在规则表里都能查到正反例样品；已知缺口进 §10.8 |
+| R-20 ✅ | 四张设计决策表增加「证据」列，回链 `docs/reports/*` 与 `docs/records/*` | P2 | M | 每行要么有已核实的链接，要么明确标注「无实验记录」 |
+| R-21 ✅ | 黑盒集成测试在语料缺失时改为失败而不是静默 SKIP | P1 | S | 缺语料时报错并给出取样命令；`MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1` 仍是显式豁免 |
+| R-25 ✅ | 补 ME 标称值变化路径的测试（实现一直有，但 mock 恒返回 1.0，路径从未被触发） | P1 | M | 同模型两遍对比：标称值切换后 master 读到新值，且导数求值次数下降；变异测试确认非空转 |
+| R-22 ⬜ | **FMI 3 缺 `dependencies` 索引有效性检查**：FMI 3 的 `ModelStructure` `dependencies` 引用不存在的 `valueReference` 时无任何诊断 | P2 | M | 待定：是把 MD-043 扩展到 FMI 3，还是新立一条规则（涉及公开诊断码契约，需先定） |
+| R-23 ⬜ | MD-013 文案硬编码 `initial='exact'`，`initial="approx"` 同样触发但消息不符 | P3 | S | 文案按实际 `initial` 取值 |
+| R-24 ⬜ | `dependenciesKind` 非法取值抛通用 `STRUCTURE` 错误而非规则码 | P3 | S | 非法取值报 MD-049 |
+
+---
+
+## 10.6 0.9.1 增量（2026-11-30 第二轮：按复核结论逐条修复）
+
+| ID | 任务 | 优先级 | 规模 | 验收 |
+| --- | --- | --- | --- | --- |
+| R-26 ✅ | `crosscheck.md` 正文与表格自相矛盾：正文是 intermediate-update 通道落地前的旧文本，却与同一张表里 `Roberts cs = ok` 冲突 | P1 | S | 改生成器而非改产物：跳过组合由运行结果生成，正文与表格不可能再互相矛盾 |
+| R-27 ✅ | README 的「已知限制」称 ME 只有定步长 Euler/RK4、自适应不在范围内，与实现（`MeConfig.adaptive` 的 RKF45）和 `master-algorithm.md` §4.6 冲突 | P1 | S | 两份 README 改成准确表述：库层有自适应，`--solver` 仍只暴露 `euler`/`rk4` |
+| R-28 ✅ | MD-019 在实现里有两种级别（非输入变量 error、无 `<ModelExchange>` 的 warning），规则表只记 `error` | P2 | S | §10 严重级别列改 `error / warning`，§10.8 补一条并给出三处发射位置 |
+| R-29 ✅ | FMI 3 的 String / Binary 只到绑定层：`MeInstance` 没有这两个通道，主控不记录，CLI `--set` 拒绝 Binary，`simulate` 的结果里看不到非 Real 输出 | P1 | L | trait 加四个方法（默认不支持）、`SimulationResult` 加两条平行序列、两个主控记录、CSV 写引号/十六进制列、JSON 加两个可选字段 |
+| R-30 ✅ | `moonfmi simulate --set` 不支持 FMI 3 Binary | P1 | M | 十六进制（每字节两位）写入；非法的串按其它畸形 `--set` 报 exit 1 |
+| R-31 ✅ | 黑盒语料只驱动 13 个样品里的 3 个 | P2 | M | 新增 5 个黑盒用例：FMI 2 Feedthrough(CS)/Dahlquist(ME)、FMI 3 Feedthrough(CS)/StateSpace(CS)/Roberts(ME)；黑盒样品数 3 → 5 |
 
 ---
 

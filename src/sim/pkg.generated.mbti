@@ -75,10 +75,12 @@ pub struct CsConfig {
   step_size : Double
   record : Array[UInt32]
   record_arrays : Array[RecordedArray]
+  record_strings : Array[UInt32]
+  record_binaries : Array[UInt32]
   clocks : ClockScheduling?
   deadline : UInt64?
 }
-pub fn CsConfig::new(start_time~ : Double, stop_time~ : Double, step_size~ : Double, record~ : Array[UInt32], record_arrays? : Array[RecordedArray], clocks? : ClockScheduling?, deadline? : UInt64?) -> Self
+pub fn CsConfig::new(start_time~ : Double, stop_time~ : Double, step_size~ : Double, record~ : Array[UInt32], record_arrays? : Array[RecordedArray], record_strings? : Array[UInt32], record_binaries? : Array[UInt32], clocks? : ClockScheduling?, deadline? : UInt64?) -> Self
 
 pub struct MeConfig {
   start_time : Double
@@ -86,6 +88,8 @@ pub struct MeConfig {
   step_size : Double
   record : Array[UInt32]
   record_arrays : Array[RecordedArray]
+  record_strings : Array[UInt32]
+  record_binaries : Array[UInt32]
   clocks : ClockScheduling?
   solver : MeSolver
   state_count : Int32
@@ -96,7 +100,7 @@ pub struct MeConfig {
   tolerance : Double
   max_step : Double?
 }
-pub fn MeConfig::new(start_time~ : Double, stop_time~ : Double, step_size~ : Double, record~ : Array[UInt32], record_arrays? : Array[RecordedArray], clocks? : ClockScheduling?, solver? : MeSolver, state_count~ : Int32, event_indicator_count~ : Int32, max_event_iterations? : Int32, deadline? : UInt64?, adaptive? : Bool, tolerance? : Double, max_step? : Double?) -> Self
+pub fn MeConfig::new(start_time~ : Double, stop_time~ : Double, step_size~ : Double, record~ : Array[UInt32], record_arrays? : Array[RecordedArray], record_strings? : Array[UInt32], record_binaries? : Array[UInt32], clocks? : ClockScheduling?, solver? : MeSolver, state_count~ : Int32, event_indicator_count~ : Int32, max_event_iterations? : Int32, deadline? : UInt64?, adaptive? : Bool, tolerance? : Double, max_step? : Double?) -> Self
 
 pub(all) enum MeSolver {
   Euler
@@ -150,12 +154,16 @@ pub(all) enum SignalType {
 pub(all) struct SimulationResult {
   times : Array[Double]
   series : Array[Array[Double]]
+  string_series : Array[Array[String]]
+  binary_series : Array[Array[Bytes]]
   steps : Int32
   events : Int32
 }
+pub fn SimulationResult::binary_series(Self) -> Array[Array[Bytes]]
 pub fn SimulationResult::events(Self) -> Int32
 pub fn SimulationResult::series(Self) -> Array[Array[Double]]
 pub fn SimulationResult::steps(Self) -> Int32
+pub fn SimulationResult::string_series(Self) -> Array[Array[String]]
 pub fn SimulationResult::times(Self) -> Array[Double]
 
 // Type aliases

@@ -389,14 +389,14 @@ node tests/spikes/wasm-component/run.mjs test
 
 ## 10. 决策记录
 
-| 决策 | 选择 | 理由 | 替代 |
-| --- | --- | --- | --- |
-| WASM 标准 | LS-WASM | 唯一标准化 component 路径 | 自定义 ABI |
-| 首期接口 | CS/ME | SE 线程模型不成熟 | 全接口 |
-| 组件化工具 | `wasm-tools` + `wit-bindgen` | 生态标准 | 手写 canonical ABI |
-| 浏览器 | `jco` | 成熟度较高 | 自研 JS glue |
-| native 宿主 | wasmtime | component 支持好 | wasmer |
-| 后端隔离 | 独立 `backend/wasm` 包 | MoonBit 无 feature flag，只能靠包级 target 隔离 | 条件编译混在一起 |
+| 决策 | 选择 | 理由 | 替代 | 证据 |
+| --- | --- | --- | --- | --- |
+| WASM 标准 | LS-WASM | 唯一标准化 component 路径 | 自定义 ABI | [WASM 研究 §2.2](../research/wasm-fmi.md)、[实施记录 2026-11-02 §9](../records/2026-11-02.md) |
+| 首期接口 | CS/ME | SE 线程模型不成熟 | 全接口 | [WASM 研究 §7](../research/wasm-fmi.md)、[实施记录 2026-11-15](../records/2026-11-15.md) |
+| 组件化工具 | `wasm-tools` + `wit-bindgen` | 生态标准 | 手写 canonical ABI | [生态调研 §8.3](../research/moonbit-ecosystem.md)、[实施记录 2026-11-02 §9](../records/2026-11-02.md) |
+| 浏览器 | `jco` | 成熟度较高 | 自研 JS glue | [浏览器实测](../reports/browser-poc.md)、[生态调研 §8.3](../research/moonbit-ecosystem.md) |
+| native 宿主 | wasmtime | component 支持好 | wasmer | [实施记录 2026-11-02 §9](../records/2026-11-02.md)、[WASM 研究 §4.4](../research/wasm-fmi.md) |
+| 后端隔离 | 独立 `backend/wasm` 包 | MoonBit 无 feature flag，只能靠包级 target 隔离 | 条件编译混在一起 | [实施记录 2026-11-24](../records/2026-11-24.md) |
 
 ---
 

@@ -105,10 +105,10 @@ MoonFMI 的目标是用 MoonBit 构建一套可用的 FMI 工具链，优先级�
 | P0 ABI 基线 | ✅ 完成 | `tests/abi/baselines/x86_64-{windows,linux}.json`，CI 逐字段比较 |
 | P0 C 参考宿主 | ✅ 完成 | BouncingBall 300 步、6 个采样点，作为 MoonBit 后端的对照答案 |
 | P0 FMI 2 CS 端到端 | ✅ 完成 | MoonBit 加载真实 FMU，与 C 宿主逐点一致（1e-9 时间 / 1e-12 变量） |
-| P0 真实 FMU 集成 | ✅ 完成 | 8 个 Reference-FMUs 全部打开/解析/仿真；交叉检查矩阵见 [`reports/crosscheck.md`](reports/crosscheck.md) |
+| P0 真实 FMU 集成 | ✅ 完成 | 13 个 Reference-FMUs 全部打开/解析/仿真；交叉检查矩阵见 [`reports/crosscheck.md`](reports/crosscheck.md) |
 | 9 包骨架与依赖检查 | ✅ 完成 | `src/`、`tools/check-deps.mbtx`；native 140 个测试通过（含集成测试） |
 | Windows + Linux CI | ✅ 首跑通过 | `.github/workflows/ci.yml`，run 44003079369（R-24 已关闭，2026-11-17） |
-| 真实 FMU 测试语料 | ✅ 完成 | 8 个 Reference-FMUs v0.0.42，清单 + SHA-256 + 离线缓存 |
+| 真实 FMU 测试语料 | ✅ 完成 | 13 个 Reference-FMUs v0.0.42，清单 + SHA-256 + 离线缓存 |
 | 官方 XSD 对照 | ✅ 完成（可选） | `tests/data/validate-xsd.ps1`，CI Windows 步骤；不实现 XSD 引擎 |
 | P1 解析与校验 | ✅ 完成（2026-11-07） | MD-001…063、validate/info CLI、四类样品、fuzz、性能闸门；见 [`records/2026-11-07.md`](records/2026-11-07.md) |
 | P2 FMI 2 CS MVP | ✅ 完成（2026-11-15） | 真实 FMU 仿真、CSV/JSON、参考对照；C-08 余项（Integer/Boolean 绑定）待补 |
@@ -225,6 +225,7 @@ tests/
 - 工作区出现“HEAD 里有、磁盘上没有”的文件时，先确认是不是用户有意删除（对话里有删除要求，或 `records/` 里有记录）；两者都不成立才当作异常处理。
 - 新增外部依赖前，先在 `research/moonbit-ecosystem.md` 中补充评估，避免核心包被不成熟依赖锁死；**并且必须先告知用户**：为什么需要、候选版本与是否最新、许可证、维护状态、替代方案、不引入的后果，得到确认后再改 `moon.mod`。已用依赖的升级同样要先告知。评估结果与当前版本清单写在 `research/moonbit-ecosystem.md` §13。
 - 「可运行证明」放仓库根目录的 [`../examples/`](../examples/README.md)：每个子目录是一个独立的可执行包，只依赖 `src/` 下的公开 API。示例会被 `scripts/check.mbtx` 的 examples 步骤执行，因此文档里的代码不会腐烂；改公开 API 后要同步示例。
+- README 结构由 [`../scripts/check-readme.mbtx`](../scripts/check-readme.mbtx) 检查：中英标题一一对应、功能 3–6 条、代码块标语言、相对链接可解析。增删或改名小节时，同时改标题映射和两份 README。
 - 路线图中的阶段完成标准应可验证（测试、交叉检查、性能指标），避免“代码写完即完成”。
 
 ---

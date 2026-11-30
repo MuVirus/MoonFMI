@@ -229,6 +229,32 @@ pub impl @fmi.CsInstance for Fmi2Instance with fn write_boolean(
 }
 
 ///|
+/// Typed String signal access over the existing `fmi2GetString` /
+/// `fmi2SetString` channels. FMI 2 has no Binary type, so `read_binary` /
+/// `write_binary` keep the trait default ("not supported").
+pub impl @fmi.CsInstance for Fmi2Instance with fn read_string(
+  self,
+  value_reference,
+) {
+  Fmi2Instance::get_string_one(self, value_reference) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi2GetString", detail=error.message())
+  }
+}
+
+///|
+pub impl @fmi.CsInstance for Fmi2Instance with fn write_string(
+  self,
+  value_reference,
+  value,
+) {
+  Fmi2Instance::set_string_one(self, value_reference, value) catch {
+    error =>
+      raise @fmi.FmiCall(operation="fmi2SetString", detail=error.message())
+  }
+}
+
+///|
 pub extend Fmi2Instance with @fmi.CsInstance::{
   initialize,
   step,

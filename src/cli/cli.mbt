@@ -110,7 +110,8 @@ fn command_help(command : String) -> String {
       "  --timeout SEC        Abort when the run exceeds SEC seconds of wall clock\n" +
       "  --sha256 HEX         Refuse to run unless the FMU archive hashes to HEX\n" +
       "  --set NAME=VALUE     Set an input or parameter before initialization; the type is\n" +
-      "                       inferred from the model description (repeatable)\n" +
+      "                       inferred from the model description (repeatable). Binary\n" +
+      "                       values are hexadecimal, two digits per byte\n" +
       "  --sandbox            Run in a crash-isolated child process with a hard watchdog\n" +
       "                       (not a permission sandbox)\n" +
       "  --backend NAME       native (default) or wasm; wasm is not supported yet\n" +
@@ -1013,9 +1014,33 @@ fn real_outputs(
 }
 
 ///|
-/// Render one double for CSV output. Uses shortest round-trip form.
-fn csv_double(value : Double) -> String {
-  value.to_string()
+/// Value references and names of all FMI 2 String outputs, in document
+/// order. FMI 2 has a String type (but no Binary type), so its String
+/// outputs are recorded next to the numeric ones.
+fn string_outputs(
+  model : @schema.Fmi2ModelDescription,
+) -> Array[(UInt32, String)] {
+  let outputs : Array[(UInt32, String)] = []
+  for variable in model.variables {
+    if variable.effective_causality() == Output {
+      match variable.payload {
+        Str(_) => outputs.push((variable.value_reference, variable.name))
+        _ => ()
+      }
+    }
+  }
+  outputs
+}
+
+///|
+/// The FMI 3 outputs the recorder picks up, grouped by channel type:
+/// Float64 scalars, Float64 arrays, String scalars and Binary scalars.
+/// Float32 outputs are skipped (the recorder is Double based).
+priv struct Fmi3Outputs {
+  reals : Array[(UInt32, String)]
+  arrays : Array[@sim.RecordedArray]
+  strings : Array[(UInt32, String)]
+  binaries : Array[(UInt32, String)]
 }
 
 ///|
@@ -1023,47 +1048,78 @@ fn csv_double(value : Double) -> String {
 /// order, plus the array outputs with their element counts. Array outputs
 /// are recorded element by element as `<name>[i]` columns (1-based, like
 /// the model description). Float32 outputs are skipped (the recorder is
-/// Double based).
-fn real_outputs_fmi3(
-  model : @schema.Fmi3ModelDescription,
-) -> (Array[(UInt32, String)], Array[@sim.RecordedArray]) {
-  let outputs : Array[(UInt32, String)] = []
+/// Double based). String and Binary outputs go to their own channels.
+fn fmi3_outputs(model : @schema.Fmi3ModelDescription) -> Fmi3Outputs {
+  let reals : Array[(UInt32, String)] = []
   let arrays : Array[@sim.RecordedArray] = []
+  let strings : Array[(UInt32, String)] = []
+  let binaries : Array[(UInt32, String)] = []
   for variable in model.variables {
     if variable.effective_causality() == Output {
-      if variable.type_kind is Float64 {
-        if variable.dimensions.is_empty() {
-          outputs.push((variable.value_reference, variable.name))
-        } else {
-          arrays.push(@sim.RecordedArray::{
-            value_reference: variable.value_reference,
-            name: variable.name,
-            element_count: @native.fmi3_element_count(model, variable),
-          })
-        }
+      match variable.type_kind {
+        Float64 =>
+          if variable.dimensions.is_empty() {
+            reals.push((variable.value_reference, variable.name))
+          } else {
+            arrays.push(@sim.RecordedArray::{
+              value_reference: variable.value_reference,
+              name: variable.name,
+              element_count: @native.fmi3_element_count(model, variable),
+            })
+          }
+        Str => strings.push((variable.value_reference, variable.name))
+        Binary => binaries.push((variable.value_reference, variable.name))
+        _ => ()
       }
     }
   }
-  (outputs, arrays)
+  { reals, arrays, strings, binaries, }
 }
 
 ///|
-/// Column names for a simulation result: one per scalar output, then one
-/// per element of every recorded array output (`name[i]`, 1-based).
-fn recorder_names(
+/// Render one double for CSV output. Uses shortest round-trip form.
+fn csv_double(value : Double) -> String {
+  value.to_string()
+}
+
+///|
+/// The recorded columns of one simulation, in CSV order: the numeric
+/// columns first (one per scalar output, then one per element of every
+/// array output), then the String columns, then the Binary columns.
+priv struct RecordedColumns {
+  real : Array[String]
+  strings : Array[String]
+  binaries : Array[String]
+}
+
+///|
+/// Column names for a simulation result: one per numeric scalar output,
+/// then one per element of every recorded array output (`name[i]`,
+/// 1-based), then the String and Binary output names.
+fn recorder_columns(
   outputs : Array[(UInt32, String)],
   array_outputs : Array[@sim.RecordedArray],
-) -> Array[String] {
-  let names : Array[String] = []
+  string_outputs : Array[(UInt32, String)],
+  binary_outputs : Array[(UInt32, String)],
+) -> RecordedColumns {
+  let real : Array[String] = []
   for output in outputs {
-    names.push(output.1)
+    real.push(output.1)
   }
   for array_output in array_outputs {
     for i = 0; i < array_output.element_count; i = i + 1 {
-      names.push("\{array_output.name}[\{i + 1}]")
+      real.push("\{array_output.name}[\{i + 1}]")
     }
   }
-  names
+  let strings : Array[String] = []
+  for output in string_outputs {
+    strings.push(output.1)
+  }
+  let binaries : Array[String] = []
+  for output in binary_outputs {
+    binaries.push(output.1)
+  }
+  { real, strings, binaries, }
 }
 
 ///|
@@ -1137,23 +1193,71 @@ fn fmi3_clock_scheduling(
 }
 
 ///|
+/// Render one string for CSV output: always quoted with inner quotes
+/// doubled (RFC 4180), so a comma, a quote or a newline inside the value
+/// stays inside one field.
+fn csv_string(value : String) -> String {
+  let builder = StringBuilder()
+  builder.write_char('"')
+  for ch in value {
+    if ch == '"' {
+      builder.write_char('"')
+    }
+    builder.write_char(ch)
+  }
+  builder.write_char('"')
+  builder.to_string()
+}
+
+///|
+/// Render one byte string for CSV output as lowercase hex — the same
+/// spelling `--set` accepts, so a recorded value can be fed back in.
+fn csv_binary(value : Bytes) -> String {
+  let builder = StringBuilder()
+  for byte in value {
+    let code = byte.to_int()
+    builder.write_char(UInt16::unsafe_to_char(hex_digits[(code / 16) & 0xF]))
+    builder.write_char(UInt16::unsafe_to_char(hex_digits[code & 0xF]))
+  }
+  builder.to_string()
+}
+
+///|
 /// Render the result as CSV using explicit output names.
 fn result_csv_named(
-  names : Array[String],
+  columns : RecordedColumns,
   result : @sim.SimulationResult,
 ) -> String {
   let builder = StringBuilder()
   builder.write_string("time")
-  for name in names {
+  for name in columns.real {
+    builder.write_string(",")
+    builder.write_string(name)
+  }
+  for name in columns.strings {
+    builder.write_string(",")
+    builder.write_string(name)
+  }
+  for name in columns.binaries {
     builder.write_string(",")
     builder.write_string(name)
   }
   builder.write_string("\n")
+  let string_series = result.string_series()
+  let binary_series = result.binary_series()
   for row, time in result.times() {
     builder.write_string(csv_double(time))
-    for index = 0; index < names.length(); index = index + 1 {
+    for index = 0; index < columns.real.length(); index = index + 1 {
       builder.write_string(",")
       builder.write_string(csv_double(result.series()[index][row]))
+    }
+    for index = 0; index < columns.strings.length(); index = index + 1 {
+      builder.write_string(",")
+      builder.write_string(csv_string(string_series[index][row]))
+    }
+    for index = 0; index < columns.binaries.length(); index = index + 1 {
+      builder.write_string(",")
+      builder.write_string(csv_binary(binary_series[index][row]))
     }
     builder.write_string("\n")
   }
@@ -1255,8 +1359,8 @@ fn run_simulate(
         }
       }
   }
-  let (names, result, step_size, stop_time) = outcome
-  let csv = result_csv_named(names, result)
+  let (columns, result, step_size, stop_time) = outcome
+  let csv = result_csv_named(columns, result)
   match options.output {
     Some(file) => {
       @fs.write_string_to_file(file, csv) catch {
@@ -1270,11 +1374,11 @@ fn run_simulate(
       }
       if options.json {
         println(
-          simulate_json(path, start_time, stop_time, step_size, names, result),
+          simulate_json(path, start_time, stop_time, step_size, columns, result),
         )
       } else {
         println(
-          "simulated \{path}: \{result.steps()} steps from \{start_time} to \{stop_time}, \{names.length()} output(s), CSV written to \{file}",
+          "simulated \{path}: \{result.steps()} steps from \{start_time} to \{stop_time}, \{columns.real.length()} output(s), CSV written to \{file}",
         )
       }
     }
@@ -1283,7 +1387,7 @@ fn run_simulate(
       // in pipes; --json replaces it with a summary object.
       if options.json {
         println(
-          simulate_json(path, start_time, stop_time, step_size, names, result),
+          simulate_json(path, start_time, stop_time, step_size, columns, result),
         )
       } else {
         println(csv)
@@ -1298,7 +1402,7 @@ fn simulate_json(
   start_time : Double,
   stop_time : Double,
   step_size : Double,
-  names : Array[String],
+  columns : RecordedColumns,
   result : @sim.SimulationResult,
 ) -> String {
   let builder = StringBuilder()
@@ -1317,13 +1421,36 @@ fn simulate_json(
   builder.write_string(",\n  \"samples\": ")
   builder.write_string(result.times().length().to_string())
   builder.write_string(",\n  \"outputs\": [")
-  for index, name in names {
+  for index, name in columns.real {
     if index > 0 {
       builder.write_string(", ")
     }
     builder.write_string(json_string(name))
   }
-  builder.write_string("]\n}")
+  builder.write_string("]")
+  // The String and Binary channels are optional: they appear only when the
+  // model declares such outputs (the fields are added, never changed).
+  if !columns.strings.is_empty() {
+    builder.write_string(",\n  \"stringOutputs\": [")
+    for index, name in columns.strings {
+      if index > 0 {
+        builder.write_string(", ")
+      }
+      builder.write_string(json_string(name))
+    }
+    builder.write_string("]")
+  }
+  if !columns.binaries.is_empty() {
+    builder.write_string(",\n  \"binaryOutputs\": [")
+    for index, name in columns.binaries {
+      if index > 0 {
+        builder.write_string(", ")
+      }
+      builder.write_string(json_string(name))
+    }
+    builder.write_string("]")
+  }
+  builder.write_string("\n}")
   builder.to_string()
 }
 
@@ -1360,14 +1487,15 @@ fn map_run_failure(error : @fmi.SimulationError) -> SimulateFailure {
 
 ///|
 /// Load an FMI 2 FMU per the options and run the matching master.
-/// Returns the output names, the result and the effective step/stop times.
+/// Returns the recorded columns, the result and the effective step/stop
+/// times.
 fn simulate_fmi2(
   options : SimulateOptions,
   data : Bytes,
   host~ : @fmi.HostPlatform,
   directory~ : String,
   start_time~ : Double,
-) -> (Array[String], @sim.SimulationResult, Double, Double) raise SimulateFailure {
+) -> (RecordedColumns, @sim.SimulationResult, Double, Double) raise SimulateFailure {
   if effective_interface(options) == "me" {
     let loaded = match options.platform_override {
       Some(requested) =>
@@ -1393,9 +1521,14 @@ fn simulate_fmi2(
       None => ()
     }
     let outputs = real_outputs(loaded.model())
+    let strings = string_outputs(loaded.model())
     let references : Array[UInt32] = []
     for output in outputs {
       references.push(output.0)
+    }
+    let string_references : Array[UInt32] = []
+    for output in strings {
+      string_references.push(output.0)
     }
     let step_size = match options.step_size {
       Some(value) => value
@@ -1423,6 +1556,7 @@ fn simulate_fmi2(
       stop_time~,
       step_size~,
       record=references,
+      record_strings=string_references,
       solver~,
       state_count=loaded.state_count,
       event_indicator_count=loaded.event_indicator_count,
@@ -1434,12 +1568,9 @@ fn simulate_fmi2(
         raise map_run_failure(error)
       }
     }
-    let names : Array[String] = []
-    for output in outputs {
-      names.push(output.1)
-    }
+    let columns = recorder_columns(outputs, [], strings, [])
     loaded.dispose()
-    (names, result, step_size, stop_time)
+    (columns, result, step_size, stop_time)
   } else {
     let loaded = match options.platform_override {
       Some(requested) =>
@@ -1465,9 +1596,14 @@ fn simulate_fmi2(
       None => ()
     }
     let outputs = real_outputs(loaded.model())
+    let strings = string_outputs(loaded.model())
     let references : Array[UInt32] = []
     for output in outputs {
       references.push(output.0)
+    }
+    let string_references : Array[UInt32] = []
+    for output in strings {
+      string_references.push(output.0)
     }
     // Step size: flag first, then the model's default experiment, then 0.01.
     let step_size = match options.step_size {
@@ -1491,6 +1627,7 @@ fn simulate_fmi2(
       stop_time~,
       step_size~,
       record=references,
+      record_strings=string_references,
       deadline=options.timeout_seconds,
     )
     let result = @sim.run_cs_simulation(loaded.instance(), config~) catch {
@@ -1499,12 +1636,9 @@ fn simulate_fmi2(
         raise map_run_failure(error)
       }
     }
-    let names : Array[String] = []
-    for output in outputs {
-      names.push(output.1)
-    }
+    let columns = recorder_columns(outputs, [], strings, [])
     loaded.dispose()
-    (names, result, step_size, stop_time)
+    (columns, result, step_size, stop_time)
   }
 }
 
@@ -1516,7 +1650,7 @@ fn simulate_fmi3(
   host~ : @fmi.HostPlatform,
   directory~ : String,
   start_time~ : Double,
-) -> (Array[String], @sim.SimulationResult, Double, Double) raise SimulateFailure {
+) -> (RecordedColumns, @sim.SimulationResult, Double, Double) raise SimulateFailure {
   if effective_interface(options) == "me" {
     let loaded = match options.platform_override {
       Some(requested) =>
@@ -1541,10 +1675,18 @@ fn simulate_fmi3(
       }
       None => ()
     }
-    let (outputs, array_outputs) = real_outputs_fmi3(loaded.model())
+    let outputs = fmi3_outputs(loaded.model())
     let references : Array[UInt32] = []
-    for output in outputs {
+    for output in outputs.reals {
       references.push(output.0)
+    }
+    let string_references : Array[UInt32] = []
+    for output in outputs.strings {
+      string_references.push(output.0)
+    }
+    let binary_references : Array[UInt32] = []
+    for output in outputs.binaries {
+      binary_references.push(output.0)
     }
     // FMI 3 clocked partitions: schedule the input clocks and observe the
     // output clocks when the model declares any (0.8.1).
@@ -1582,7 +1724,9 @@ fn simulate_fmi3(
       stop_time~,
       step_size~,
       record=references,
-      record_arrays=array_outputs,
+      record_arrays=outputs.arrays,
+      record_strings=string_references,
+      record_binaries=binary_references,
       clocks=clock_scheduling,
       solver~,
       state_count=loaded.state_count,
@@ -1595,9 +1739,14 @@ fn simulate_fmi3(
         raise map_run_failure(error)
       }
     }
-    let names = recorder_names(outputs, array_outputs)
+    let columns = recorder_columns(
+      outputs.reals,
+      outputs.arrays,
+      outputs.strings,
+      outputs.binaries,
+    )
     loaded.dispose()
-    (names, result, step_size, stop_time)
+    (columns, result, step_size, stop_time)
   } else if effective_interface(options) == "se" {
     let loaded = match options.platform_override {
       Some(requested) =>
@@ -1620,9 +1769,9 @@ fn simulate_fmi3(
         "--set is not supported with --interface se",
       )
     }
-    let (outputs, array_outputs) = real_outputs_fmi3(loaded.model())
+    let outputs = fmi3_outputs(loaded.model())
     let references : Array[UInt32] = []
-    for output in outputs {
+    for output in outputs.reals {
       references.push(output.0)
     }
     let step_size = match options.step_size {
@@ -1650,7 +1799,7 @@ fn simulate_fmi3(
       stop_time~,
       step_size~,
       record=references,
-      record_arrays=array_outputs,
+      record_arrays=outputs.arrays,
       deadline=options.timeout_seconds,
       trigger~,
       output_clocks=loaded.output_clocks,
@@ -1661,9 +1810,11 @@ fn simulate_fmi3(
         raise map_run_failure(error)
       }
     }
-    let names = recorder_names(outputs, array_outputs)
+    // The SE master records the numeric channels only, so the String and
+    // Binary columns stay empty for a scheduled-execution run.
+    let columns = recorder_columns(outputs.reals, outputs.arrays, [], [])
     loaded.dispose()
-    (names, result, step_size, stop_time)
+    (columns, result, step_size, stop_time)
   } else {
     let loaded = match options.platform_override {
       Some(requested) =>
@@ -1688,10 +1839,18 @@ fn simulate_fmi3(
       }
       None => ()
     }
-    let (outputs, array_outputs) = real_outputs_fmi3(loaded.model())
+    let outputs = fmi3_outputs(loaded.model())
     let references : Array[UInt32] = []
-    for output in outputs {
+    for output in outputs.reals {
       references.push(output.0)
+    }
+    let string_references : Array[UInt32] = []
+    for output in outputs.strings {
+      string_references.push(output.0)
+    }
+    let binary_references : Array[UInt32] = []
+    for output in outputs.binaries {
+      binary_references.push(output.0)
     }
     // FMI 3 clocked partitions: schedule the input clocks and observe the
     // output clocks when the model declares any (0.8.1).
@@ -1724,7 +1883,9 @@ fn simulate_fmi3(
       stop_time~,
       step_size~,
       record=references,
-      record_arrays=array_outputs,
+      record_arrays=outputs.arrays,
+      record_strings=string_references,
+      record_binaries=binary_references,
       clocks=clock_scheduling,
       deadline=options.timeout_seconds,
     )
@@ -1734,9 +1895,14 @@ fn simulate_fmi3(
         raise map_run_failure(error)
       }
     }
-    let names = recorder_names(outputs, array_outputs)
+    let columns = recorder_columns(
+      outputs.reals,
+      outputs.arrays,
+      outputs.strings,
+      outputs.binaries,
+    )
     loaded.dispose()
-    (names, result, step_size, stop_time)
+    (columns, result, step_size, stop_time)
   }
 }
 

@@ -150,7 +150,8 @@ moon run cmd/main --target native -- <命令> [选项]
 
 ### 配置层
 
-`simulate` 和 `couple` 的设置可以来自文件、环境变量或命令行，优先级从低到高：
+`simulate` 和 `couple` 的设置可以来自文件、环境变量或命令行，优先级从低到高。
+文件是 JSON、INI 或 `.env`，`simulate`/`couple` 段对应同名命令的选项：
 
 ```json
 {
@@ -163,8 +164,9 @@ moon run cmd/main --target native -- simulate model.fmu --config experiment.json
 MOONFMI_SIMULATE__STOP_TIME=3 moon run cmd/main --target native -- simulate model.fmu
 ```
 
-键名用下划线；文件里也接受短横线写法（`stop-time`）。未知键只在 stderr
-报警告，不会让命令失败。
+键名用下划线，文件里也接受短横线写法（`stop-time`）。环境变量加 `MOONFMI_`
+前缀，段与键之间用两个下划线（如 `MOONFMI_SIMULATE__STOP_TIME`）。未知键只在
+stderr 报警告，不会让命令失败。
 
 ## 相关文档
 

@@ -22,16 +22,16 @@ MoonFMI 的 CLI 只有命令行一种输入通道：
 
 ## 2. 结论摘要
 
-| 决策 | 选择 | 理由 | 替代方案 |
-| --- | --- | --- | --- |
-| 来源层次 | 命令行 > 环境变量 > 配置文件 > 内置默认 | 命令行最显式，环境变量便于 CI 注入，配置文件是可审阅的规格 | 只加文件；只加环境变量 |
-| 命令行解析 | 第一阶段保留 MoonFMI 自己的解析器，后续可迁移 | 0.2.4 已解除表达能力限制；保留的理由是行为兼容性（退出码与消息是对外契约） | 立即整体迁移到 `CliSource`（§5） |
-| 合并方式 | 字段级回填 | 现有结构体已用 `Option` 表达"未指定"，可直接复用 | 统一翻译成 moonfig 键空间再合并 |
-| 键名 | 内部统一 snake_case | 环境变量靠 `with_separator("__")` 原生映射；旗标靠一次机械替换 | 用 kebab-case 做内部键（环境变量侧无法表达） |
-| 依赖范围 | `core` + `core/format/json_format` + `file_source`/`env_source`/`format_detect` | 零新增传递依赖；JSON/INI/dotenv 都在 core 内 | 加 `moonfig-toml@0.2.0`/`moonfig-yaml@0.2.0`（多两个传递依赖） |
-| 枚举字段 | `interface`/`solver`/`backend` 改成 `String?` | 否则无法区分"命令行显式给了 cs"与"没给"，优先级无法实现 | 另设一个"出现过哪些旗标"的数组 |
-| 错误处理 | moonfig `ConfigError` → 退出码 2 | 与"用法错误"同族，且都发生在加载 FMU 之前 | 新增退出码（破坏退出码矩阵） |
-| JSON 输出 | 不注入来源追踪 | [`../cli-json.md`](../cli-json.md) 契约锁定 | 加 `config` 字段（需升 schema） |
+| 决策 | 选择 | 理由 | 替代方案 | 证据 |
+| --- | --- | --- | --- | --- |
+| 来源层次 | 命令行 > 环境变量 > 配置文件 > 内置默认 | 命令行最显式，环境变量便于 CI 注入，配置文件是可审阅的规格 | 只加文件；只加环境变量 | [配置层单测](../../src/cli/config_wbtest.mbt)、[实施记录 2026-11-20](../records/2026-11-20.md) |
+| 命令行解析 | 第一阶段保留 MoonFMI 自己的解析器，后续可迁移 | 0.2.4 已解除表达能力限制；保留的理由是行为兼容性（退出码与消息是对外契约） | 立即整体迁移到 `CliSource`（§5） | [生态调研 §13.1](../research/moonbit-ecosystem.md)、[实施记录 2026-11-20](../records/2026-11-20.md) |
+| 合并方式 | 字段级回填 | 现有结构体已用 `Option` 表达"未指定"，可直接复用 | 统一翻译成 moonfig 键空间再合并 | [配置层单测](../../src/cli/config_wbtest.mbt)、[实施记录 2026-11-20](../records/2026-11-20.md) |
+| 键名 | 内部统一 snake_case | 环境变量靠 `with_separator("__")` 原生映射；旗标靠一次机械替换 | 用 kebab-case 做内部键（环境变量侧无法表达） | [配置层单测](../../src/cli/config_wbtest.mbt)、[实施记录 2026-11-20](../records/2026-11-20.md) |
+| 依赖范围 | `core` + `core/format/json_format` + `file_source`/`env_source`/`format_detect` | 零新增传递依赖；JSON/INI/dotenv 都在 core 内 | 加 `moonfig-toml@0.2.0`/`moonfig-yaml@0.2.0`（多两个传递依赖） | [生态调研 §13.1](../research/moonbit-ecosystem.md)、[实施记录 2026-11-20](../records/2026-11-20.md) |
+| 枚举字段 | `interface`/`solver`/`backend` 改成 `String?` | 否则无法区分"命令行显式给了 cs"与"没给"，优先级无法实现 | 另设一个"出现过哪些旗标"的数组 | [配置层单测](../../src/cli/config_wbtest.mbt)、[实施记录 2026-11-20](../records/2026-11-20.md) |
+| 错误处理 | moonfig `ConfigError` → 退出码 2 | 与"用法错误"同族，且都发生在加载 FMU 之前 | 新增退出码（破坏退出码矩阵） | [JSON 契约](../cli-json.md)、[配置层单测](../../src/cli/config_wbtest.mbt) |
+| JSON 输出 | 不注入来源追踪 | [`../cli-json.md`](../cli-json.md) 契约锁定 | 加 `config` 字段（需升 schema） | [JSON 契约](../cli-json.md)、[实施记录 2026-11-20](../records/2026-11-20.md) |
 
 ---
 
@@ -141,7 +141,7 @@ moonfig 0.2.3 及以前，`CliSource` 有两条限制让"命令行交给 moonfig
 
 0.2.4 的 `CliHyphenValues` 解掉了第二条：`Separate` 下形似负数的参数（`-1`、`-1.5`、`-1e3`）默认就算值，`Always` 可放宽到任意 `-` 开头，`Never` 恢复旧边界。**该缺口因此关闭，迁移路径打开。**
 
-第一阶段（S1–S3）仍保留 MoonFMI 自己的命令行解析器，但理由变了——不再是"moonfig 表达不了"，而是**行为兼容性**：现有错误消息文本与退出码是对外契约（`src/cli/cli_wbtest.mbt` 锁定退出码），moonfig 的 `ConfigError` 语义不同（见 G-04）。
+第一阶段（S1–S3）仍保留 MoonFMI 自己的命令行解析器，但理由变了——不再是"moonfig 表达不了"，而是**行为兼容性**：现有错误消息文本与退出码是对外契约（`src/cli/cli_wbtest.mbt` 锁定退出码），moonfig 的 `ConfigError` 语义不同——错误来源是查询而非文本字段（moonfig 决策 #19），MoonFMI 在 `src/cli/config.mbt` 的 `map_config_error` 里重写消息并映射退出码。
 
 迁移到 `CliSource` 的前提与注意点：
 
@@ -152,7 +152,7 @@ moonfig 0.2.3 及以前，`CliSource` 有两条限制让"命令行交给 moonfig
 | 可重复选项 | `--set`、`--connect` 用 `with_array("set")`、`with_array("connect")`，元素按首个 `=` 拆分沿用现有 `split_set_override`/`parse_connect` |
 | 布尔开关 | `--json`/`--strict`/`--sandbox` 用 `with_long_flag` 登记 |
 | 负数值 | `Separate` + 默认 `NegativeNumbers` 即可；注意它是形状判断（`-1abc` 也当值），不是完整数值解析 |
-| 错误消息 | moonfig 的 `ConfigError` 要映射到 MoonFMI 的退出码与消息，与 G-04 共用同一套包装层 |
+| 错误消息 | 沿用 `src/cli/config.mbt` 的 `map_config_error` 包装层：消息重写、退出码映射、`origin_of_error` 来源标注 |
 
 迁移的额外收益：命令行参数也纳入来源追踪（`cli:argv[N]`），三层合并变一层。但这是可选项，不是第一阶段的前提。
 

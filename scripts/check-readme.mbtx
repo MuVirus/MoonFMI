@@ -1,0 +1,442 @@
+---
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x@0.5.9/fs",
+}
+---
+
+// README structure check for the rules in
+// .agents/skills/write-docs/references/readme.md.
+//
+//   moon run scripts/check-readme.mbtx --target native
+//
+// Run from the repository root. Both language versions are checked against
+// the same section skeleton, so a section cannot be added to one side only.
+
+///|
+struct Heading {
+  level : Int32
+  line : Int32
+  text : String
+}
+
+///|
+// The single source of truth for the README skeleton: level, English title,
+// Chinese title. Adding or renaming a section means updating both files and
+// this table.
+let heading_pairs : Array[(Int32, String, String)] = [
+  (1, "MoonFMI", "MoonFMI"),
+  (2, "Features", "功能"),
+  (2, "Install", "安装"),
+  (2, "Minimal example", "最小示例"),
+  (2, "Usage", "用法"),
+  (3, "Use as a library", "作为库使用"),
+  (2, "Known limits", "已知限制"),
+  (2, "Documentation", "文档"),
+]
+
+///|
+fn[T] fail_now(msg : String) -> T {
+  println("ERROR: \{msg}")
+  @env.exit(1)
+}
+
+///|
+fn read(path : String) -> String raise {
+  let text = @fs.read_file_to_string(path)
+  // A UTF-8 BOM would hide the H1 from the heading parser.
+  if text.get_char(0) is Some(c) && c.to_int() == 0xFEFF {
+    text[1:].to_owned()
+  } else {
+    text
+  }
+}
+
+///|
+fn is_fence(line : String) -> Bool {
+  line.trim().has_prefix("```")
+}
+
+///|
+fn heading_level(line : String) -> Int32 {
+  let trimmed = line.trim()
+  if trimmed.has_prefix("#") {
+    let rest = trimmed.trim_start(chars="#")
+    trimmed.length() - rest.length()
+  } else {
+    0
+  }
+}
+
+///|
+fn heading_text(line : String) -> String {
+  line.trim().trim_start(chars="#").trim().to_owned()
+}
+
+///|
+fn parse_headings(text : String) -> Array[Heading] {
+  let out : Array[Heading] = []
+  let mut in_fence = false
+  let mut line_no : Int32 = 0
+  for raw in text.split("\n") {
+    line_no = line_no + 1
+    let line = raw.to_owned()
+    if is_fence(line) {
+      in_fence = !in_fence
+      continue
+    }
+    if in_fence {
+      continue
+    }
+    let level = heading_level(line)
+    if level > 0 && level <= 6 {
+      out.push({ level: level, line: line_no, text: heading_text(line) })
+    }
+  }
+  out
+}
+
+///|
+// Lines of one level-2 section. Code fences are dropped so their contents
+// are never counted. Deeper headings stay in the section body.
+fn section_lines(text : String, name : String) -> Array[String] {
+  let out : Array[String] = []
+  let mut in_fence = false
+  let mut active = false
+  for raw in text.split("\n") {
+    let line = raw.to_owned()
+    if is_fence(line) {
+      in_fence = !in_fence
+      continue
+    }
+    if in_fence {
+      continue
+    }
+    let level = heading_level(line)
+    if level == 1 {
+      active = false
+    } else if level == 2 {
+      active = heading_text(line) == name
+    }
+    if active {
+      out.push(line)
+    }
+  }
+  out
+}
+
+///|
+fn bullet_count(lines : Array[String]) -> Int {
+  let mut count = 0
+  for line in lines {
+    if line.trim().has_prefix("- ") {
+      count = count + 1
+    }
+  }
+  count
+}
+
+///|
+fn check_headings(
+  name : String,
+  text : String,
+  side : Int,
+  problems : Array[String],
+) -> Unit {
+  let actual = parse_headings(text)
+  if actual.length() != heading_pairs.length() {
+    problems.push(
+      "\{name}: expected \{heading_pairs.length()} headings, found \{actual.length()}",
+    )
+  }
+  for (heading, pair) in actual.iter().zip(heading_pairs.iter()) {
+    let (want_level, en, zh) = pair
+    let want_text = if side == 0 { en } else { zh }
+    if heading.level != want_level || heading.text != want_text {
+      problems.push(
+        "\{name}:\{heading.line}: expected '\{want_text}' (level \{want_level}), found '\{heading.text}' (level \{heading.level})",
+      )
+    }
+  }
+}
+
+///|
+fn check_fences(name : String, text : String, problems : Array[String]) -> Unit {
+  let mut in_fence = false
+  let mut line_no : Int32 = 0
+  for raw in text.split("\n") {
+    line_no = line_no + 1
+    let line = raw.trim()
+    if line.has_prefix("```") {
+      if in_fence {
+        in_fence = false
+      } else {
+        in_fence = true
+        let info = line.trim_start(chars="`").trim()
+        if info.is_empty() {
+          problems.push("\{name}:\{line_no}: code fence without a language tag")
+        } else if info == "moonbit" {
+          problems.push(
+            "\{name}:\{line_no}: MoonBit snippet must be 'moonbit nocheck' or 'mbt check'",
+          )
+        }
+      }
+    }
+  }
+  if in_fence {
+    problems.push("\{name}: unclosed code fence")
+  }
+}
+
+///|
+fn check_inline_ticks(
+  name : String,
+  text : String,
+  problems : Array[String],
+) -> Unit {
+  let mut in_fence = false
+  let mut line_no : Int32 = 0
+  for raw in text.split("\n") {
+    line_no = line_no + 1
+    let line = raw.to_owned()
+    if is_fence(line) {
+      in_fence = !in_fence
+      continue
+    }
+    if in_fence {
+      continue
+    }
+    let mut ticks = 0
+    for c in line.to_array() {
+      if c == '`' {
+        ticks = ticks + 1
+      }
+    }
+    if ticks % 2 != 0 {
+      problems.push("\{name}:\{line_no}: unbalanced inline backtick")
+    }
+  }
+}
+
+///|
+// Directional wording: send the reader to a link, not to a place in the
+// document.
+fn check_direction_words(
+  name : String,
+  text : String,
+  problems : Array[String],
+) -> Unit {
+  for word in ["上面", "下面", "如上", "如下", "前述", "见第"] {
+    if text.contains(word) {
+      problems.push("\{name}: uses the directional word '\{word}'")
+    }
+  }
+  let lower = text.to_lower()
+  for phrase in ["the above", "see above", "see below", "shown above", "shown below"] {
+    if lower.contains(phrase) {
+      problems.push("\{name}: uses the directional phrase '\{phrase}'")
+    }
+  }
+}
+
+///|
+// GitHub's heading slug rules, as far as this repository needs them:
+// lower-case ASCII, letters and digits kept, spaces become hyphens, and
+// punctuation is dropped. Non-ASCII characters are kept verbatim.
+fn slug(text : String) -> String {
+  let buf = StringBuilder()
+  for c in text.to_lower().to_array() {
+    if c == ' ' {
+      buf.write_char('-')
+    } else if c == '-' ||
+      c == '_' ||
+      c.is_ascii_alphabetic() ||
+      c.is_ascii_digit() ||
+      c.to_int() > 127 {
+      buf.write_char(c)
+    }
+  }
+  buf.to_string()
+}
+
+///|
+fn anchor_exists(file : String, anchor : String) -> Bool {
+  let text = read(file) catch { _ => return false }
+  for heading in parse_headings(text) {
+    if slug(heading.text) == anchor {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn check_links(name : String, text : String, problems : Array[String]) -> Unit {
+  let mut in_fence = false
+  let mut line_no : Int32 = 0
+  for raw in text.split("\n") {
+    line_no = line_no + 1
+    let line = raw.to_owned()
+    if is_fence(line) {
+      in_fence = !in_fence
+      continue
+    }
+    if in_fence {
+      continue
+    }
+    let mut first = true
+    for part in line.split("](") {
+      if first {
+        first = false
+        continue
+      }
+      match part.find(")") {
+        None => problems.push("\{name}:\{line_no}: link target has no closing ')'")
+        Some(end) => {
+          let target = part[:end].trim()
+          let (path, anchor) = match target.find("#") {
+            Some(at) => (target[:at], Some(target[at + 1:]))
+            None => (target, None)
+          }
+          if path.has_prefix("http://") ||
+            path.has_prefix("https://") ||
+            path.has_prefix("mailto:") ||
+            path.has_prefix("<") {
+            continue
+          }
+          if path.is_empty() {
+            match anchor {
+              Some(a) =>
+                if !anchor_exists(name, a.to_owned()) {
+                  problems.push("\{name}:\{line_no}: anchor '#\{a}' does not exist")
+                }
+              None => ()
+            }
+          } else {
+            let file = path.to_owned()
+            if !@fs.path_exists(file) {
+              problems.push("\{name}:\{line_no}: link target does not exist: \{file}")
+            } else {
+              match anchor {
+                Some(a) =>
+                  if !anchor_exists(file, a.to_owned()) {
+                    problems.push(
+                      "\{name}:\{line_no}: anchor '#\{a}' does not exist in \{file}",
+                    )
+                  }
+                None => ()
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+// README.md is the English README under its conventional name. A git
+// checkout without symlink support materialises it as a file whose text is
+// the target path, so both shapes are accepted.
+fn check_readme_entry(problems : Array[String]) -> Unit {
+  let kind = @fs.kind("README.md", follow_symlink=false) catch {
+    _ => fail_now("README.md is missing")
+  }
+  match kind {
+    @fs.FileKind::SymLink => ()
+    @fs.FileKind::Regular => {
+      let content = read("README.md") catch { _ => "" }
+      if content.trim().to_owned() != "README.mbt.md" {
+        problems.push("README.md is a regular file, not the symlink to README.mbt.md")
+      }
+    }
+    _ => problems.push("README.md is missing")
+  }
+}
+
+///|
+fn check_license(name : String, text : String, problems : Array[String]) -> Unit {
+  if !text.contains("Apache-2.0") || !text.contains("](LICENSE)") {
+    problems.push("\{name}: the last section must name Apache-2.0 and link LICENSE")
+  }
+}
+
+///|
+fn check_docs_entry(name : String, text : String, problems : Array[String]) -> Unit {
+  let heading = if name == "README.mbt.md" { "Documentation" } else { "文档" }
+  let lines = section_lines(text, heading)
+  let mut first_bullet = ""
+  for line in lines {
+    if line.trim().has_prefix("- ") {
+      first_bullet = line
+      break
+    }
+  }
+  if !first_bullet.contains("docs/AGENTS.md") {
+    problems.push("\{name}: the first Documentation entry must be docs/AGENTS.md")
+  }
+}
+
+///|
+fn main {
+  let en = read("README.mbt.md") catch {
+    _ => fail_now("cannot read README.mbt.md; run from the repository root")
+  }
+  let zh = read("README_ZH.md") catch {
+    _ => fail_now("cannot read README_ZH.md; run from the repository root")
+  }
+
+  let problems : Array[String] = []
+
+  check_headings("README.mbt.md", en, 0, problems)
+  check_headings("README_ZH.md", zh, 1, problems)
+
+  let features_en = bullet_count(section_lines(en, "Features"))
+  let features_zh = bullet_count(section_lines(zh, "功能"))
+  if features_en < 3 || features_en > 6 {
+    problems.push(
+      "README.mbt.md: the Features section has \{features_en} items; the rule is 3-6",
+    )
+  }
+  if features_en != features_zh {
+    problems.push(
+      "Features/功能 item counts differ: \{features_en} vs \{features_zh}",
+    )
+  }
+
+  for pair in heading_pairs {
+    let (level, name_en, name_zh) = pair
+    if level == 2 && name_en != "Features" {
+      let count_en = bullet_count(section_lines(en, name_en))
+      let count_zh = bullet_count(section_lines(zh, name_zh))
+      if count_en != count_zh {
+        problems.push(
+          "\{name_en}/\{name_zh} item counts differ: \{count_en} vs \{count_zh}",
+        )
+      }
+    }
+  }
+
+  check_fences("README.mbt.md", en, problems)
+  check_fences("README_ZH.md", zh, problems)
+  check_inline_ticks("README.mbt.md", en, problems)
+  check_inline_ticks("README_ZH.md", zh, problems)
+  check_direction_words("README.mbt.md", en, problems)
+  check_direction_words("README_ZH.md", zh, problems)
+  check_links("README.mbt.md", en, problems)
+  check_links("README_ZH.md", zh, problems)
+  check_docs_entry("README.mbt.md", en, problems)
+  check_docs_entry("README_ZH.md", zh, problems)
+  check_license("README.mbt.md", en, problems)
+  check_license("README_ZH.md", zh, problems)
+  check_readme_entry(problems)
+
+  if problems.length() > 0 {
+    println("README structure check failed:")
+    for problem in problems {
+      println("  - " + problem)
+    }
+    @env.exit(1)
+  }
+  println("README structure ok")
+}

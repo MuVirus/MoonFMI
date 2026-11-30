@@ -22,7 +22,7 @@
   },
   {
     "id": "fmi2-unknown-index",
-    "file": "tests/data/model-description/semantic-invalid/fmi2-unknown-index.xml",
+    "file": "tests/data/model-description/semantic-invalid/fmi2-md040-unknown-index.xml",
     "schema": "docs/standards/schemas/fmi2/fmi2ModelDescription.xsd",
     "expect": "pass",
     "purpose": "XSD accepts Unknown index=99; only the semantic checker can reject the dangling reference."

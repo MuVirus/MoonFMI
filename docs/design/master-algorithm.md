@@ -376,15 +376,26 @@ pub trait InputSource {
 - 按类型批量读取；
 - 字符串/二进制结果需要明确序列化格式（CSV 中用 base64 或十六进制）。
 
+**已定（0.9.1）**：序列化格式取**十六进制**，不用 base64——十六进制在 CSV 与
+`--set` 的参数里是同一种写法，录到的二进制可以直接喂回去，不必再转换。
+String 在 CSV 里按 RFC 4180 加引号（内嵌引号翻倍），Binary 是每字节两位的小写
+十六进制。三类输出分三条序列：`SimulationResult` 的 `series`（数值）、
+`string_series`、`binary_series`——它们不共用一条序列，否则类型就丢了。
+`moonfmi.simulate/v1` 的摘要用两个可选字段 `stringOutputs` / `binaryOutputs`
+列出后两类通道的列名。
+
 ### 6.3 结果模型
 
+实现里的结果模型（见 `src/sim/cs.mbt`）是三条平行序列加两个计数：
+
 ```moonbit
-pub struct SimulationResult {
-  time : Array[Double]
-  variables : Map[String, Array[FmiValue]]
-  events : Array[EventRecord]
-  stats : SimulationStats
-  warnings : Array[String]
+pub(all) struct SimulationResult {
+  times : Array[Double]
+  series : Array[Array[Double]]
+  string_series : Array[Array[String]]
+  binary_series : Array[Array[Bytes]]
+  steps : Int32
+  events : Int32
 }
 ```
 

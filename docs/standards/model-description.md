@@ -605,79 +605,101 @@ XSD 的 `default` 属性不会自动被所有解析器应用。实现必须在�
 
 XSD 只能保证结构和枚举值合法。以下规则必须由语义校验器实现。规则编号供实现和测试引用。
 
+**样品列怎么读**：每条规则都同时有正例和反例，两边都被测试守护。
+
+- **正例**列给的是 `src/schema/schema_wbtest.mbt` 里正例矩阵（`test "rule matrix: every rule has a positive case"`）使用的样品常量名。
+- **反例**列给的是数据样品文件（路径相对 `tests/data/model-description/`）；没有专门数据样品的规则，给出 `src/schema/schema_wbtest.mbt` 里对应的 `test "…"` 块名。
+- 数据样品由 `tests/integration/rule_samples_wbtest.mbt` 的矩阵测试消费：它断言每个样品的**规则码、顺序、数量和严重级别**，并断言文件名与实际触发的规则一致，语料里不许留孤儿文件。
+
 ### 10.1 根与接口
 
-| 编号 | 规则 | 严重级别 |
-| --- | --- | --- |
-| MD-001 | 根元素必须是 `fmiModelDescription` | error |
-| MD-002 | `fmiVersion` 必须是支持的 2.0.x 或 3.0.x | error |
-| MD-003 | 至少有一个接口元素（FMI 2：ME/CS；FMI 3：ME/CS/SE） | error |
-| MD-004 | 每个接口的 `modelIdentifier` 非空且安全 | error |
-| MD-005 | `modelName` 非空 | error |
-| MD-006 | FMI 2 的 `guid` / FMI 3 的 `instantiationToken` 非空 | error |
-| MD-007 | `variableNamingConvention` 只能是 `flat`/`structured` | error |
+| 编号 | 规则 | 严重级别 | 正例 | 反例 |
+| --- | --- | --- | --- | --- |
+| MD-001 | 根元素必须是 `fmiModelDescription` | error | `fmi2_minimal_xml` | `schema_wbtest.mbt`「MD-001 wrong root element」 |
+| MD-002 | `fmiVersion` 必须是支持的 2.0.x 或 3.0.x | error | `fmi2_minimal_xml` | `schema_wbtest.mbt`「MD-002 missing fmiVersion」 |
+| MD-003 | 至少有一个接口元素（FMI 2：ME/CS；FMI 3：ME/CS/SE） | error | `fmi2_minimal_xml` | `schema_wbtest.mbt`「MD-003 requires at least one interface」 |
+| MD-004 | 每个接口的 `modelIdentifier` 非空且安全 | error | `fmi2_minimal_xml` | `schema_wbtest.mbt`「MD-004/MD-062 model identifier safety」 |
+| MD-005 | `modelName` 非空 | error | `fmi2_minimal_xml` | `schema_wbtest.mbt`「MD-005/MD-006 empty identity attributes」 |
+| MD-006 | FMI 2 的 `guid` / FMI 3 的 `instantiationToken` 非空 | error | `fmi2_minimal_xml` | `invalid-structure/fmi2-missing-guid.xml` |
+| MD-007 | `variableNamingConvention` 只能是 `flat`/`structured` | error | `fmi2_full_xml` | `schema_wbtest.mbt`「MD-007 rejects an unknown variableNamingConvention」 |
 
 ### 10.2 变量
 
-| 编号 | 规则 | 严重级别 |
-| --- | --- | --- |
-| MD-010 | 变量 `name` 在 `ModelVariables` 中唯一（别名单独处理） | error |
-| MD-011 | `valueReference` 在非别名变量中唯一（FMI 3） | error |
-| MD-012 | `causality`/`variability`/`initial` 组合合法 | error |
-| MD-013 | `initial="exact"` 的变量应有 `start`（或类型默认值） | warning |
-| MD-014 | `min <= max`，`nominal > 0` | error |
-| MD-015 | `Enumeration` 必须有 `declaredType`，且类型存在 | error |
-| MD-016 | `declaredType` 引用的类型存在，且类型匹配 | error |
-| MD-017 | `derivative` 引用的变量存在，且类型兼容 | error |
-| MD-018 | `reinit=true` 只能用于连续状态 | error |
-| MD-019 | `canHandleMultipleSetPerTimeInstant` 只能用于 ME 输入 | error |
-| MD-020 | 别名 `name` 唯一，且不能与普通变量名冲突 | error |
+| 编号 | 规则 | 严重级别 | 正例 | 反例 |
+| --- | --- | --- | --- | --- |
+| MD-010 | 变量 `name` 在 `ModelVariables` 中唯一（别名单独处理） | error | `fmi2_full_xml` | `semantic-invalid/fmi2-md010-duplicate-variable-name.xml` |
+| MD-011 | `valueReference` 在非别名变量中唯一（FMI 3） | error | `fmi3_full_xml` | `semantic-invalid/fmi3-md011-duplicate-vr.xml` |
+| MD-012 | `causality`/`variability`/`initial` 组合合法 | error | `fmi2_minimal_xml` | `semantic-invalid/fmi2-md012-illegal-combination.xml` |
+| MD-013 | `initial="exact"` 的变量应有 `start`（或类型默认值） | warning | `fmi2_full_xml` | `semantic-invalid/fmi2-md013-missing-start.xml` |
+| MD-014 | `min <= max`，`nominal > 0` | error | `fmi2_full_xml` | `semantic-invalid/fmi2-md014-min-gt-max.xml` |
+| MD-015 | `Enumeration` 必须有 `declaredType`，且类型存在 | error | `fmi2_full_xml` | `semantic-invalid/fmi2-md015-enumeration-without-type.xml` |
+| MD-016 | `declaredType` 引用的类型存在，且类型匹配 | error | `fmi2_full_xml` | `semantic-invalid/fmi2-md016-unknown-declared-type.xml` |
+| MD-017 | `derivative` 引用的变量存在，且类型兼容 | error | `fmi2_full_xml` | `semantic-invalid/fmi2-md017-derivative-out-of-range.xml` |
+| MD-018 | `reinit=true` 只能用于连续状态 | error | `fmi2_full_xml` | `semantic-invalid/fmi2-md018-reinit-non-state.xml` |
+| MD-019 | `canHandleMultipleSetPerTimeInstant` 只能用于输入；非 ME 模型上声明它无实际作用 | error / warning | `md019` | `schema_wbtest.mbt`「MD-019 multiple set per time instant only for inputs」 |
+| MD-020 | 别名 `name` 唯一，且不能与普通变量名冲突 | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-020 alias names must not collide (FMI3)」 |
 
 ### 10.3 数组与时钟（FMI 3）
 
-| 编号 | 规则 | 严重级别 |
-| --- | --- | --- |
-| MD-030 | `Dimension` 的 `start` 与 `valueReference` 不能同时缺失 | error |
-| MD-031 | `Dimension valueReference` 引用的变量必须是 `structuralParameter` | error |
-| MD-032 | 数组维度和元素总数不能溢出 | error |
-| MD-033 | `Clock` 必须有 `intervalVariability` | error |
-| MD-034 | `clocks` 引用的 Clock 变量存在 | error |
-| MD-035 | `intervalVariability="triggered"` 时不应有固定 interval | warning |
-| MD-036 | Clock 的 `priority` 在合法范围 | warning |
+| 编号 | 规则 | 严重级别 | 正例 | 反例 |
+| --- | --- | --- | --- | --- |
+| MD-030 | `Dimension` 的 `start` 与 `valueReference` 不能同时缺失 | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-030..MD-032 dimensions」 |
+| MD-031 | `Dimension valueReference` 引用的变量必须是 `structuralParameter` | error | `fmi3_full_xml` | `semantic-invalid/fmi3-md031-dimension-not-structural.xml` |
+| MD-032 | 数组维度和元素总数不能溢出 | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-030..MD-032 dimensions」 |
+| MD-033 | `Clock` 必须有 `intervalVariability` | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-033..MD-037 clock rules」 |
+| MD-034 | `clocks` 引用的 Clock 变量存在 | error | `md034` | `schema_wbtest.mbt`「MD-033..MD-037 clock rules」 |
+| MD-035 | `intervalVariability="triggered"` 时不应有固定 interval | warning | `md035` | `schema_wbtest.mbt`「MD-033..MD-037 clock rules」 |
+| MD-036 | 输出时钟不得声明 `priority`（FMI 3.0.2 §2.4.2） | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-033..MD-037 clock rules」 |
+| MD-037 | Scheduled Execution FMU 的输入时钟必须声明 `priority`（FMI 3.0.2 §2.4.2） | error | `md037` | `schema_wbtest.mbt`「MD-033..MD-037 clock rules」 |
 
 ### 10.4 模型结构
 
-| 编号 | 规则 | 严重级别 |
-| --- | --- | --- |
-| MD-040 | FMI 2 `Outputs` 恰好包含所有 `causality="output"` 的变量 | error |
-| MD-041 | FMI 2 `Derivatives` 只包含状态导数，且索引有效 | error |
-| MD-042 | FMI 2 `InitialUnknowns` 按索引升序且无重复 | error |
-| MD-043 | FMI 2 `dependencies` 索引有效且升序 | error |
-| MD-044 | FMI 2 `dependenciesKind` 与 `dependencies` 等长 | error |
-| MD-045 | FMI 3 `ModelStructure` 引用的 `valueReference` 存在 | error |
-| MD-046 | FMI 3 `ContinuousStateDerivative` 只引用导数变量 | error |
-| MD-047 | FMI 3 `EventIndicator` 只引用事件指示器变量 | error |
-| MD-048 | FMI 3 `InitialUnknown` 不重复 | error |
-| MD-049 | `dependenciesKind` 取值合法，且与 `dependencies` 等长 | error |
+| 编号 | 规则 | 严重级别 | 正例 | 反例 |
+| --- | --- | --- | --- | --- |
+| MD-040 | FMI 2 `Outputs` 恰好包含所有 `causality="output"` 的变量 | error | `fmi2_full_xml` | `semantic-invalid/fmi2-md040-outputs-incomplete.xml`（另 `fmi2-md040-unknown-index.xml`） |
+| MD-041 | FMI 2 `Derivatives` 只包含状态导数，且索引有效 | error | `fmi2_full_xml` | `schema_wbtest.mbt`「MD-041 derivatives entries」 |
+| MD-042 | FMI 2 `InitialUnknowns` 按索引升序且无重复 | error | `fmi2_full_xml` | `schema_wbtest.mbt`「MD-042 initial unknowns must ascend」 |
+| MD-043 | FMI 2 `dependencies` 索引有效且升序 | error | `fmi2_full_xml` | `schema_wbtest.mbt`「MD-043/MD-044 dependency lists」 |
+| MD-044 | FMI 2 `dependenciesKind` 与 `dependencies` 等长 | error | `fmi2_full_xml` | `schema_wbtest.mbt`「MD-043/MD-044 dependency lists」 |
+| MD-045 | FMI 3 `ModelStructure` 引用的 `valueReference` 存在 | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-045..MD-048 FMI3 model structure」 |
+| MD-046 | FMI 3 `ContinuousStateDerivative` 只引用导数变量 | error | `md046` | `schema_wbtest.mbt`「MD-045..MD-048 FMI3 model structure」 |
+| MD-047 | FMI 3 `EventIndicator` 只引用事件指示器变量 | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-045..MD-048 FMI3 model structure」 |
+| MD-048 | FMI 3 `InitialUnknown` 不重复 | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-045..MD-048 FMI3 model structure」 |
+| MD-049 | `dependenciesKind` 取值合法，且与 `dependencies` 等长 | error | `md049` | `schema_wbtest.mbt`「MD-049 FMI3 dependenciesKind length」 |
 
 ### 10.5 单位与类型
 
-| 编号 | 规则 | 严重级别 |
-| --- | --- | --- |
-| MD-050 | 变量 `unit` 引用的单位存在 | warning |
-| MD-051 | 变量 `displayUnit` 引用存在，且与 `unit` 兼容 | warning |
-| MD-052 | `BaseUnit` 指数为整数 | error |
-| MD-053 | `TypeDefinitions` 名称唯一，且不与变量名冲突 | error |
-| MD-054 | `Enumeration` 的 `Item value` 唯一 | error |
+| 编号 | 规则 | 严重级别 | 正例 | 反例 |
+| --- | --- | --- | --- | --- |
+| MD-050 | 变量 `unit` 引用的单位存在 | warning | `fmi2_full_xml` | `schema_wbtest.mbt`「MD-050/MD-051 unit references warn」 |
+| MD-051 | 变量 `displayUnit` 引用存在，且与 `unit` 兼容 | warning | `md051` | `semantic-invalid/fmi2-md051-unknown-display-unit.xml` |
+| MD-052 | `BaseUnit` 指数为整数 | error | `fmi2_full_xml` | `schema_wbtest.mbt`「MD-052 rejects a non-integer BaseUnit exponent」 |
+| MD-053 | `TypeDefinitions` 名称唯一，且不与变量名冲突 | error | `fmi2_full_xml` | `semantic-invalid/fmi2-md053-duplicate-type-name.xml` |
+| MD-054 | `Enumeration` 的 `Item value` 唯一 | error | `fmi2_full_xml` | `semantic-invalid/fmi2-md054-duplicate-enum-value.xml` |
 
 ### 10.6 安全
 
-| 编号 | 规则 | 严重级别 |
+| 编号 | 规则 | 严重级别 | 正例 | 反例 |
+| --- | --- | --- | --- | --- |
+| MD-060 | 拒绝 XML 外部实体（XXE） | error | `fmi2_minimal_xml` | `malicious/fmi2-external-entity.xml` |
+| MD-061 | 限制 XML 大小/深度/实体展开 | error | `fmi2_minimal_xml` | `malicious/deep-nesting.xml` |
+| MD-062 | `modelIdentifier` 不含路径分隔符/`..` | error | `fmi2_minimal_xml` | `malicious/modelidentifier-traversal.xml`（另 `semantic-invalid/fmi2-md062-unsafe-model-identifier.xml`） |
+| MD-063 | 所有文件引用在 FMU 根目录内 | error | `md063` | `schema_wbtest.mbt`「MD-063 source file references stay inside the FMU」 |
+
+### 10.7 注释
+
+| 编号 | 规则 | 严重级别 | 正例 | 反例 |
+| --- | --- | --- | --- | --- |
+| MD-038 | `<Annotations>` 的子元素只能是 `<Annotation>`，且每个 `<Annotation>` 必须带 `type` 属性 | error | `md038` | `schema_wbtest.mbt`「MD-038 validates the children of FMI 3 Annotations」 |
+
+### 10.8 已知缺口
+
+| 规则 | 缺口 | 证据 |
 | --- | --- | --- |
-| MD-060 | 拒绝 XML 外部实体（XXE） | error |
-| MD-061 | 限制 XML 大小/深度/实体展开 | error |
-| MD-062 | `modelIdentifier` 不含路径分隔符/`..` | error |
-| MD-063 | 所有文件引用在 FMU 根目录内 | error |
+| MD-043 | FMI 3 的 `ModelStructure` `dependencies` 属性引用不存在的 `valueReference` 时**没有任何诊断**：FMI 3 路径只把 `dependencies` 用于 MD-049 的长度比较，没有索引有效性检查 | `src/schema/validate.mbt` 的 `Fmi3Rules::check_model_structure`；实测把正例的 `dependencies="0"` 改成 `"9999"` 后校验仍然零诊断 |
+| MD-013 | 诊断文案硬编码 `initial='exact'`，`initial="approx"` 同样触发但消息仍写 exact | `src/schema/validate.mbt:207` 与 `:1054` |
+| MD-049 | `dependenciesKind` 出现非法取值时抛的是通用 `STRUCTURE` 错误，而不是规则码 | `src/schema/value.mbt` 的 `optional_dependency_kind_list` |
+| MD-019 | 同一规则码有两个级别：用在非输入变量上是 error；FMI 2 里声明了它但模型没有 `<ModelExchange>` 时是 warning（FMI 3 路径只有 error 分支） | `src/schema/validate.mbt:405`（error）、`:413`（warning）、`:1430`（FMI 3 error） |
 
 ---
 

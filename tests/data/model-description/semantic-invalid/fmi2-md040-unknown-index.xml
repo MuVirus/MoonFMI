@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but <Unknown index="99"> points at a variable that does not
+     exist (MD-040: the Outputs index must be in range). -->
 <fmiModelDescription
   fmiVersion="2.0"
   modelName="BadReference"

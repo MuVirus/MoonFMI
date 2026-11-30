@@ -118,11 +118,32 @@ fn parse_error_suffix(position : @config.SourcePosition?) -> String {
 }
 
 ///|
-/// 把 moonfig 的配置错误翻译成 MoonFMI 的错误类型。
+/// 查错误的来源并格式化成消息后缀。`origin_of_error` 只对带键路径的
+/// 错误给出来源（moonfig 决策 #19），查不到或查询本身失败时退回空串。
 
 ///|
-fn map_config_error(error : @config.ConfigError) -> ConfigLoadError {
-  match error {
+fn origin_suffix(
+  config : @config.Config,
+  error : @config.ConfigError,
+) -> String {
+  let origin = @config.origin_of_error(config, error) catch { _ => None }
+  match origin {
+    Some(origin) => " (from " + origin.label() + ")"
+    None => ""
+  }
+}
+
+///|
+/// 把 moonfig 的配置错误翻译成 MoonFMI 的错误类型。getter 阶段传
+/// `config`，查得到来源就把 `file:<路径>` / `env:<变量名>` 附在消息后；
+/// 构建阶段（parse、IO、格式探测）不传，默认文本自带文件前缀。
+
+///|
+fn map_config_error(
+  error : @config.ConfigError,
+  config? : @config.Config,
+) -> ConfigLoadError {
+  let mapped = match error {
     @config.ConfigError::IoError(message) => ConfigLoadError::Io(message)
     @config.ConfigError::MissingKey(path) =>
       ConfigLoadError::Usage("missing key '" + path + "'")
@@ -157,6 +178,11 @@ fn map_config_error(error : @config.ConfigError) -> ConfigLoadError {
       ConfigLoadError::Usage(message)
     }
   }
+  match (mapped, config) {
+    (ConfigLoadError::Usage(message), Some(config)) =>
+      ConfigLoadError::Usage(message + origin_suffix(config, error))
+    _ => mapped
+  }
 }
 
 ///|
@@ -176,7 +202,7 @@ fn config_opt_string(
   path : String,
 ) -> String? raise ConfigLoadError {
   let value = config.get_opt_string(path) catch {
-    error => raise map_config_error(error)
+    error => raise map_config_error(error, config~)
   }
   match value {
     Some(text) => Some(text)
@@ -186,7 +212,7 @@ fn config_opt_string(
         None
       } else {
         config.get_opt_string(alias_path) catch {
-          error => raise map_config_error(error)
+          error => raise map_config_error(error, config~)
         }
       }
     }
@@ -202,7 +228,7 @@ fn config_opt_float(
   path : String,
 ) -> Double? raise ConfigLoadError {
   let value = config.get_opt_float(path) catch {
-    error => raise map_config_error(error)
+    error => raise map_config_error(error, config~)
   }
   match value {
     Some(number) => Some(number)
@@ -212,7 +238,7 @@ fn config_opt_float(
         None
       } else {
         config.get_opt_float(alias_path) catch {
-          error => raise map_config_error(error)
+          error => raise map_config_error(error, config~)
         }
       }
     }
@@ -228,7 +254,7 @@ fn config_opt_int32(
   path : String,
 ) -> Int32? raise ConfigLoadError {
   let value = config.get_opt_int32(path) catch {
-    error => raise map_config_error(error)
+    error => raise map_config_error(error, config~)
   }
   match value {
     Some(number) => Some(number)
@@ -238,7 +264,7 @@ fn config_opt_int32(
         None
       } else {
         config.get_opt_int32(alias_path) catch {
-          error => raise map_config_error(error)
+          error => raise map_config_error(error, config~)
         }
       }
     }
@@ -257,7 +283,7 @@ fn config_string_array(
     error =>
       match error {
         @config.ConfigError::MissingKey(_) => return []
-        error => raise map_config_error(error)
+        error => raise map_config_error(error, config~)
       }
   }
   match value.kind {

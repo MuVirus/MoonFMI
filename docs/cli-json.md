@@ -76,6 +76,18 @@
 ```
 
 - 记录的数值数据在 `--output` 的 CSV 里;JSON 只是摘要。
+- 0.9.1 起新增可选字段(只增不改)。模型声明 String / Binary 输出时,
+  输出多出两个数组,分别列出这两类输出的名字(文档顺序);没有这类
+  输出时两个字段都不出现:
+
+  ```json
+  "stringOutputs": ["String_output"],
+  "binaryOutputs": ["Binary_output"]
+  ```
+
+  CSV 里同样多出对应列:String 用 RFC 4180 引号包裹(内嵌引号翻倍),
+  Binary 用小写十六进制(每字节两位,与 `--set` 接受的写法一致,
+  录到的值可以直接喂回去)。
 
 ## `moonfmi.couple/v1` — `moonfmi couple --json`
 

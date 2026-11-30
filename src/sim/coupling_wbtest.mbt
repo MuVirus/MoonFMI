@@ -207,7 +207,14 @@ test "coupled run rejects cycles as algebraic loops" {
       assert_true(error is Config(_))
       assert_true(error.message().contains("cycle"))
       rejected = true
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_eq(result.steps(), -1)
@@ -231,7 +238,14 @@ test "coupled run rejects self connections and unknown endpoints" {
     error => {
       assert_true(error.message().contains("algebraic loop"))
       rejected = true
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_true(rejected)
@@ -247,7 +261,14 @@ test "coupled run rejects self connections and unknown endpoints" {
     error => {
       assert_true(error.message().contains("not a participant"))
       rejected_ghost = true
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_true(rejected_ghost)
@@ -273,7 +294,14 @@ test "coupled run rejects duplicate names and unobservable sources" {
     error => {
       assert_true(error.message().contains("duplicate"))
       rejected = true
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_true(rejected)
@@ -294,7 +322,14 @@ test "coupled run rejects duplicate names and unobservable sources" {
     error => {
       assert_true(error.message().contains("cannot observe"))
       rejected_unobservable = true
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_true(rejected_unobservable)
@@ -317,7 +352,14 @@ test "coupled run rejects invalid grids and truncates the final step" {
     error => {
       assert_true(error is Config(_))
       rejected = true
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_true(rejected)
@@ -393,7 +435,14 @@ test "coordinated rollback requires capture on every participant" {
   let result = run_coupled_simulation(config~) catch {
     error => {
       assert_true(error.message().contains("discard"))
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_eq(result.steps(), -1)
@@ -517,7 +566,14 @@ test "loop solving reports non-convergence with iterations and residual" {
         error.message().contains("did not converge within 10 iterations"),
       )
       assert_true(error.message().contains("residual"))
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_eq(result.steps(), -1)
@@ -550,7 +606,14 @@ test "loop solving stays off by default (None rejects cycles)" {
     error => {
       assert_true(error.message().contains("cycle"))
       rejected = true
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_eq(result.steps(), -1)

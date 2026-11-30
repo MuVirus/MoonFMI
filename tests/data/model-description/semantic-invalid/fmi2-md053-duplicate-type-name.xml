@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but two <SimpleType> definitions share the name 'Mode'
+     (MD-053: type definition names must be unique). -->
+<fmiModelDescription
+  fmiVersion="2.0"
+  modelName="DupType"
+  guid="{md053-bad-01}"
+  numberOfEventIndicators="0">
+  <CoSimulation modelIdentifier="DupType"/>
+  <TypeDefinitions>
+    <SimpleType name="Mode">
+      <Real quantity="Position"/>
+    </SimpleType>
+    <SimpleType name="Mode">
+      <Real quantity="Position"/>
+    </SimpleType>
+  </TypeDefinitions>
+  <ModelVariables>
+    <ScalarVariable name="time" valueReference="0" causality="independent" variability="continuous">
+      <Real/>
+    </ScalarVariable>
+    <ScalarVariable name="counter" valueReference="1" causality="output" variability="discrete" initial="exact">
+      <Integer start="1" max="10"/>
+    </ScalarVariable>
+  </ModelVariables>
+  <ModelStructure>
+    <Outputs>
+      <Unknown index="2"/>
+    </Outputs>
+  </ModelStructure>
+</fmiModelDescription>

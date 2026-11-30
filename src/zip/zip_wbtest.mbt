@@ -79,6 +79,93 @@ test "absolute and backslash paths are rejected" {
 }
 
 ///|
+test "empty entry names are rejected" {
+  let observed = try {
+    validate_entry_path("")
+    None
+  } catch {
+    UnsafePath(entry~, reason~) => Some((entry, reason))
+    _ => None
+  }
+  assert_eq(observed, Some(("", "empty entry name")))
+}
+
+///|
+test "overlong entry names are rejected" {
+  // The implementation accepts names of up to 4096 characters.
+  let name = "a".repeat(4097)
+  let observed = try {
+    validate_entry_path(name)
+    None
+  } catch {
+    UnsafePath(entry~, reason~) => Some((entry, reason))
+    _ => None
+  }
+  assert_true(observed is Some(_))
+  let (entry, reason) = observed.unwrap()
+  assert_eq(reason, "entry name is too long")
+  assert_eq(entry.length(), 4097)
+  // 4096 characters are still accepted.
+  validate_entry_path("a".repeat(4096))
+}
+
+///|
+test "entry names with control characters are rejected" {
+  let name = "model\u{1}Description.xml"
+  let observed = try {
+    validate_entry_path(name)
+    None
+  } catch {
+    UnsafePath(entry~, reason~) => Some((entry, reason))
+    _ => None
+  }
+  assert_true(observed is Some(_))
+  let (_, reason) = observed.unwrap()
+  assert_eq(reason, "entry name contains a control character")
+}
+
+///|
+test "drive-letter entry paths are rejected" {
+  let observed = try {
+    validate_entry_path("C:/evil.dll")
+    None
+  } catch {
+    UnsafePath(entry~, reason~) => Some((entry, reason))
+    _ => None
+  }
+  assert_eq(
+    observed,
+    Some(("C:/evil.dll", "drive-letter paths are not allowed")),
+  )
+  let relative = try {
+    validate_entry_path("C:evil.dll")
+    None
+  } catch {
+    UnsafePath(entry~, reason~) => Some((entry, reason))
+    _ => None
+  }
+  assert_eq(
+    relative,
+    Some(("C:evil.dll", "drive-letter paths are not allowed")),
+  )
+}
+
+///|
+test "dot path components are rejected" {
+  let observed = try {
+    validate_entry_path("binaries/./model.dll")
+    None
+  } catch {
+    UnsafePath(entry~, reason~) => Some((entry, reason))
+    _ => None
+  }
+  assert_eq(
+    observed,
+    Some(("binaries/./model.dll", "dot components are not allowed")),
+  )
+}
+
+///|
 test "duplicate entries are rejected case-insensitively" {
   let observed = try {
     let _ = ZipArchive::open(
@@ -155,6 +242,20 @@ test "entry count limit is checked" {
     _ => false
   }
   assert_true(observed)
+}
+
+///|
+test "archives larger than the configured limit are rejected" {
+  let bytes = FixedArray::make(100, b'\x00')
+  let data = Bytes::from_iter(bytes.iter())
+  let observed = try {
+    let _ = ZipArchive::open(data, limits=ZipLimits::new(max_archive_bytes=32))
+    None
+  } catch {
+    ArchiveTooLarge(size~, limit~) => Some((size, limit))
+    _ => None
+  }
+  assert_eq(observed, Some((100, 32)))
 }
 
 ///|

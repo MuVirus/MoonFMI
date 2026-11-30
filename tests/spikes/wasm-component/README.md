@@ -152,7 +152,7 @@ resource counter {
 - 宿主是 Node，不是浏览器。G5 只到“jco 转译 + Node 运行”，Chrome/Firefox 未测。
 - 没有做 host import 回调（G6）。FMI 日志需要在 WIT 里声明 import，再由宿主实现，方案可行但未验证。
 - `bench` 只记录当前机器的调用开销，没有和 native FMI 后端做同模型对比，因此不构成 G7 的完整结论。
-- 探针没有接入 `scripts/check.ps1` / `check.sh`：它们依赖仓库外的工具，缺工具时应当跳过而不是让主检查失败。CI 是否加一个可选 job，等 P1 再定。
+- 探针没有接入 `scripts/check.mbtx`：它依赖仓库外的工具，缺工具时应当跳过而不是让主检查失败。CI 是否加一个可选 job，等 P1 再定。
 
 ---
 

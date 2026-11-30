@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but the interface names a binary outside the FMU root
+     (MD-062: a model identifier must not contain '..' or path
+     separators). -->
+<fmiModelDescription
+  fmiVersion="2.0"
+  modelName="UnsafeIdentifier"
+  guid="{md062-bad-01}"
+  numberOfEventIndicators="0">
+  <CoSimulation modelIdentifier="../evil/model"/>
+  <ModelVariables>
+    <ScalarVariable name="time" valueReference="0" causality="independent" variability="continuous">
+      <Real/>
+    </ScalarVariable>
+    <ScalarVariable name="counter" valueReference="1" causality="output" variability="discrete" initial="exact">
+      <Integer start="1" max="10"/>
+    </ScalarVariable>
+  </ModelVariables>
+  <ModelStructure>
+    <Outputs>
+      <Unknown index="2"/>
+    </Outputs>
+  </ModelStructure>
+</fmiModelDescription>

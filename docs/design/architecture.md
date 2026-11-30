@@ -368,16 +368,16 @@ pub struct FmiError {
 
 ## 11. 设计取舍
 
-| 决策 | 选择 | 理由 | 替代方案 |
-| --- | --- | --- | --- |
-| 是否统一 FMI 2/3 API | 统一值模型 + 版本专用实例 trait | 避免万能接口；保留类型安全 | 完全分离两套 API |
-| 解析器 | 现成 pull parser（`Milky2018/xml`）+ 安全策略封装 | 不重造 XML 解析器；位置信息、安全限制由封装层补齐 | 自研解析器 |
-| ZIP | 现成解压库（`fzip`）+ 自写安全检查 | deflate 用库，目录与解压策略自己控制 | 全部自研 |
-| XSD | 仅作 CI 外部对照，不实现 XSD 引擎 | MoonBit 无通用 XSD 校验器；共用官方 XSD 即可 | 运行时 XSD |
-| 动态加载 | 自研薄封装（`dlopen` / `LoadLibraryExW`） | 计划里的 `tonyfettes/dl` 已停止维护且装不上 | 直接用 `extern "c"` 调系统 API |
-| 结构体传参 | C shim | 避免布局/对齐不确定 | MoonBit 直接映射 |
-| WASM 路径 | LS-WASM component | 标准化、可互操作 | 自定义 JS ABI |
-| 导出顺序 | 源码 → WASM → native | 工具链约束 | 先 native 二进制 |
+| 决策 | 选择 | 理由 | 替代方案 | 证据 |
+| --- | --- | --- | --- | --- |
+| 是否统一 FMI 2/3 API | 统一值模型 + 版本专用实例 trait | 避免万能接口；保留类型安全 | 完全分离两套 API | [实例 trait](../../src/fmi/instance.mbt)、[实施记录 2026-11-15](../records/2026-11-15.md) |
+| 解析器 | 现成 pull parser（`Milky2018/xml`）+ 安全策略封装 | 不重造 XML 解析器；位置信息、安全限制由封装层补齐 | 自研解析器 | [生态调研 §6.1](../research/moonbit-ecosystem.md)、[XML 安全测试](../../src/xml/xml_wbtest.mbt) |
+| ZIP | 现成解压库（`fzip`）+ 自写安全检查 | deflate 用库，目录与解压策略自己控制 | 全部自研 | [生态调研 §7.1](../research/moonbit-ecosystem.md)、[ZIP 安全测试](../../src/zip/zip_wbtest.mbt) |
+| XSD | 仅作 CI 外部对照，不实现 XSD 引擎 | MoonBit 无通用 XSD 校验器；共用官方 XSD 即可 | 运行时 XSD | [生态调研 §6.4](../research/moonbit-ecosystem.md)、[XSD 清单](../standards/xsd-inventory.md) |
+| 动态加载 | 自研薄封装（`dlopen` / `LoadLibraryExW`） | 计划里的 `tonyfettes/dl` 已停止维护且装不上 | 直接用 `extern "c"` 调系统 API | [生态调研 §2.1.1](../research/moonbit-ecosystem.md) |
+| 结构体传参 | C shim | 避免布局/对齐不确定 | MoonBit 直接映射 | [生态调研 §3.2](../research/moonbit-ecosystem.md) |
+| WASM 路径 | LS-WASM component | 标准化、可互操作 | 自定义 JS ABI | [WASM 研究 §3](../research/wasm-fmi.md)、[浏览器实测](../reports/browser-poc.md) |
+| 导出顺序 | 源码 → WASM → native | 工具链约束 | 先 native 二进制 | [生态调研 §3.4](../research/moonbit-ecosystem.md)、[WASM 研究 §5.1](../research/wasm-fmi.md) |
 
 ---
 

@@ -10,7 +10,7 @@
 | --- | --- |
 | `manifest.json` | 13 个 Reference-FMUs 样品的来源、大小、SHA-256、接口、二进制路径 |
 | `fetch-fmus.mbtx` | 按清单下载、解压、缓存、校验；支持离线模式 |
-| `model-description/` | 17 个 `modelDescription.xml` 样品（正例 / 结构反例 / 语义反例 / 恶意样品） |
+| `model-description/` | 27 个 `modelDescription.xml` 样品（正例 / 结构反例 / 语义反例 / 恶意样品） |
 | `xsd-cases.json` | 每个 XML 样品的 XSD 预期结果 |
 | `validate-xsd.ps1` | 可选的外部 XSD 对照工具（PowerShell + .NET） |
 

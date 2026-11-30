@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Security: nesting depth bomb must trip the XML depth limit (MD-061).
-     The wrapper lives inside VendorAnnotations, the one place where
-     arbitrary vendor XML may legally nest. -->
+     The payload lives inside a <Tool> in <VendorAnnotations>, the one place
+     where arbitrary vendor XML may legally nest. -->
 <fmiModelDescription fmiVersion="2.0" modelName="Deep" guid="{deep-bad-001}">
   <CoSimulation modelIdentifier="Deep"/>
   <VendorAnnotations>
-    <VendorTool name="bomb">
+    <Tool name="bomb">
       <Wrapper>
         <Wrapper>
           <Wrapper>
@@ -607,7 +607,7 @@
             </Wrapper>
           </Wrapper>
         </Wrapper>
-    </VendorTool>
+    </Tool>
   </VendorAnnotations>
   <ModelVariables/>
   <ModelStructure/>

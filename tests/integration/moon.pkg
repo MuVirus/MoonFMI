@@ -3,6 +3,7 @@ import {
   "MuVirus/fmi/src/fmi",
   "MuVirus/fmi/src/sim",
   "moonbitlang/core/env",
+  "moonbitlang/core/math",
   "moonbitlang/x/fs",
 } for "test"
 

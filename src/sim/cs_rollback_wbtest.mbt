@@ -160,7 +160,14 @@ test "discard without capture aborts with a diagnostic (FMI 2 shape)" {
     error => {
       assert_true(error is Config(_))
       assert_true(error.message().contains("state capture is unavailable"))
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_eq(result.steps(), -1)
@@ -196,7 +203,14 @@ test "persistent discards hit the retry cap" {
     error => {
       assert_true(error is Config(_))
       assert_true(error.message().contains("without converging"))
-      { times: [], series: [], steps: -1, events: 0, }
+      {
+        times: [],
+        series: [],
+        string_series: [],
+        binary_series: [],
+        steps: -1,
+        events: 0,
+      }
     }
   }
   assert_eq(result.steps(), -1)

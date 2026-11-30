@@ -124,9 +124,16 @@ test "simulate --set drives Real, Integer, Boolean and String inputs" {
   }
   let text = @utf8.decode(csv)
   let lines = Array::from_iter(text.split("\n"))
-  assert_eq(lines[0], "time,Float64_continuous_output,Float64_discrete_output")
+  // The FMI 2 Feedthrough declares a String output, so it gets its own
+  // quoted column after the numeric ones.
+  assert_eq(
+    lines[0],
+    "time,Float64_continuous_output,Float64_discrete_output,String_output",
+  )
   let fields = Array::from_iter(lines[1].split(","))
   assert_eq(fields[1], "3.5")
+  // The String value is written as a quoted CSV field.
+  assert_eq(fields[3], "\"hello\"")
 }
 
 ///|
@@ -181,6 +188,84 @@ test "simulate --set rejects unknown, non-settable and malformed values" {
       "0.01",
       "--set",
       "Float64_continuous_input=abc",
+    ],
+    fn(path) { @fs.read_file_to_bytes(path) catch { _ => b"" } },
+  )
+  assert_eq(malformed, 1)
+}
+
+///|
+/// The FMI 3 Binary channel is settable as a hexadecimal byte string and
+/// comes back out of the recorder in the same spelling, so a recorded
+/// value can be fed back in unchanged.
+test "simulate --set drives an FMI 3 Binary input and records its output" {
+  match corpus_skip() {
+    Some(reason) => {
+      println("SKIP: " + reason)
+      return
+    }
+    None => ()
+  }
+  @fs.create_dir(".moonfmi-tmp") catch {
+    _ => ()
+  }
+  let directory = absolute_path(".moonfmi-tmp/set-binary-\{@env.now()}")
+  ensure_test_dir(directory)
+  let output = directory + "/feedthrough.csv"
+  let code = @cli.run(
+    [
+      "simulate",
+      fmu_path("fmi3/Feedthrough.fmu"),
+      "--stop-time",
+      "0.02",
+      "--step-size",
+      "0.01",
+      "--set",
+      "Binary_input=00ff10",
+      "--set",
+      "String_input=hello",
+      "--output",
+      output,
+    ],
+    fn(path) { @fs.read_file_to_bytes(path) catch { _ => b"" } },
+  )
+  assert_eq(code, 0)
+  let csv = @fs.read_file_to_bytes(output) catch {
+    error => abort("reading feedthrough CSV failed: " + io_message(error))
+  }
+  let text = @utf8.decode(csv)
+  let lines = Array::from_iter(text.split("\n"))
+  assert_eq(
+    lines[0],
+    "time,Float64_continuous_output,Float64_discrete_output,String_output,Binary_output",
+  )
+  let fields = Array::from_iter(lines[1].split(","))
+  // The String column is quoted; the Binary column is lowercase hex.
+  assert_eq(fields[3], "\"hello\"")
+  assert_eq(fields[4], "00ff10")
+}
+
+///|
+/// A Binary value that is not a hexadecimal byte string is rejected with
+/// exit 1, like every other malformed `--set` operand.
+test "simulate --set rejects a malformed Binary value" {
+  match corpus_skip() {
+    Some(reason) => {
+      println("SKIP: " + reason)
+      return
+    }
+    None => ()
+  }
+  let malformed = @cli.run(
+    [
+      "simulate",
+      fmu_path("fmi3/Feedthrough.fmu"),
+      "--stop-time",
+      "0.01",
+      "--step-size",
+      "0.01",
+      "--set",
+      "Binary_input=nothex",
     ],
     fn(path) { @fs.read_file_to_bytes(path) catch { _ => b"" } },
   )

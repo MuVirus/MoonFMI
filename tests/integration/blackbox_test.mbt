@@ -4,8 +4,17 @@
 /// `src/backend/native` + `src/sim` (`_test.mbt`, no wbtest helpers).
 /// Assertions are invariants, not recorded trajectories: the deep
 /// comparisons live in the whitebox integration files.
-/// Everything skips when the corpus is absent (fetch-fmus not run, or the
-/// platform has no FMU binaries).
+/// A missing corpus is a hard failure, not a skip: a silently skipped
+/// quadrant would report green in CI without the FMU ever being exercised.
+/// `MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1` is the explicit opt-out for
+/// platforms whose FMU binaries cannot run.
+
+///|
+fn blackbox_io_message(error : @fs.IOError) -> String {
+  match error {
+    @fs.IOError(message) => message
+  }
+}
 
 ///|
 fn blackbox_corpus(relative : String) -> Bytes? {
@@ -15,9 +24,21 @@ fn blackbox_corpus(relative : String) -> Bytes? {
   }
   let path = "tests/data/.cache/" + relative
   if !@fs.path_exists(path) {
-    return None
+    abort(
+      "corpus '" +
+      relative +
+      "' is missing; run: moon run tests/data/fetch-fmus.mbtx --target native",
+    )
   }
-  let data = @fs.read_file_to_bytes(path) catch { _ => return None }
+  let data = @fs.read_file_to_bytes(path) catch {
+    error =>
+      abort(
+        "reading corpus '" +
+        relative +
+        "' failed: " +
+        blackbox_io_message(error),
+      )
+  }
   Some(data)
 }
 
@@ -55,7 +76,9 @@ test "blackbox fmi2 cs bouncingball settles after three seconds" {
   let data = match blackbox_corpus("fmi2/BouncingBall.fmu") {
     Some(data) => data
     None => {
-      blackbox_skip("corpus BouncingBall.fmu not available")
+      blackbox_skip(
+        "MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1: BouncingBall.fmu not run",
+      )
       return
     }
   }
@@ -106,7 +129,9 @@ test "blackbox fmi2 me vanderpol stays on its limit cycle" {
   let data = match blackbox_corpus("fmi2/VanDerPol.fmu") {
     Some(data) => data
     None => {
-      blackbox_skip("corpus VanDerPol.fmu not available")
+      blackbox_skip(
+        "MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1: VanDerPol.fmu not run",
+      )
       return
     }
   }
@@ -153,7 +178,9 @@ test "blackbox fmi3 cs bouncingball keeps the ball above ground" {
   let data = match blackbox_corpus("fmi3/BouncingBall.fmu") {
     Some(data) => data
     None => {
-      blackbox_skip("corpus fmi3 BouncingBall.fmu not available")
+      blackbox_skip(
+        "MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1: fmi3 BouncingBall.fmu not run",
+      )
       return
     }
   }
@@ -199,7 +226,9 @@ test "blackbox fmi3 me bouncingball bounces and settles" {
   let data = match blackbox_corpus("fmi3/BouncingBall.fmu") {
     Some(data) => data
     None => {
-      blackbox_skip("corpus fmi3 BouncingBall.fmu not available")
+      blackbox_skip(
+        "MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1: fmi3 BouncingBall.fmu not run",
+      )
       return
     }
   }
@@ -241,5 +270,263 @@ test "blackbox fmi3 me bouncingball bounces and settles" {
     result.series()[1][3000].abs() <= 0.0001,
     msg="v(3)=\{result.series()[1][3000]}",
   )
+  loaded.dispose()
+}
+
+///|
+/// True black-box Co-Simulation of the FMI 2 Feedthrough: the model copies
+/// its continuous input onto its continuous output, so the value written
+/// before initialization has to come back on every communication point.
+test "blackbox fmi2 cs feedthrough carries its input to its output" {
+  let data = match blackbox_corpus("fmi2/Feedthrough.fmu") {
+    Some(data) => data
+    None => {
+      blackbox_skip(
+        "MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1: fmi2 Feedthrough.fmu not run",
+      )
+      return
+    }
+  }
+  let loaded = @native_backend.load_fmi2_fmu(
+    data,
+    host=blackbox_host(),
+    temp_directory=blackbox_absolute(".moonfmi-tmp/ft2-cs-\{@env.now()}"),
+  ) catch {
+    error => abort("loading fmi2 Feedthrough failed: " + error.message())
+  }
+  // Value reference 7 is the continuous input, 8 its output.
+  loaded.instance().set_real_one(7U, 2.5)
+  let config = @sim.CsConfig::new(
+    start_time=0.0,
+    stop_time=0.2,
+    step_size=0.01,
+    record=[8U],
+  )
+  let result = @sim.run_cs_simulation(loaded.instance(), config~) catch {
+    error => {
+      let detail = error.message()
+      loaded.dispose()
+      abort("simulation failed: " + detail)
+    }
+  }
+  assert_eq(result.steps(), 20)
+  assert_eq(result.times().length(), 21)
+  for row in 0..<=20 {
+    assert_true(
+      (result.series()[0][row] - 2.5).abs() <= 0.000000001,
+      msg="output at row \{row} is \{result.series()[0][row]}, expected 2.5",
+    )
+  }
+  loaded.dispose()
+}
+
+///|
+/// True black-box Model Exchange of the FMI 2 Dahlquist oscillator: the
+/// model integrates `dx/dt = -x` from `x(0) = 1`, so RK4 has to track the
+/// analytic decay `e^{-t}` and never leave the positive half line.
+test "blackbox fmi2 me dahlquist tracks the analytic decay" {
+  let data = match blackbox_corpus("fmi2/Dahlquist.fmu") {
+    Some(data) => data
+    None => {
+      blackbox_skip(
+        "MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1: fmi2 Dahlquist.fmu not run",
+      )
+      return
+    }
+  }
+  let loaded = @native_backend.load_fmi2_me_fmu(
+    data,
+    host=blackbox_host(),
+    temp_directory=blackbox_absolute(".moonfmi-tmp/dq2-me-\{@env.now()}"),
+  ) catch {
+    error => abort("loading fmi2 Dahlquist failed: " + error.message())
+  }
+  let config = @sim.MeConfig::new(
+    start_time=0.0,
+    stop_time=1.0,
+    step_size=0.01,
+    record=[1U],
+    solver=Rk4,
+    state_count=loaded.state_count,
+    event_indicator_count=loaded.event_indicator_count,
+  )
+  let result = @sim.run_me_simulation(loaded.instance(), config~) catch {
+    error => {
+      let detail = error.message()
+      loaded.dispose()
+      abort("simulation failed: " + detail)
+    }
+  }
+  assert_eq(result.steps(), 100)
+  assert_eq(result.times().length(), 101)
+  for row in 0..<=100 {
+    let time = result.times()[row]
+    let expected = @math.exp(-time)
+    assert_true(
+      (result.series()[0][row] - expected).abs() <= 0.000001,
+      msg="x(\{time})=\{result.series()[0][row]} vs e^{-\{time}}=\{expected}",
+    )
+    assert_true(
+      result.series()[0][row] > 0.0,
+      msg="x(\{time}) left the positive half line",
+    )
+  }
+  loaded.dispose()
+}
+
+///|
+/// True black-box Co-Simulation of the FMI 3 Feedthrough over the String
+/// and Binary channels: both are copied from the input to the output, and
+/// the recorder has to carry them as their own series — a String is not a
+/// number and a Binary is not text.
+test "blackbox fmi3 cs feedthrough roundtrips string and binary outputs" {
+  let data = match blackbox_corpus("fmi3/Feedthrough.fmu") {
+    Some(data) => data
+    None => {
+      blackbox_skip(
+        "MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1: fmi3 Feedthrough.fmu not run",
+      )
+      return
+    }
+  }
+  let loaded = @native_backend.load_fmi3_fmu(
+    data,
+    host=blackbox_host(),
+    temp_directory=blackbox_absolute(".moonfmi-tmp/ft3-cs-\{@env.now()}"),
+  ) catch {
+    error => abort("loading fmi3 Feedthrough failed: " + error.message())
+  }
+  // Value references 29/30 are the String input/output, 31/32 the Binary
+  // ones; 8 is the Float64 output the model copies the input onto. The
+  // payload carries an embedded NUL so a text interpretation would
+  // truncate it.
+  let payload = b"bin\x00ary"
+  let instance = loaded.instance()
+  instance.set_string_one(29U, "hello moonfmi")
+  instance.set_binary([31U], [payload])
+  let config = @sim.CsConfig::new(
+    start_time=0.0,
+    stop_time=0.1,
+    step_size=0.01,
+    record=[8U],
+    record_strings=[30U],
+    record_binaries=[32U],
+  )
+  let result = @sim.run_cs_simulation(loaded.instance(), config~) catch {
+    error => {
+      let detail = error.message()
+      loaded.dispose()
+      abort("simulation failed: " + detail)
+    }
+  }
+  assert_eq(result.steps(), 10)
+  assert_eq(result.string_series().length(), 1)
+  assert_eq(result.binary_series().length(), 1)
+  for row in 0..<=10 {
+    assert_eq(result.string_series()[0][row], "hello moonfmi")
+    assert_eq(result.binary_series()[0][row], payload)
+  }
+  loaded.dispose()
+}
+
+///|
+/// True black-box Co-Simulation of the FMI 3 StateSpace model: its output
+/// is an array variable, so the recorder has to split it into one series
+/// per element instead of reading a single scalar.
+test "blackbox fmi3 cs statespace records its array output per element" {
+  let data = match blackbox_corpus("fmi3/StateSpace.fmu") {
+    Some(data) => data
+    None => {
+      blackbox_skip(
+        "MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1: fmi3 StateSpace.fmu not run",
+      )
+      return
+    }
+  }
+  let loaded = @native_backend.load_fmi3_fmu(
+    data,
+    host=blackbox_host(),
+    temp_directory=blackbox_absolute(".moonfmi-tmp/ss3-cs-\{@env.now()}"),
+  ) catch {
+    error => abort("loading fmi3 StateSpace failed: " + error.message())
+  }
+  // Value reference 10 is the output vector; it carries three elements.
+  let config = @sim.CsConfig::new(
+    start_time=0.0,
+    stop_time=0.1,
+    step_size=0.01,
+    record=[],
+    record_arrays=[{ value_reference: 10U, name: "y", element_count: 3, }],
+  )
+  let result = @sim.run_cs_simulation(loaded.instance(), config~) catch {
+    error => {
+      let detail = error.message()
+      loaded.dispose()
+      abort("simulation failed: " + detail)
+    }
+  }
+  assert_eq(result.steps(), 10)
+  // One series per array element.
+  assert_eq(result.series().length(), 3)
+  for element in 0..<3 {
+    assert_eq(result.series()[element].length(), 11)
+    for row in 0..<=10 {
+      assert_true(
+        result.series()[element][row].abs() <= 10.0,
+        msg="y[\{element}] at row \{row} is out of range",
+      )
+    }
+  }
+  loaded.dispose()
+}
+
+///|
+/// True black-box Model Exchange of the FMI 3 Roberts oscillator: the
+/// model has continuous states driven by time events, so the master has
+/// to integrate it and survive the event without losing the state.
+test "blackbox fmi3 me roberts integrates through its time events" {
+  let data = match blackbox_corpus("fmi3/Roberts.fmu") {
+    Some(data) => data
+    None => {
+      blackbox_skip(
+        "MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1: fmi3 Roberts.fmu not run",
+      )
+      return
+    }
+  }
+  let loaded = @native_backend.load_fmi3_me_fmu(
+    data,
+    host=blackbox_host(),
+    temp_directory=blackbox_absolute(".moonfmi-tmp/rob3-me-\{@env.now()}"),
+  ) catch {
+    error => abort("loading fmi3 Roberts failed: " + error.message())
+  }
+  let config = @sim.MeConfig::new(
+    start_time=0.0,
+    stop_time=1.0,
+    step_size=0.001,
+    record=[2U, 4U, 6U],
+    solver=Rk4,
+    state_count=loaded.state_count,
+    event_indicator_count=loaded.event_indicator_count,
+  )
+  let result = @sim.run_me_simulation(loaded.instance(), config~) catch {
+    error => {
+      let detail = error.message()
+      loaded.dispose()
+      abort("simulation failed: " + detail)
+    }
+  }
+  assert_eq(result.series().length(), 3)
+  // The three outputs stay finite over the whole run — an event that lost
+  // the state would show up as a NaN or an infinity here.
+  for channel in 0..<3 {
+    for row in 0..<result.times().length() {
+      assert_true(
+        result.series()[channel][row].abs() <= 100.0,
+        msg="channel \{channel} left its range at row \{row}",
+      )
+    }
+  }
   loaded.dispose()
 }

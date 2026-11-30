@@ -21,6 +21,10 @@ pub struct CsConfig {
   /// Array outputs to record element by element (FMI 2: consecutive
   /// references; FMI 3: one reference with an element count).
   record_arrays : Array[RecordedArray]
+  /// String outputs to record at every communication point.
+  record_strings : Array[UInt32]
+  /// Binary outputs to record at every communication point.
+  record_binaries : Array[UInt32]
   /// When `Some`, the master runs SE-style clock activation rounds at
   /// every communication point and observes the output clocks (FMI 3
   /// clocked partitions; 0.8.1).
@@ -37,10 +41,22 @@ pub fn CsConfig::new(
   step_size~ : Double,
   record~ : Array[UInt32],
   record_arrays~ : Array[RecordedArray] = [],
+  record_strings~ : Array[UInt32] = [],
+  record_binaries~ : Array[UInt32] = [],
   clocks~ : ClockScheduling? = None,
   deadline~ : UInt64? = None,
 ) -> CsConfig {
-  { start_time, stop_time, step_size, record, record_arrays, clocks, deadline, }
+  {
+    start_time,
+    stop_time,
+    step_size,
+    record,
+    record_arrays,
+    record_strings,
+    record_binaries,
+    clocks,
+    deadline,
+  }
 }
 
 ///|
@@ -48,9 +64,17 @@ pub fn CsConfig::new(
 /// variable (task C-12). `events` counts the mid-run events the master
 /// handled; co-simulation masters report 0 because FMI 2 CS events stay
 /// inside the FMU.
+///
+/// String and Binary outputs live in their own series arrays: they are not
+/// numbers, so they cannot share the Double series without losing their
+/// type. `string_series` and `binary_series` are parallel to `series` in
+/// configuration order and stay empty when nothing of that kind is
+/// recorded.
 pub(all) struct SimulationResult {
   times : Array[Double]
   series : Array[Array[Double]]
+  string_series : Array[Array[String]]
+  binary_series : Array[Array[Bytes]]
   steps : Int32
   events : Int32
 }
@@ -65,6 +89,22 @@ pub fn SimulationResult::series(
   self : SimulationResult,
 ) -> Array[Array[Double]] {
   self.series
+}
+
+///|
+/// One series per recorded String output, in configuration order.
+pub fn SimulationResult::string_series(
+  self : SimulationResult,
+) -> Array[Array[String]] {
+  self.string_series
+}
+
+///|
+/// One series per recorded Binary output, in configuration order.
+pub fn SimulationResult::binary_series(
+  self : SimulationResult,
+) -> Array[Array[Bytes]] {
+  self.binary_series
 }
 
 ///|
@@ -131,6 +171,14 @@ pub fn run_cs_simulation(
       series.push([])
     }
   }
+  let string_series : Array[Array[String]] = []
+  for _ in config.record_strings {
+    string_series.push([])
+  }
+  let binary_series : Array[Array[Bytes]] = []
+  for _ in config.record_binaries {
+    binary_series.push([])
+  }
   let record = fn(t) raise @fmi.SimulationError {
     times.push(t)
     for index, value_reference in config.record {
@@ -146,6 +194,12 @@ pub fn run_cs_simulation(
         series[offset + index].push(value)
       }
       offset += values.length()
+    }
+    for index, value_reference in config.record_strings {
+      string_series[index].push(instance.read_string(value_reference))
+    }
+    for index, value_reference in config.record_binaries {
+      binary_series[index].push(instance.read_binary(value_reference))
     }
   }
   record(config.start_time)
@@ -276,5 +330,5 @@ pub fn run_cs_simulation(
     steps += 1
   }
   instance.finish()
-  { times, series, steps, events: 0, }
+  { times, series, string_series, binary_series, steps, events: 0, }
 }

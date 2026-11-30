@@ -95,6 +95,45 @@ test "json outputs carry their schema versions" {
 }
 
 ///|
+/// The simulate summary names the String and Binary channels only when
+/// the model declares such outputs — the fields are added, never changed.
+test "simulate json names the string and binary channels" {
+  let result = @sim.SimulationResult::{
+    times: [0.0],
+    series: [[1.0]],
+    string_series: [["text"]],
+    binary_series: [[Bytes::from_array([b'\x00'])]],
+    steps: 0,
+    events: 0,
+  }
+  let json = simulate_json(
+    "m.fmu",
+    0.0,
+    1.0,
+    0.01,
+    RecordedColumns::{ real: ["h"], strings: ["s"], binaries: ["b"], },
+    result,
+  )
+  assert_true(json.contains("\"schema\": \"moonfmi.simulate/v1\""))
+  assert_true(json.contains("\"outputs\": [\"h\"]"))
+  assert_true(json.contains("\"stringOutputs\": [\"s\"]"))
+  assert_true(json.contains("\"binaryOutputs\": [\"b\"]"))
+  // Without those channels the optional fields are absent, so a consumer
+  // that only knows the v1 schema keeps working.
+  let plain = simulate_json(
+    "m.fmu",
+    0.0,
+    1.0,
+    0.01,
+    RecordedColumns::{ real: ["h"], strings: [], binaries: [], },
+    result,
+  )
+  assert_true(!plain.contains("stringOutputs"))
+  assert_true(!plain.contains("binaryOutputs"))
+  assert_true(plain.contains("\"outputs\": [\"h\"]"))
+}
+
+///|
 test "doctor reports a healthy environment" {
   assert_eq(run(["doctor"], _path => b""), 0)
 }
@@ -233,6 +272,64 @@ test "normalize_sha256 accepts hex and normalizes case" {
     Some(_) => abort("expected an empty digest to be rejected")
     None => ()
   }
+}
+
+///|
+test "parse_set_binary reads two hex digits per byte" {
+  match parse_set_binary("00ff10") {
+    Some(bytes) => {
+      assert_eq(bytes.length(), 3)
+      assert_eq(bytes[0], b'\x00')
+      assert_eq(bytes[1], b'\xff')
+      assert_eq(bytes[2], b'\x10')
+    }
+    None => abort("expected a hexadecimal byte string to parse")
+  }
+  // Upper case digits are accepted; the empty string is an empty byte
+  // string, not an error.
+  match parse_set_binary("DEADbeef") {
+    Some(bytes) => {
+      assert_eq(bytes.length(), 4)
+      assert_eq(bytes[0], b'\xde')
+      assert_eq(bytes[3], b'\xef')
+    }
+    None => abort("expected mixed-case hex to parse")
+  }
+  match parse_set_binary("") {
+    Some(bytes) => assert_eq(bytes.length(), 0)
+    None => abort("expected the empty string to parse as empty bytes")
+  }
+  // An odd digit count, a non-hex digit and a stray separator are all
+  // rejected.
+  match parse_set_binary("abc") {
+    Some(_) => abort("expected an odd digit count to be rejected")
+    None => ()
+  }
+  match parse_set_binary("zz") {
+    Some(_) => abort("expected non-hex digits to be rejected")
+    None => ()
+  }
+  match parse_set_binary("00 11") {
+    Some(_) => abort("expected a space to be rejected")
+    None => ()
+  }
+}
+
+///|
+/// The Binary CSV form is lowercase hex, so a recorded value can be fed
+/// back into `--set` unchanged.
+test "csv_binary and csv_string use the documented spellings" {
+  assert_eq(
+    csv_binary(Bytes::from_array([b'\x00', b'\xff', b'\x10'])),
+    "00ff10",
+  )
+  assert_eq(csv_binary(Bytes::from_array([])), "")
+  // Strings are always quoted and inner quotes are doubled (RFC 4180), so
+  // a comma or a newline inside the value stays in one field.
+  assert_eq(csv_string("plain"), "\"plain\"")
+  assert_eq(csv_string("a,b"), "\"a,b\"")
+  assert_eq(csv_string("say \"hi\""), "\"say \"\"hi\"\"\"")
+  assert_eq(csv_string("line\nbreak"), "\"line\nbreak\"")
 }
 
 ///|

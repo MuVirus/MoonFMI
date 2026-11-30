@@ -68,6 +68,20 @@ pub(open) trait CsInstance {
   /// Write one Bool input by value reference.
   fn write_boolean(self : Self, value_reference : UInt32, value : Bool) -> Unit raise SimulationError = _
 
+  /// Read one String output by value reference (FMI 2 `fmi2GetString`,
+  /// FMI 3 `fmi3GetString`). The default implementation refuses.
+  fn read_string(self : Self, value_reference : UInt32) -> String raise SimulationError = _
+
+  /// Write one String input by value reference.
+  fn write_string(self : Self, value_reference : UInt32, value : String) -> Unit raise SimulationError = _
+
+  /// Read one Binary output by value reference (FMI 3 `fmi3GetBinary`).
+  /// FMI 2 has no Binary type, so its backend keeps the default.
+  fn read_binary(self : Self, value_reference : UInt32) -> Bytes raise SimulationError = _
+
+  /// Write one Binary input by value reference (FMI 3 only).
+  fn write_binary(self : Self, value_reference : UInt32, value : Bytes) -> Unit raise SimulationError = _
+
   /// Terminate the instance before freeing it.
   fn finish(self : Self) -> Unit raise SimulationError
 
@@ -114,6 +128,30 @@ impl CsInstance with fn read_boolean(_self, _value_reference) -> Bool raise Simu
 ///|
 impl CsInstance with fn write_boolean(_self, _value_reference, _value) -> Unit raise SimulationError {
   raise Config(detail="Boolean signal access is not supported by this backend")
+}
+
+///|
+/// Default String surface: unsupported. FMI 2 and FMI 3 backends override
+/// the pair together; a coupled run only reaches them for connections
+/// declared with the matching signal type.
+impl CsInstance with fn read_string(_self, _value_reference) -> String raise SimulationError {
+  raise Config(detail="String signal access is not supported by this backend")
+}
+
+///|
+impl CsInstance with fn write_string(_self, _value_reference, _value) -> Unit raise SimulationError {
+  raise Config(detail="String signal access is not supported by this backend")
+}
+
+///|
+/// Default Binary surface: unsupported. Only FMI 3 has a Binary type.
+impl CsInstance with fn read_binary(_self, _value_reference) -> Bytes raise SimulationError {
+  raise Config(detail="Binary signal access is not supported by this backend")
+}
+
+///|
+impl CsInstance with fn write_binary(_self, _value_reference, _value) -> Unit raise SimulationError {
+  raise Config(detail="Binary signal access is not supported by this backend")
 }
 
 ///|
@@ -256,6 +294,20 @@ pub(open) trait MeInstance {
   /// Write one real value by value reference (inputs before stepping).
   fn write_real(self : Self, value_reference : UInt32, value : Double) -> Unit raise SimulationError
 
+  /// Read one String value by value reference. The default implementation
+  /// refuses; the FMI 3 backend overrides it.
+  fn read_string(self : Self, value_reference : UInt32) -> String raise SimulationError = _
+
+  /// Write one String value by value reference (inputs before stepping).
+  fn write_string(self : Self, value_reference : UInt32, value : String) -> Unit raise SimulationError = _
+
+  /// Read one Binary value by value reference. The default implementation
+  /// refuses; the FMI 3 backend overrides it.
+  fn read_binary(self : Self, value_reference : UInt32) -> Bytes raise SimulationError = _
+
+  /// Write one Binary value by value reference (inputs before stepping).
+  fn write_binary(self : Self, value_reference : UInt32, value : Bytes) -> Unit raise SimulationError = _
+
   /// Terminate the instance before freeing it.
   fn finish(self : Self) -> Unit raise SimulationError
 }
@@ -271,6 +323,29 @@ impl MeInstance with fn read_real_values(self, value_reference, n_values) -> Arr
     values.push(self.read_real(value_reference))
   }
   values
+}
+
+///|
+/// Default String surface: unsupported. The FMI 3 backend overrides the
+/// pair together.
+impl MeInstance with fn read_string(_self, _value_reference) -> String raise SimulationError {
+  raise Config(detail="String signal access is not supported by this backend")
+}
+
+///|
+impl MeInstance with fn write_string(_self, _value_reference, _value) -> Unit raise SimulationError {
+  raise Config(detail="String signal access is not supported by this backend")
+}
+
+///|
+/// Default Binary surface: unsupported. Only FMI 3 has a Binary type.
+impl MeInstance with fn read_binary(_self, _value_reference) -> Bytes raise SimulationError {
+  raise Config(detail="Binary signal access is not supported by this backend")
+}
+
+///|
+impl MeInstance with fn write_binary(_self, _value_reference, _value) -> Unit raise SimulationError {
+  raise Config(detail="Binary signal access is not supported by this backend")
 }
 
 ///|

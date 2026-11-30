@@ -283,6 +283,9 @@ test "MD-007 rejects an unknown variableNamingConvention" {
 test "MD-003 requires at least one interface" {
   let xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiModelDescription fmiVersion=\"2.0\" modelName=\"M\" guid=\"{g}\">\n  <ModelVariables/>\n  <ModelStructure/>\n</fmiModelDescription>\n"
   assert_true(rule_codes(xml).contains("MD-003"))
+  // FMI 3: the same document without any of the three interface elements.
+  let fmi3 = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiModelDescription fmiVersion=\"3.0\" modelName=\"M\" instantiationToken=\"{t}\">\n  <ModelVariables/>\n  <ModelStructure/>\n</fmiModelDescription>\n"
+  assert_true(rule_codes(fmi3).contains("MD-003"))
 }
 
 ///|
@@ -291,6 +294,12 @@ test "MD-004/MD-062 model identifier safety" {
   assert_true(rule_codes(empty).contains("MD-004"))
   let traversal = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiModelDescription fmiVersion=\"2.0\" modelName=\"M\" guid=\"{g}\">\n  <CoSimulation modelIdentifier=\"../bin/sh\"/>\n  <ModelVariables/>\n  <ModelStructure/>\n</fmiModelDescription>\n"
   assert_true(rule_codes(traversal).contains("MD-062"))
+  // FMI 3: an empty modelIdentifier is rejected the same way.
+  let fmi3_empty = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiModelDescription fmiVersion=\"3.0\" modelName=\"M\" instantiationToken=\"{t}\">\n  <CoSimulation modelIdentifier=\"\"/>\n  <ModelVariables/>\n  <ModelStructure/>\n</fmiModelDescription>\n"
+  assert_true(rule_codes(fmi3_empty).contains("MD-004"))
+  // FMI 3: a traversing modelIdentifier escapes the FMU root as well.
+  let fmi3_traversal = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiModelDescription fmiVersion=\"3.0\" modelName=\"M\" instantiationToken=\"{t}\">\n  <CoSimulation modelIdentifier=\"../bin/sh\"/>\n  <ModelVariables/>\n  <ModelStructure/>\n</fmiModelDescription>\n"
+  assert_true(rule_codes(fmi3_traversal).contains("MD-062"))
 }
 
 ///|
@@ -299,6 +308,11 @@ test "MD-005/MD-006 empty identity attributes" {
   let codes = rule_codes(xml)
   assert_true(codes.contains("MD-005"))
   assert_true(codes.contains("MD-006"))
+  // FMI 3: modelName and instantiationToken take the role of guid.
+  let fmi3 = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiModelDescription fmiVersion=\"3.0\" modelName=\"\" instantiationToken=\"\">\n  <CoSimulation modelIdentifier=\"M\"/>\n  <ModelVariables/>\n  <ModelStructure/>\n</fmiModelDescription>\n"
+  let codes3 = rule_codes(fmi3)
+  assert_true(codes3.contains("MD-005"))
+  assert_true(codes3.contains("MD-006"))
 }
 
 ///|
@@ -308,6 +322,12 @@ test "MD-010 duplicate variable names" {
     structure=fmi2_default_structure,
   )
   assert_true(rule_codes(xml).contains("MD-010"))
+  // FMI 3: the same collision on the FMI 3 variable list.
+  let fmi3 = fmi3_doc(
+    variables="\n    <Float64 name=\"x\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\"/>\n    <Float64 name=\"x\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"calculated\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3).contains("MD-010"))
 }
 
 ///|
@@ -345,6 +365,39 @@ test "MD-012 illegal combinations and real-world acceptance" {
     structure="",
   )
   assert_true(rule_codes(independent_with_start).contains("MD-012"))
+  // A causality that forbids an explicit initial must not declare one:
+  // 'independent' has no initial at all (validate.mbt:190-198).
+  let independent_with_initial = fmi2_doc(
+    variables="\n    <ScalarVariable name=\"t\" valueReference=\"0\" causality=\"independent\" variability=\"continuous\" initial=\"exact\">\n      <Real start=\"0\"/>\n    </ScalarVariable>\n",
+    structure="",
+  )
+  assert_true(rule_codes(independent_with_initial).contains("MD-012"))
+  // FMI 3: parameter + continuous is illegal there as well.
+  let bad_pair3 = fmi3_doc(
+    variables="\n    <Float64 name=\"p\" valueReference=\"0\" causality=\"parameter\" variability=\"continuous\" initial=\"exact\" start=\"0\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(bad_pair3).contains("MD-012"))
+  // FMI 3: 'independent' must not declare an initial either.
+  let independent_with_initial3 = fmi3_doc(
+    variables="\n    <Float64 name=\"t\" valueReference=\"0\" causality=\"independent\" variability=\"continuous\" initial=\"exact\" start=\"0\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(independent_with_initial3).contains("MD-012"))
+  // FMI 3: 'calculated' is not a legal initial for output + constant
+  // (validate.mbt:1030).
+  let bad_initial3 = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"constant\" initial=\"calculated\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(bad_initial3).contains("MD-012"))
+  // FMI 3: 'calculated' must not come with a start value
+  // (validate.mbt:1064).
+  let calculated_with_start3 = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" start=\"1\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(calculated_with_start3).contains("MD-012"))
   // The BouncingBall pattern (output + continuous + exact) is legal.
   let bouncing = fmi2_doc(
     variables="\n    <ScalarVariable name=\"h\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"exact\">\n      <Real start=\"1\" reinit=\"true\"/>\n    </ScalarVariable>\n    <ScalarVariable name=\"der(h)\" valueReference=\"2\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Real derivative=\"1\"/>\n    </ScalarVariable>\n",
@@ -363,6 +416,15 @@ test "MD-013 exact/approx without start warns" {
   assert_eq(report.error_count(), 0)
   assert_eq(report.warning_count(), 1)
   assert_eq(report.diagnostics()[0].code(), "MD-013")
+  // FMI 3: the same warning without a start value.
+  let fmi3 = fmi3_doc(
+    variables="\n    <Float64 name=\"p\" valueReference=\"0\" causality=\"parameter\" variability=\"fixed\" initial=\"exact\"/>\n",
+    structure="",
+  )
+  let report3 = run_validate(fmi3)
+  assert_eq(report3.error_count(), 0)
+  assert_eq(report3.warning_count(), 1)
+  assert_eq(report3.diagnostics()[0].code(), "MD-013")
 }
 
 ///|
@@ -373,6 +435,37 @@ test "MD-014 min/max and nominal bounds" {
   )
   let codes = rule_codes(xml)
   assert_true(codes.contains("MD-014"))
+  // FMI 3: the Float64 branch.
+  let fmi3 = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" min=\"5\" max=\"1\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3).contains("MD-014"))
+  // FMI 3: the Int branch (validate.mbt:1484).
+  let int_bounds = fmi3_doc(
+    variables="\n    <Int32 name=\"n\" valueReference=\"0\" causality=\"parameter\" variability=\"fixed\" initial=\"exact\" min=\"5\" max=\"1\" start=\"0\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(int_bounds).contains("MD-014"))
+  // FMI 3: the UInt branch (validate.mbt:1507).
+  let uint_bounds = fmi3_doc(
+    variables="\n    <UInt32 name=\"n\" valueReference=\"0\" causality=\"parameter\" variability=\"fixed\" initial=\"exact\" min=\"5\" max=\"1\" start=\"0\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(uint_bounds).contains("MD-014"))
+  // FMI 3: the nominal bound of a Float64 (validate.mbt:1152).
+  let nominal = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" nominal=\"0\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(nominal).contains("MD-014"))
+  // FMI 3: the bounds of an Enumeration (validate.mbt:1272).
+  let enum_bounds = fmi3_doc(
+    variables="\n    <Enumeration name=\"m\" valueReference=\"0\" causality=\"parameter\" variability=\"fixed\" declaredType=\"Mode\" min=\"5\" max=\"1\" start=\"0\"/>\n",
+    structure="",
+    extra="\n  <TypeDefinitions>\n    <EnumerationType name=\"Mode\">\n      <Item name=\"Off\" value=\"0\"/>\n      <Item name=\"On\" value=\"1\"/>\n    </EnumerationType>\n  </TypeDefinitions>\n",
+  )
+  assert_true(rule_codes(enum_bounds).contains("MD-014"))
 }
 
 ///|
@@ -387,6 +480,19 @@ test "MD-015 enumeration needs a declared type" {
     structure="",
   )
   assert_true(rule_codes(missing_type).contains("MD-015"))
+  // FMI 3: an Enumeration variable without a declaredType.
+  let fmi3 = fmi3_doc(
+    variables="\n    <Enumeration name=\"m\" valueReference=\"0\" causality=\"parameter\" variability=\"fixed\" start=\"0\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3).contains("MD-015"))
+  // FMI 3: a declaredType that names no type definition. The unknown type
+  // is reported by MD-015 and, for the same attribute, by MD-016.
+  let fmi3_missing_type = fmi3_doc(
+    variables="\n    <Enumeration name=\"m\" valueReference=\"0\" causality=\"parameter\" variability=\"fixed\" declaredType=\"Nope\" start=\"0\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3_missing_type).contains("MD-015"))
 }
 
 ///|
@@ -403,6 +509,19 @@ test "MD-016 declared type must exist and match" {
     extra="\n  <TypeDefinitions>\n    <SimpleType name=\"RealType\">\n      <Real quantity=\"Length\"/>\n    </SimpleType>\n  </TypeDefinitions>\n",
   )
   assert_true(rule_codes(mismatch).contains("MD-016"))
+  // FMI 3: a declaredType that does not exist.
+  let fmi3_missing = fmi3_doc(
+    variables="\n    <Float64 name=\"h\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" declaredType=\"Nope\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3_missing).contains("MD-016"))
+  // FMI 3: a kind mismatch between the declared type and the variable.
+  let fmi3_mismatch = fmi3_doc(
+    variables="\n    <Int32 name=\"n\" valueReference=\"0\" causality=\"parameter\" variability=\"fixed\" initial=\"exact\" declaredType=\"FloatType\" start=\"0\"/>\n",
+    structure="",
+    extra="\n  <TypeDefinitions>\n    <Float64Type name=\"FloatType\"/>\n  </TypeDefinitions>\n",
+  )
+  assert_true(rule_codes(fmi3_mismatch).contains("MD-016"))
 }
 
 ///|
@@ -418,6 +537,34 @@ test "MD-017 derivative references" {
     structure="\n    <Outputs>\n      <Unknown index=\"2\"/>\n    </Outputs>\n",
   )
   assert_true(rule_codes(not_real).contains("MD-017"))
+  // FMI 2: a variable cannot be its own derivative (validate.mbt:468-476).
+  // The variable stays 'local' so that only MD-017 fires.
+  let self_derivative = fmi2_doc(
+    variables="\n    <ScalarVariable name=\"y\" valueReference=\"0\" causality=\"local\" variability=\"continuous\" initial=\"calculated\">\n      <Real derivative=\"1\"/>\n    </ScalarVariable>\n",
+    structure="",
+  )
+  assert_true(rule_codes(self_derivative).contains("MD-017"))
+  // FMI 3: the derivative value reference must match a variable
+  // (validate.mbt:1227).
+  let fmi3_unknown = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" derivative=\"99\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3_unknown).contains("MD-017"))
+  // FMI 3: the derivative target must be a Float variable
+  // (validate.mbt:1217).
+  let fmi3_not_float = fmi3_doc(
+    variables="\n    <Int32 name=\"n\" valueReference=\"0\" causality=\"parameter\" variability=\"fixed\" initial=\"exact\" start=\"0\"/>\n    <Float64 name=\"y\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" derivative=\"0\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3_not_float).contains("MD-017"))
+  // FMI 3: a variable cannot be its own derivative either. The lookup
+  // skips the variable itself, so the reference resolves to nothing.
+  let fmi3_self = fmi3_doc(
+    variables="\n    <Float64 name=\"x\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" derivative=\"1\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3_self).contains("MD-017"))
 }
 
 ///|
@@ -427,6 +574,12 @@ test "MD-018 reinit only for continuous states" {
     structure=fmi2_default_structure,
   )
   assert_true(rule_codes(non_state).contains("MD-018"))
+  // FMI 3: reinit=true needs a variable that derives this one.
+  let fmi3 = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" reinit=\"true\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3).contains("MD-018"))
   // The BouncingBall case in the MD-012 test passes because reinit sits
   // on a state that der(h) references.
 }
@@ -438,6 +591,22 @@ test "MD-019 multiple set per time instant only for inputs" {
     structure=fmi2_default_structure,
   )
   assert_true(rule_codes(not_input).contains("MD-019"))
+  // Without <ModelExchange> the attribute has no effect at all: the rule
+  // reports a warning instead (validate.mbt:412-421).
+  let without_me = fmi2_doc(
+    variables="\n    <ScalarVariable name=\"u\" valueReference=\"0\" causality=\"input\" variability=\"continuous\" initial=\"exact\" canHandleMultipleSetPerTimeInstant=\"true\">\n      <Integer start=\"0\"/>\n    </ScalarVariable>\n",
+    structure="",
+  )
+  let report = run_validate(without_me)
+  assert_eq(report.error_count(), 0)
+  assert_eq(report.warning_count(), 1)
+  assert_eq(report.diagnostics()[0].code(), "MD-019")
+  // FMI 3: the attribute is only valid for inputs as well.
+  let fmi3 = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" canHandleMultipleSetPerTimeInstant=\"true\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3).contains("MD-019"))
 }
 
 ///|
@@ -533,6 +702,19 @@ test "MD-040 outputs must cover exactly the output variables" {
     structure="\n    <Outputs>\n      <Unknown index=\"1\"/>\n    </Outputs>\n",
   )
   assert_true(rule_codes(not_output).contains("MD-040"))
+  // An index outside the variable range is out of range (validate.mbt:584).
+  // The variable stays 'local' so that only MD-040 fires.
+  let oob = fmi2_doc(
+    variables="\n    <ScalarVariable name=\"y\" valueReference=\"0\" causality=\"local\" variability=\"continuous\" initial=\"calculated\">\n      <Real/>\n    </ScalarVariable>\n",
+    structure="\n    <Outputs>\n      <Unknown index=\"99\"/>\n    </Outputs>\n",
+  )
+  assert_true(rule_codes(oob).contains("MD-040"))
+  // The same output must not be listed twice (validate.mbt:593).
+  let duplicated = fmi2_doc(
+    variables="\n    <ScalarVariable name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Real/>\n    </ScalarVariable>\n",
+    structure="\n    <Outputs>\n      <Unknown index=\"1\"/>\n      <Unknown index=\"1\"/>\n    </Outputs>\n",
+  )
+  assert_true(rule_codes(duplicated).contains("MD-040"))
 }
 
 ///|
@@ -549,6 +731,12 @@ test "MD-041 derivatives entries" {
     structure="\n    <Outputs>\n      <Unknown index=\"1\"/>\n    </Outputs>\n    <Derivatives>\n      <Unknown index=\"1\"/>\n    </Derivatives>\n",
   )
   assert_true(rule_codes(not_derivative).contains("MD-041"))
+  // The same derivative must not be listed twice (validate.mbt:637).
+  let duplicated = fmi2_doc(
+    variables="\n    <ScalarVariable name=\"h\" valueReference=\"0\" causality=\"local\" variability=\"continuous\" initial=\"calculated\">\n      <Real/>\n    </ScalarVariable>\n    <ScalarVariable name=\"der(h)\" valueReference=\"1\" causality=\"local\" variability=\"continuous\" initial=\"calculated\">\n      <Real derivative=\"1\"/>\n    </ScalarVariable>\n",
+    structure="\n    <Derivatives>\n      <Unknown index=\"2\"/>\n      <Unknown index=\"2\"/>\n    </Derivatives>\n",
+  )
+  assert_true(rule_codes(duplicated).contains("MD-041"))
 }
 
 ///|
@@ -578,6 +766,13 @@ test "MD-043/MD-044 dependency lists" {
     structure="\n    <Outputs>\n      <Unknown index=\"1\" dependenciesKind=\"dependent\"/>\n    </Outputs>\n",
   )
   assert_true(rule_codes(kind_only).contains("MD-044"))
+  // A dependency index outside the variable range is rejected
+  // (validate.mbt:718).
+  let oob = fmi2_doc(
+    variables="\n    <ScalarVariable name=\"y\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Real/>\n    </ScalarVariable>\n",
+    structure="\n    <Outputs>\n      <Unknown index=\"1\" dependencies=\"99\"/>\n    </Outputs>\n",
+  )
+  assert_true(rule_codes(oob).contains("MD-043"))
 }
 
 ///|
@@ -627,6 +822,27 @@ test "MD-050/MD-051 unit references warn" {
   assert_eq(report.warning_count(), 2)
   assert_eq(report.diagnostics()[0].code(), "MD-050")
   assert_eq(report.diagnostics()[1].code(), "MD-051")
+  // FMI 3: an undefined unit warns as well (validate.mbt:1165).
+  let fmi3_unit = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" unit=\"nope\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3_unit).contains("MD-050"))
+  // FMI 3: a displayUnit the unit does not define warns
+  // (validate.mbt:1189).
+  let fmi3_display = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" unit=\"m\" displayUnit=\"mm\"/>\n",
+    structure="",
+    extra="\n  <UnitDefinitions>\n    <Unit name=\"m\">\n      <BaseUnit m=\"1\"/>\n    </Unit>\n  </UnitDefinitions>\n",
+  )
+  assert_true(rule_codes(fmi3_display).contains("MD-051"))
+  // FMI 3: a displayUnit without a unit warns as well
+  // (validate.mbt:1200).
+  let fmi3_no_unit = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" displayUnit=\"mm\"/>\n",
+    structure="",
+  )
+  assert_true(rule_codes(fmi3_no_unit).contains("MD-051"))
 }
 
 ///|
@@ -663,6 +879,34 @@ test "MD-053/MD-054 type definitions" {
     extra="\n  <TypeDefinitions>\n    <SimpleType name=\"Mode\">\n      <Enumeration>\n        <Item name=\"Off\" value=\"0\"/>\n        <Item name=\"On\" value=\"0\"/>\n      </Enumeration>\n    </SimpleType>\n  </TypeDefinitions>\n",
   )
   assert_true(rule_codes(items).contains("MD-054"))
+  // A type name must not be defined twice (FMI 2: validate.mbt:762-768).
+  let fmi2_duplicate = fmi2_doc(
+    variables="",
+    structure="",
+    extra="\n  <TypeDefinitions>\n    <SimpleType name=\"T\">\n      <Real quantity=\"Length\"/>\n    </SimpleType>\n    <SimpleType name=\"T\">\n      <Real quantity=\"Length\"/>\n    </SimpleType>\n  </TypeDefinitions>\n",
+  )
+  assert_true(rule_codes(fmi2_duplicate).contains("MD-053"))
+  // FMI 3: a type name that collides with a variable name.
+  let fmi3_collision = fmi3_doc(
+    variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\"/>\n",
+    structure="",
+    extra="\n  <TypeDefinitions>\n    <Float64Type name=\"y\"/>\n  </TypeDefinitions>\n",
+  )
+  assert_true(rule_codes(fmi3_collision).contains("MD-053"))
+  // FMI 3: a type name must not be defined twice (validate.mbt:1674).
+  let fmi3_duplicate = fmi3_doc(
+    variables="",
+    structure="",
+    extra="\n  <TypeDefinitions>\n    <Float64Type name=\"T\"/>\n    <Float64Type name=\"T\"/>\n  </TypeDefinitions>\n",
+  )
+  assert_true(rule_codes(fmi3_duplicate).contains("MD-053"))
+  // FMI 3: duplicate enumeration item values (validate.mbt:1697).
+  let fmi3_items = fmi3_doc(
+    variables="",
+    structure="",
+    extra="\n  <TypeDefinitions>\n    <EnumerationType name=\"Mode\">\n      <Item name=\"Off\" value=\"0\"/>\n      <Item name=\"On\" value=\"0\"/>\n    </EnumerationType>\n  </TypeDefinitions>\n",
+  )
+  assert_true(rule_codes(fmi3_items).contains("MD-054"))
 }
 
 ///|
@@ -756,8 +1000,8 @@ test "golden snapshot of a semantic-invalid report" {
 /// Every implemented rule also carries an explicit positive case: a
 /// document that exercises the rule's subject and must not trigger it.
 /// The table is the machine-checked counterpart of the rule catalog in
-/// docs/standards/model-description.md §10 (44 rules) plus the two
-/// parse-level FMI 3 rules MD-037/MD-038 that live beyond it.
+/// docs/standards/model-description.md §10 (46 rules: MD-001..MD-007,
+/// MD-010..MD-020, MD-030..MD-038, MD-040..MD-054, MD-060..MD-063).
 test "rule matrix: every rule has a positive case" {
   // FMI 2: a ModelExchange input may set canHandleMultipleSetPerTimeInstant.
   let md019 = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiModelDescription fmiVersion=\"2.0\" modelName=\"M\" guid=\"{g}\">\n  <ModelExchange modelIdentifier=\"M\"/>\n  <ModelVariables>\n    <ScalarVariable name=\"u\" valueReference=\"0\" causality=\"input\" variability=\"discrete\" initial=\"exact\" canHandleMultipleSetPerTimeInstant=\"true\">\n      <Integer start=\"0\"/>\n    </ScalarVariable>\n  </ModelVariables>\n  <ModelStructure/>\n</fmiModelDescription>\n"
@@ -783,6 +1027,13 @@ test "rule matrix: every rule has a positive case" {
   let md046 = fmi3_doc(
     variables="\n    <Float64 name=\"x\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"exact\" start=\"0\"/>\n    <Float64 name=\"der(x)\" valueReference=\"2\" causality=\"output\" variability=\"continuous\" initial=\"calculated\" derivative=\"1\"/>\n",
     structure="\n    <Output valueReference=\"2\"/>\n    <ContinuousStateDerivative valueReference=\"2\"/>\n",
+  )
+  // FMI 3: an output that declares both dependencies and a dependenciesKind
+  // list of the same length. MD-049 lives on the FMI 3 path only, so an FMI 2
+  // document can never trigger it and would be a vacuous positive case.
+  let md049 = fmi3_doc(
+    variables="\n    <Float64 name=\"u\" valueReference=\"0\" causality=\"input\" variability=\"continuous\" initial=\"exact\" start=\"0\"/>\n    <Float64 name=\"y\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"calculated\"/>\n",
+    structure="\n    <Output valueReference=\"1\" dependencies=\"0\" dependenciesKind=\"dependent\"/>\n",
   )
   // FMI 2: a displayUnit reference that resolves to a defined display unit.
   let md051 = fmi2_doc(
@@ -829,7 +1080,7 @@ test "rule matrix: every rule has a positive case" {
     ("MD-046", md046),
     ("MD-047", fmi3_full_xml),
     ("MD-048", fmi3_full_xml),
-    ("MD-049", fmi2_full_xml),
+    ("MD-049", md049),
     ("MD-050", fmi2_full_xml),
     ("MD-051", md051),
     ("MD-052", fmi2_full_xml),
@@ -848,6 +1099,14 @@ test "rule matrix: every rule has a positive case" {
       msg="positive case for \{code} triggered it: \{codes}",
     )
   }
+  // The MD-049 fixture has to be a clean document on its own: declaring
+  // dependencies and dependenciesKind of equal length must not raise any
+  // diagnostic, otherwise the positive case would be vacuous.
+  assert_eq(
+    rule_codes(md049),
+    "",
+    msg="the MD-049 positive case must stay diagnostic-free",
+  )
 }
 
 ///|

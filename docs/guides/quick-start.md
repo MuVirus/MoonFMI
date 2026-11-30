@@ -31,7 +31,7 @@
    moon run cmd/main --target native -- info tests/data/.cache/fmi2/BouncingBall.fmu --json
    ```
 
-2. 跑 Co-Simulation：三秒、步长 0.01，输出 CSV（`time,h,v` 共 300 步）：
+2. 跑 Co-Simulation：三秒、步长 0.01，输出 CSV（表头 `time,h,v` + 301 行样本，t 从 0 到 3）：
 
    ```bash
    moon run cmd/main --target native -- simulate tests/data/.cache/fmi2/BouncingBall.fmu \
@@ -52,8 +52,21 @@
        --set Float64_continuous_input=0.5 --set Int8_input=-7 --output ft.csv
    ```
 
-5. 装成库使用：`moon add MuVirus/fmi` 后按 README「Use as a library」一节
-   import `src/{fmi,sim,backend/native}`；脱离仓库目录时用已发布的
+   FMI 3 的 Binary 输入用十六进制写（每字节两位），
+   `--set Binary_input=00ff10`：
+
+   ```bash
+   moon run cmd/main --target native -- simulate tests/data/.cache/fmi3/Feedthrough.fmu \
+       --set Binary_input=00ff10 --output ft.csv
+   ```
+
+   输出的 CSV 里，数值列在前，String 列用引号包住（RFC 4180），
+   Binary 列是小写十六进制——与 `--set` 接受的写法一致，录到的值可以直接喂回去。
+   `simulate --json` 在模型声明了 String/Binary 输出时多出
+   `stringOutputs` 与 `binaryOutputs` 两个字段（契约见 [`../cli-json.md`](../cli-json.md)）。
+
+5. 装成库使用：`moon add MuVirus/fmi` 后按 [README_ZH 的「作为库使用」](../../README_ZH.md#作为库使用)
+   一节 import `src/{fmi,sim,backend/native}`；脱离仓库目录时用已发布的
    mooncakes 版本。
 
 6. 看可运行示例：仓库根目录的 [`../../examples/`](../../examples/README.md)

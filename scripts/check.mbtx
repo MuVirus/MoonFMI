@@ -235,6 +235,7 @@ async fn main raise {
   run_step("MoonBit version", "moon", ["version", "--all"])
   run_script_step("dependency direction", "tools/check-deps.mbtx")
   run_step("formatting", "moon", ["fmt", "--check"])
+  run_script_step("README structure", "scripts/check-readme.mbtx")
   run_step("check: native", "moon", ["check", "--target", "native", "--deny-warn"])
   run_step("check: wasm", "moon", ["check", "--target", "wasm", "--deny-warn"])
 

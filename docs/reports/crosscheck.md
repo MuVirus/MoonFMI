@@ -34,11 +34,9 @@
 
 `skip` means the FMU does not offer that interface or state shape (an
 SE-only model under CS, or an ME run of a stateless model); the P4/P7
-integration tests cover those directly. `fmi3/Roberts.fmu under CS skips
-because the FMU requires FMI 3 intermediate-update capabilities (declares
-`providesIntermediateUpdate/`hasEventMode and returns no component
-without them); its ME path runs, and CS support for intermediate-update
-FMUs is future work.
+integration tests cover those directly.
+
+Skipped in this run: `fmi2/Feedthrough.fmu` under me, `fmi2/Resource.fmu` under me, `fmi2/Stair.fmu` under me, `fmi3/Feedthrough.fmu` under me, `fmi3/Resource.fmu` under me, `fmi3/Stair.fmu` under me.
 
 ## 2. Cross-version trajectory comparison (FMI 2 vs FMI 3)
 
@@ -49,7 +47,9 @@ FMUs is future work.
 
 Tolerance: 1e-6. Both versions are driven by the same CS master
 (start 0, stop 1, h = 0.1), so the same model source has to produce the same
-trajectory.
+trajectory. The comparison matches the numeric columns by name and skips
+the non-numeric ones (String and Binary outputs), which a version pair
+need not share.
 
 ## 3. Official fmi-cross-check submission layout
 
