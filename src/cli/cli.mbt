@@ -191,7 +191,7 @@ fn command_help(command : String) -> String {
 /// CLI version, kept in sync with the `version` field of `moon.mod`; the
 /// root-package whitebox test asserts the two agree. Releases always take
 /// the smallest possible version increment (patch first, no skipping).
-let moonfmi_version : String = "0.9.0"
+let moonfmi_version : String = "0.9.1"
 
 ///|
 /// The version reported by `moonfmi version` and `moonfmi --json` payloads.

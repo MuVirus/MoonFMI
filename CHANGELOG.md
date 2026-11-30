@@ -11,9 +11,17 @@ and a breaking JSON-contract change bumps the `/vN` suffix before it may
 touch the module version. The module version also stays below `1.0.0` for as
 long as mooncakes refuses major versions: publishing `1.0.0` or later is
 gated on the MoonBit 1.0 **stable** release, so the `1.0` milestone content
-ships as `0.9.0` until that gate opens.
+ships as `0.9.0` until that gate opens. The one exception so far is `0.9.1`,
+which the maintainer kept on the `0.9.x` line instead of taking the `0.10.0`
+minor bump; the entry says so in place.
 
-## [Unreleased]
+## [0.9.1] - 2026-11-30
+
+This release stays on the `0.9.x` line: the maintainer decided against the
+`0.10.0` minor bump the policy above would assign to a feature release, so the
+FMI 3 String/Binary channels and the fixes below ship as a patch. The public
+API only grew — nothing was removed — and the JSON contract stayed on
+`/v1` — so the version choice carries no compatibility risk.
 
 ### Added
 
@@ -404,7 +412,8 @@ tag.
 
 ## Link references
 
-[Unreleased]: https://github.com/MuVirus/MoonFMI/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/MuVirus/MoonFMI/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/MuVirus/MoonFMI/releases/tag/v0.9.1
 [0.9.0]: https://github.com/MuVirus/MoonFMI/releases/tag/v0.9.0
 [0.8.2]: https://github.com/MuVirus/MoonFMI/releases/tag/v0.8.2
 [0.8.1]: https://github.com/MuVirus/MoonFMI/releases/tag/v0.8.1

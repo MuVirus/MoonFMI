@@ -1,6 +1,6 @@
 # CLI 配置层设计（moonfig 集成）
 
-> 状态：**已实现（0.9.0 发布）**。moonfig `0.2.5` 已引入 `moon.mod`（锁版本），配置层落在 [`src/cli/config.mbt`](../../src/cli/config.mbt)。S1–S3 已完成；S4（命令行解析迁到 `CliSource`）按本文 §5 暂不实施。
+> 状态：**已实现（0.9.1 发布）**。moonfig `0.3.1` 已引入 `moon.mod`（锁版本），配置层落在 [`src/cli/config.mbt`](../../src/cli/config.mbt)。S1–S3 已完成；S4（命令行解析迁到 `CliSource`）按本文 §5 暂不实施。
 >
 > 实现与本文的差异：`validate`、`info`、`package`、`doctor` 仍是纯命令行（配置段只覆盖 `simulate` 与 `couple`）；来源追踪子命令（§4.7）未做；未知键只报警告（§4.4）。本版按 moonfig **0.2.5** 重新核对——0.2.4 修掉了初版方案里的两条关键缺口（环境变量键映射、命令行负数值；台账编号见 [`../roadmap/moonfig-gaps.md`](../roadmap/moonfig-gaps.md) §5，已按维护规则从台账中删除），0.2.5 相对 0.2.4 **库接口未变**（上游只把 CI 锁到 MoonBit 1.0 发布候选版并在 README 写明 1.0 要求）。
 

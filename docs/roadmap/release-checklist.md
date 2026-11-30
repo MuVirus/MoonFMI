@@ -30,18 +30,18 @@
 
 ## 4. SBOM(依赖清单)
 
-直接依赖(`moon.mod`;核对日期 2026-11-27):
+直接依赖(`moon.mod`;核对日期 2026-11-30):
 
 | 依赖 | 版本 | 许可证 | 用途 | 备注 |
 | --- | --- | --- | --- | --- |
-| `Milky2018/xml` | 0.6.1 | 见包 | XML 事件流解析(封装在 `src/xml`) | 上限与安全在自有代码 |
-| `hustcer/fzip` | 0.8.8 | 见包 | ZIP 读写(封装在 `src/zip`) | 确定性写入自实现 |
-| `moonbitlang/async` | 0.22.9 | Apache-2.0 | `--sandbox` 子进程(`src/cli`) | 0.7.0 准入,见 `research/moonbit-ecosystem.md` §13.1;仅 native |
-| `moonbitlang/x` | 0.5.7 | Apache-2.0 | `fs`、`crypto`(sha256) | 官方扩展库 |
-| `tonyfettes/c` | 0.8.0 | 见包 | C FFI 绑定(`src/backend/native`) | native 目标 |
-| `MuVirus/moonfig` | 0.2.5 | Apache-2.0 | 配置文件与环境变量 merge(`src/cli`) | first-party,0.8.0 准入,见 `research/moonbit-ecosystem.md` §13.1;仅 native,无新传递依赖;库接口相对 0.2.4 未变 |
+| `Milky2018/xml` | 0.6.1 | Apache-2.0 | XML 事件流解析(封装在 `src/xml`) | 上限与安全在自有代码 |
+| `hustcer/fzip` | 0.8.8 | Apache-2.0 | ZIP 读写(封装在 `src/zip`) | 确定性写入自实现 |
+| `moonbitlang/async` | 0.22.11 | Apache-2.0 | `--sandbox` 子进程(`src/cli`) | 0.7.0 准入,见 `research/moonbit-ecosystem.md` §13.1;仅 native |
+| `moonbitlang/x` | 0.5.9 | Apache-2.0 | `fs`、`crypto`(sha256) | 官方扩展库 |
+| `tonyfettes/c` | 0.8.0 | Apache-2.0 | C FFI 绑定(`src/backend/native`) | native 目标 |
+| `MuVirus/moonfig` | 0.3.1 | Apache-2.0 | 配置文件与环境变量 merge(`src/cli`) | first-party,0.8.0 准入,见 `research/moonbit-ecosystem.md` §13.1;仅 native,无新传递依赖;0.3.1 相对 0.2.5 的唯一破坏性变更(`ConfigError::ParseError` 带源位置)已在 `src/cli/config.mbt` 适配 |
 
-脚本专用(不进运行时):`moonbitlang/async@0.22.9`(scripts/*.mbtx,
+脚本专用(不进运行时):`moonbitlang/async@0.22.11`(scripts/*.mbtx,
 tests/abi/*.mbtx)、`moonbitlang/core`(工具链自带)。测试专用:
 `tonyfettes/c`(native-stub)。
 
