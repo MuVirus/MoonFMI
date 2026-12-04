@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but the initial dimension size is zero. FMI 3 requires every
+     initial dimension size to be a positive integer so that no dimension is
+     initially vanished (MD-032). -->
+<fmiModelDescription fmiVersion="3.0" modelName="ZeroDim" instantiationToken="{md032-zero-1}">
+  <CoSimulation modelIdentifier="ZeroDim"/>
+  <ModelVariables>
+    <Float64 name="v" valueReference="0" causality="output" variability="continuous" initial="calculated">
+      <Dimension start="0"/>
+    </Float64>
+  </ModelVariables>
+  <ModelStructure>
+    <Output valueReference="0"/>
+  </ModelStructure>
+</fmiModelDescription>

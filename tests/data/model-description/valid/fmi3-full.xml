@@ -9,7 +9,7 @@
     </EnumerationType>
   </TypeDefinitions>
   <ModelVariables>
-    <UInt32 name="n" valueReference="0" causality="structuralParameter" variability="fixed" start="3"/>
+    <UInt64 name="n" valueReference="0" causality="structuralParameter" variability="fixed" start="3"/>
     <Float64 name="vec" valueReference="1" causality="output" variability="continuous" initial="calculated">
       <Dimension valueReference="0"/>
       <Alias name="v" description="velocity alias"/>

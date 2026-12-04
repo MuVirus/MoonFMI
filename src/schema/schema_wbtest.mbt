@@ -77,7 +77,7 @@ let fmi2_full_xml : String = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiMo
 /// The canonical FMI 3 rich positive document: all three interfaces,
 /// arrays with dimensions, an alias, a constant clock, binary and string
 /// starts, and a model structure with an event indicator.
-let fmi3_full_xml : String = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiModelDescription fmiVersion=\"3.0\" modelName=\"F3\" instantiationToken=\"{t}\">\n  <ModelExchange modelIdentifier=\"F3\" needsCompletedIntegratorStep=\"true\"/>\n  <CoSimulation modelIdentifier=\"F3\" hasEventMode=\"true\"/>\n  <ScheduledExecution modelIdentifier=\"F3\"/>\n  <TypeDefinitions>\n    <EnumerationType name=\"Mode\">\n      <Item name=\"Off\" value=\"0\"/>\n      <Item name=\"On\" value=\"1\"/>\n    </EnumerationType>\n    <BinaryType name=\"Blob\" mimeType=\"image/png\" maxSize=\"1024\"/>\n  </TypeDefinitions>\n  <ModelVariables>\n    <UInt32 name=\"n\" valueReference=\"0\" causality=\"structuralParameter\" variability=\"fixed\" start=\"3\"/>\n    <Float64 name=\"vec\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension valueReference=\"0\"/>\n      <Alias name=\"v\" description=\"velocity alias\"/>\n    </Float64>\n    <Float64 name=\"mat\" valueReference=\"2\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension start=\"2\"/>\n      <Dimension valueReference=\"0\"/>\n    </Float64>\n    <Clock name=\"tick\" valueReference=\"3\" causality=\"parameter\" variability=\"tunable\" intervalVariability=\"constant\" intervalDecimal=\"0.1\" priority=\"5\"/>\n    <Binary name=\"payload\" valueReference=\"4\" causality=\"parameter\" variability=\"fixed\" declaredType=\"Blob\">\n      <Start value=\"DEADBEEF\"/>\n    </Binary>\n    <String name=\"label\" valueReference=\"5\" causality=\"parameter\" variability=\"fixed\">\n      <Start value=\"hello\"/>\n      <Start value=\"world\"/>\n    </String>\n    <Enumeration name=\"mode\" valueReference=\"6\" causality=\"parameter\" variability=\"fixed\" declaredType=\"Mode\" start=\"1\"/>\n  </ModelVariables>\n  <ModelStructure>\n    <Output valueReference=\"1\"/>\n    <Output valueReference=\"2\"/>\n    <InitialUnknown valueReference=\"1\"/>\n    <InitialUnknown valueReference=\"2\"/>\n    <EventIndicator valueReference=\"1\"/>\n  </ModelStructure>\n</fmiModelDescription>\n"
+let fmi3_full_xml : String = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fmiModelDescription fmiVersion=\"3.0\" modelName=\"F3\" instantiationToken=\"{t}\">\n  <ModelExchange modelIdentifier=\"F3\" needsCompletedIntegratorStep=\"true\"/>\n  <CoSimulation modelIdentifier=\"F3\" hasEventMode=\"true\"/>\n  <ScheduledExecution modelIdentifier=\"F3\"/>\n  <TypeDefinitions>\n    <EnumerationType name=\"Mode\">\n      <Item name=\"Off\" value=\"0\"/>\n      <Item name=\"On\" value=\"1\"/>\n    </EnumerationType>\n    <BinaryType name=\"Blob\" mimeType=\"image/png\" maxSize=\"1024\"/>\n  </TypeDefinitions>\n  <ModelVariables>\n    <UInt64 name=\"n\" valueReference=\"0\" causality=\"structuralParameter\" variability=\"fixed\" start=\"3\"/>\n    <Float64 name=\"vec\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension valueReference=\"0\"/>\n      <Alias name=\"v\" description=\"velocity alias\"/>\n    </Float64>\n    <Float64 name=\"mat\" valueReference=\"2\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension start=\"2\"/>\n      <Dimension valueReference=\"0\"/>\n    </Float64>\n    <Clock name=\"tick\" valueReference=\"3\" causality=\"parameter\" variability=\"tunable\" intervalVariability=\"constant\" intervalDecimal=\"0.1\" priority=\"5\"/>\n    <Binary name=\"payload\" valueReference=\"4\" causality=\"parameter\" variability=\"fixed\" declaredType=\"Blob\">\n      <Start value=\"DEADBEEF\"/>\n    </Binary>\n    <String name=\"label\" valueReference=\"5\" causality=\"parameter\" variability=\"fixed\">\n      <Start value=\"hello\"/>\n      <Start value=\"world\"/>\n    </String>\n    <Enumeration name=\"mode\" valueReference=\"6\" causality=\"parameter\" variability=\"fixed\" declaredType=\"Mode\" start=\"1\"/>\n  </ModelVariables>\n  <ModelStructure>\n    <Output valueReference=\"1\"/>\n    <Output valueReference=\"2\"/>\n    <InitialUnknown valueReference=\"1\"/>\n    <InitialUnknown valueReference=\"2\"/>\n    <EventIndicator valueReference=\"1\"/>\n  </ModelStructure>\n</fmiModelDescription>\n"
 
 ///|
 fn run_validate(xml : String) -> ValidationReport {
@@ -626,7 +626,7 @@ test "MD-030..MD-032 dimensions" {
     structure=fmi3_default_structure,
   )
   assert_true(rule_codes(missing).contains("MD-030"))
-  // valueReference must name a structuralParameter.
+  // valueReference must name a constant or a structural parameter.
   let not_structural = fmi3_doc(
     variables="\n    <UInt32 name=\"n\" valueReference=\"5\" causality=\"parameter\" variability=\"fixed\" start=\"2\"/>\n    <Float64 name=\"v\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension valueReference=\"5\"/>\n    </Float64>\n",
     structure=fmi3_default_structure,
@@ -638,6 +638,58 @@ test "MD-030..MD-032 dimensions" {
     structure=fmi3_default_structure,
   )
   assert_true(rule_codes(overflow).contains("MD-032"))
+}
+
+///|
+/// FMI 3 lets a dimension size come from a variable that is either a
+/// constant (variability = constant) or a structural parameter, and that
+/// variable has to be a UInt64. The two mechanisms are mutually exclusive,
+/// and every initial dimension size has to be positive.
+test "MD-030..MD-032 dimension mechanisms follow FMI 3" {
+  let structure = "\n    <Output valueReference=\"0\"/>\n"
+  // A structural parameter is a legal dimension source.
+  let structural = fmi3_doc(
+    variables="\n    <UInt64 name=\"n\" valueReference=\"1\" causality=\"structuralParameter\" variability=\"fixed\" start=\"3\"/>\n    <Float64 name=\"v\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension valueReference=\"1\"/>\n    </Float64>\n",
+    structure~,
+  )
+  assert_eq(rule_codes(structural), "")
+  // A constant variable is the other legal dimension source; this is the
+  // case MD-031 used to reject.
+  let constant = fmi3_doc(
+    variables="\n    <UInt64 name=\"n\" valueReference=\"1\" causality=\"local\" variability=\"constant\" start=\"3\"/>\n    <Float64 name=\"v\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension valueReference=\"1\"/>\n    </Float64>\n",
+    structure~,
+  )
+  assert_eq(rule_codes(constant), "")
+  // A constant output works as well.
+  let constant_output = fmi3_doc(
+    variables="\n    <UInt64 name=\"n\" valueReference=\"1\" causality=\"output\" variability=\"constant\" start=\"3\"/>\n    <Float64 name=\"v\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension valueReference=\"1\"/>\n    </Float64>\n",
+    structure~,
+  )
+  assert_eq(rule_codes(constant_output), "")
+  // start and valueReference are mutually exclusive.
+  let both = fmi3_doc(
+    variables="\n    <UInt64 name=\"n\" valueReference=\"1\" causality=\"structuralParameter\" variability=\"fixed\" start=\"3\"/>\n    <Float64 name=\"v\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension start=\"3\" valueReference=\"1\"/>\n    </Float64>\n",
+    structure~,
+  )
+  assert_true(rule_codes(both).contains("MD-030"))
+  // The dimension source has to be a UInt64.
+  let wrong_type = fmi3_doc(
+    variables="\n    <Float64 name=\"n\" valueReference=\"1\" causality=\"local\" variability=\"constant\" start=\"3\"/>\n    <Float64 name=\"v\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension valueReference=\"1\"/>\n    </Float64>\n",
+    structure~,
+  )
+  assert_true(rule_codes(wrong_type).contains("MD-031"))
+  // An initial dimension size of zero is illegal.
+  let zero = fmi3_doc(
+    variables="\n    <Float64 name=\"v\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension start=\"0\"/>\n    </Float64>\n",
+    structure~,
+  )
+  assert_true(rule_codes(zero).contains("MD-032"))
+  // The initial size also comes from the referenced variable's own start.
+  let zero_source = fmi3_doc(
+    variables="\n    <UInt64 name=\"n\" valueReference=\"1\" causality=\"structuralParameter\" variability=\"fixed\" start=\"0\"/>\n    <Float64 name=\"v\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\">\n      <Dimension valueReference=\"1\"/>\n    </Float64>\n",
+    structure~,
+  )
+  assert_true(rule_codes(zero_source).contains("MD-032"))
 }
 
 ///|

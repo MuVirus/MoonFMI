@@ -62,6 +62,7 @@ let sample_cases : Array[SampleCase] = [
   clean("tests/data/model-description/valid/fmi2-full.xml"),
   clean("tests/data/model-description/valid/fmi3-minimal.xml"),
   clean("tests/data/model-description/valid/fmi3-full.xml"),
+  clean("tests/data/model-description/valid/fmi3-constant-dimension.xml"),
   // invalid-structure/: the parser rejects the document.
   rules(
     "tests/data/model-description/invalid-structure/fmi2-missing-guid.xml",
@@ -149,8 +150,20 @@ let sample_cases : Array[SampleCase] = [
     ["MD-011", "MD-011"],
   ),
   rules(
-    "tests/data/model-description/semantic-invalid/fmi3-md031-dimension-not-structural.xml",
+    "tests/data/model-description/semantic-invalid/fmi3-md030-dimension-both.xml",
+    ["MD-030"],
+  ),
+  rules(
+    "tests/data/model-description/semantic-invalid/fmi3-md031-dimension-not-constant-or-structural.xml",
     ["MD-031"],
+  ),
+  rules(
+    "tests/data/model-description/semantic-invalid/fmi3-md031-dimension-wrong-type.xml",
+    ["MD-031"],
+  ),
+  rules(
+    "tests/data/model-description/semantic-invalid/fmi3-md032-dimension-zero.xml",
+    ["MD-032"],
   ),
 ]
 

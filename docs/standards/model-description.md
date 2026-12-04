@@ -275,14 +275,15 @@ FMI 3 变量可以带多个 `Dimension`：
   <Dimension valueReference="11"/>
 </Float64>
 
-<UInt32 name="n" valueReference="11" causality="structuralParameter"
+<UInt64 name="n" valueReference="11" causality="structuralParameter"
         variability="fixed" start="4"/>
 ```
 
 规则：
 
 - `Dimension start`：固定维度。
-- `Dimension valueReference`：维度由结构参数决定；该参数必须是 `causality="structuralParameter"`。
+- `Dimension valueReference`：维度由一个变量决定，该变量必须是 `UInt64` 类型，且**要么是常数(`variability="constant"`)要么是结构参数(`causality="structuralParameter"`)**。两种机制互斥：同一个 `Dimension` 不能同时给 `start` 和 `valueReference`。
+- 初始维度大小要么来自 `start`，要么来自被引用变量自己的 `start`；两者都必须为正整数（不能为 0），否则初始就有维度消失。
 - 数组变量的 `valueReference` 仍是一个标量句柄，但 Get/Set 时 `nValues` 是元素总数。
 - 维度可以是多维的，按行优先/列优先的顺序由规范定义；实现必须与 FMU 一致，不能自行假设。
 - 数组元素可以单独声明依赖（`dependencies` 指向元素索引），需要 `providesPerElementDependencies=true`。
@@ -309,7 +310,7 @@ FMI 3 变量可以带多个 `Dimension`：
 | `parameter` | `fixed` / `tunable` | `exact` | 参数，初始化时设置 |
 | `calculatedParameter` | `fixed` / `tunable` | `calculated` | 由其他变量计算 |
 | `input` | `discrete` / `continuous` | `exact` | 外部输入 |
-| `output` | `constant` / `fixed` | `exact` | 输出，初始化时确定 |
+| `output` | `constant` | `exact` | 输出，值恒定不变 |
 | `output` | `discrete` / `continuous` | `calculated` / `approx` | 运行时计算 |
 | `local` | `constant` / `fixed` | `exact` | 内部常量/固定量 |
 | `local` | `discrete` / `continuous` | `calculated` / `approx` | 内部计算量 |
@@ -643,9 +644,9 @@ XSD 只能保证结构和枚举值合法。以下规则必须由语义校验器�
 
 | 编号 | 规则 | 严重级别 | 正例 | 反例 |
 | --- | --- | --- | --- | --- |
-| MD-030 | `Dimension` 的 `start` 与 `valueReference` 不能同时缺失 | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-030..MD-032 dimensions」 |
-| MD-031 | `Dimension valueReference` 引用的变量必须是 `structuralParameter` | error | `fmi3_full_xml` | `semantic-invalid/fmi3-md031-dimension-not-structural.xml` |
-| MD-032 | 数组维度和元素总数不能溢出 | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-030..MD-032 dimensions」 |
+| MD-030 | `Dimension` 的 `start` 与 `valueReference` 必须有且只有一个 | error | `fmi3_full_xml` | `semantic-invalid/fmi3-md030-dimension-both.xml` |
+| MD-031 | `Dimension valueReference` 引用的变量必须是 `UInt64`，且是常数（`variability="constant"`）或结构参数 | error | `fmi3_full_xml` | `semantic-invalid/fmi3-md031-dimension-not-constant-or-structural.xml`、`semantic-invalid/fmi3-md031-dimension-wrong-type.xml` |
+| MD-032 | 初始维度大小必须为正整数；数组维度和元素总数不能溢出 | error | `fmi3_full_xml` | `semantic-invalid/fmi3-md032-dimension-zero.xml` |
 | MD-033 | `Clock` 必须有 `intervalVariability` | error | `fmi3_full_xml` | `schema_wbtest.mbt`「MD-033..MD-037 clock rules」 |
 | MD-034 | `clocks` 引用的 Clock 变量存在 | error | `md034` | `schema_wbtest.mbt`「MD-033..MD-037 clock rules」 |
 | MD-035 | `intervalVariability="triggered"` 时不应有固定 interval | warning | `md035` | `schema_wbtest.mbt`「MD-033..MD-037 clock rules」 |

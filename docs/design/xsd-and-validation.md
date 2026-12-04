@@ -251,10 +251,11 @@ pub struct Variable {
 - 类型必须兼容；
 - 不能形成环（可选检查）。
 
-**MD-031 数组维度**
+**MD-030..MD-032 数组维度**
 
-- `Dimension` 的 `start` 与 `valueReference` 至少有一个；
-- `valueReference` 必须指向 `structuralParameter`；
+- `Dimension` 的 `start` 与 `valueReference` 必须有且只有一个：两者互斥，缺一个报 MD-030，同时给也报 MD-030；
+- `valueReference` 必须指向一个 `UInt64` 变量，且该变量要么是常数（`variability="constant"`）要么是结构参数（`causality="structuralParameter"`）——规范给的是这两支，只认结构参数会误拒合法的常数维度；
+- 初始维度大小要么直接来自 `start`，要么间接来自被引用变量自己的 `start`，两者都必须为正整数（不能为 0）；
 - 维度乘积不能溢出；
 - 变量声明维度与类型维度要一致（FMI 3）。
 

@@ -269,6 +269,25 @@
 
 ---
 
+## 10.7 FMI 3 维度规则修正（2026-12-04）
+
+| ID | 任务 | 优先级 | 规模 | 验收 |
+| --- | --- | --- | --- | --- |
+| R-32 ✅ | MD-031 误拒合法的常数维度：只认 `causality="structuralParameter"`，而规范允许被引用变量是常数（`variability="constant"`）或结构参数；因 `constant` 只允许 `output`/`local`，规范里常数维度这一支全被拒 | P1 | S | MD-031 判据改成「目标是 `UInt64` 且是常数或结构参数」；正例 `valid/fmi3-constant-dimension.xml` 零诊断 |
+| R-33 ✅ | MD-031 没查引用目标的类型，规范要求必须是 `UInt64` | P2 | S | 反例 `semantic-invalid/fmi3-md031-dimension-wrong-type.xml` 报 MD-031 |
+| R-34 ✅ | MD-030 只查「两个属性同时缺失」，没查规范要求的互斥（同时给 `start` 和 `valueReference`） | P2 | S | 反例 `semantic-invalid/fmi3-md030-dimension-both.xml` 报 MD-030 |
+| R-35 ✅ | MD-032 只查溢出，没查规范要求的「初始维度大小必须为正整数」（直接来自 `start`，或间接来自被引用变量自己的 `start`） | P2 | S | 反例 `semantic-invalid/fmi3-md032-dimension-zero.xml` 报 MD-032 |
+
+编码策略：**不新增规则码**。MD-030/031/032 各自拥有对应的那一面，扩它们让公开诊断码集合保持
+46 条不变，不需要升 JSON 契约的 `/vN`。代价是这三条规则的触发条件变了——记在
+[`../records/2026-12-04.md`](../records/2026-12-04.md) §4。
+
+与参考实现的分叉：补上的 MD-030 互斥与 MD-032 正值两条，FMPy 0.3.32 都不查
+（FMPy 根本没实现 FMI 3 §2.4.7 的维度约束），所以 MoonFMI 在这两点上比 FMPy 更严，
+这是有意的——规范明写了这两条。
+
+---
+
 ## 11. 相关文档
 
 - 阶段：[`roadmap.md`](roadmap.md)

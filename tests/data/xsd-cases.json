@@ -33,5 +33,40 @@
     "schema": "docs/standards/schemas/fmi2/fmi2ModelDescription.xsd",
     "expect": "fail",
     "purpose": "DTD and external entities are rejected before XSD validation."
+  },
+  {
+    "id": "fmi3-constant-dimension",
+    "file": "tests/data/model-description/valid/fmi3-constant-dimension.xml",
+    "schema": "docs/standards/schemas/fmi3/fmi3ModelDescription.xsd",
+    "expect": "pass",
+    "purpose": "A dimension may take its size from a constant UInt64 variable; the XSD accepts it."
+  },
+  {
+    "id": "fmi3-md030-dimension-both",
+    "file": "tests/data/model-description/semantic-invalid/fmi3-md030-dimension-both.xml",
+    "schema": "docs/standards/schemas/fmi3/fmi3ModelDescription.xsd",
+    "expect": "pass",
+    "purpose": "XSD accepts a Dimension with both start and valueReference; only the semantic checker can reject the mutually exclusive pair."
+  },
+  {
+    "id": "fmi3-md031-dimension-not-constant-or-structural",
+    "file": "tests/data/model-description/semantic-invalid/fmi3-md031-dimension-not-constant-or-structural.xml",
+    "schema": "docs/standards/schemas/fmi3/fmi3ModelDescription.xsd",
+    "expect": "pass",
+    "purpose": "XSD accepts a Dimension pointing at a fixed parameter; only the semantic checker knows the target must be a constant or a structural parameter."
+  },
+  {
+    "id": "fmi3-md031-dimension-wrong-type",
+    "file": "tests/data/model-description/semantic-invalid/fmi3-md031-dimension-wrong-type.xml",
+    "schema": "docs/standards/schemas/fmi3/fmi3ModelDescription.xsd",
+    "expect": "pass",
+    "purpose": "XSD accepts a Dimension pointing at a Float64; only the semantic checker knows the target must be a UInt64."
+  },
+  {
+    "id": "fmi3-md032-dimension-zero",
+    "file": "tests/data/model-description/semantic-invalid/fmi3-md032-dimension-zero.xml",
+    "schema": "docs/standards/schemas/fmi3/fmi3ModelDescription.xsd",
+    "expect": "pass",
+    "purpose": "XSD accepts start=0; only the semantic checker knows an initial dimension size must be positive."
   }
 ]

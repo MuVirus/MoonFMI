@@ -461,7 +461,7 @@ fmi3Status fmi3ExitConfigurationMode(fmi3Instance instance);
 - 修改结构参数后，可能影响 `modelDescription.xml` 中声明的维度，宿主需要重新计算缓冲区大小；
 - 不是所有 FMU 都支持；看 `canHandle...`/规范约束。
 
-结构参数在 `modelDescription.xml` 中的 `causality="structuralParameter"`，其 `variability` 通常为 `fixed` 或 `tunable`。数组维度可以通过 `Dimension valueReference` 引用结构参数。
+结构参数在 `modelDescription.xml` 中的 `causality="structuralParameter"`，其 `variability` 通常为 `fixed` 或 `tunable`。数组维度可以通过 `Dimension valueReference` 引用结构参数，也可以引用一个 `UInt64` 的常数变量（`variability="constant"`）。
 
 ---
 

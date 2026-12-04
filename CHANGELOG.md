@@ -15,6 +15,33 @@ ships as `0.9.0` until that gate opens. The one exception so far is `0.9.1`,
 which the maintainer kept on the `0.9.x` line instead of taking the `0.10.0`
 minor bump; the entry says so in place.
 
+## [Unreleased]
+
+### Fixed
+
+- The FMI 3 dimension rules no longer reject a legal constant dimension.
+  Rule MD-031 only accepted a `Dimension valueReference` that pointed at a
+  `structuralParameter`, but FMI 3 allows the referenced variable to be
+  either a constant (`variability="constant"`) or a structural parameter.
+  Since `variability="constant"` is only legal for `output` and `local`
+  variables, every legal constant dimension was rejected — a model with a
+  dimension pointing at a constant `UInt64` produced one MD-031 error per
+  dimension and the CLI exited 1. MD-031 now accepts a constant variable as
+  well, and additionally requires the referenced variable to be of type
+  `UInt64`, as the specification does.
+
+### Added
+
+- The FMI 3 dimension rules now cover two more constraints the
+  specification states but the validator did not check. MD-030 reports a
+  `Dimension` that gives both `start` and `valueReference` — the
+  specification makes the two mechanisms mutually exclusive. MD-032 reports
+  an initial dimension size that is not a positive integer, both directly
+  from a `Dimension start` and indirectly from the `start` of the variable a
+  dimension references. The rule codes are unchanged, so the published
+  diagnostic set stays the same; only what MD-030, MD-031 and MD-032 accept
+  changed.
+
 ## [0.9.1] - 2026-11-30
 
 This release stays on the `0.9.x` line: the maintainer decided against the

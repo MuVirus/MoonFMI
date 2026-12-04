@@ -38,7 +38,7 @@
 | **BaseUnit** | 由 7 个基本量纲指数定义的单位。 |
 | **TypeDefinition** | 可复用的变量类型（FMI 2 `SimpleType`，FMI 3 多种 Type）。 |
 | **Alias** | FMI 3 中同一变量的别名，共享 `valueReference`。 |
-| **Dimension** | FMI 3 数组维度；可由常量 `start` 或 `structuralParameter` 的 `valueReference` 给出。 |
+| **Dimension** | FMI 3 数组维度；可由常量 `start` 给出，也可由一个 `UInt64` 变量（常数或 `structuralParameter`）的 `valueReference` 给出，两者互斥。 |
 | **structuralParameter** | 影响数组维度的参数；初始化后通常不可变。 |
 | **Clock** | FMI 3 时钟变量；SE/CS 中用于触发/调度。 |
 | **ModelStructure** | 描述输出、导数、初始未知量、事件指示器、依赖关系。 |

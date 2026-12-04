@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but the dimension gives both mechanisms at once. FMI 3 makes
+     `start` and `valueReference` mutually exclusive (MD-030). -->
+<fmiModelDescription fmiVersion="3.0" modelName="BothDim" instantiationToken="{md030-both-1}">
+  <CoSimulation modelIdentifier="BothDim"/>
+  <ModelVariables>
+    <UInt64 name="n" valueReference="1" causality="structuralParameter" variability="fixed" start="3"/>
+    <Float64 name="v" valueReference="0" causality="output" variability="continuous" initial="calculated">
+      <Dimension start="3" valueReference="1"/>
+    </Float64>
+  </ModelVariables>
+  <ModelStructure>
+    <Output valueReference="0"/>
+  </ModelStructure>
+</fmiModelDescription>

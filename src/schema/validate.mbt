@@ -883,6 +883,51 @@ fn Fmi3Rules::position_of_vr(
 }
 
 ///|
+/// The first `start` value of an FMI 3 unsigned integer variable, if it has
+/// one. A dimension that references this variable takes its initial size from
+/// that value.
+fn fmi3_first_start(variable : Fmi3Variable) -> UInt64? {
+  match variable.payload {
+    UInt(attrs) =>
+      for value in attrs.starts {
+        return Some(value)
+      }
+    _ => ()
+  }
+  None
+}
+
+///|
+/// Fold a fixed dimension size into the running element count and report
+/// MD-032 when the product would overflow 64 bits. Returns the new product;
+/// an overflow resets it to zero so the remaining dimensions do not
+/// multiply into a wrapped value.
+fn Fmi3Rules::accumulate_dimension(
+  self : Fmi3Rules,
+  product : UInt64,
+  start : UInt64,
+  variable_name : String,
+  dim_path : String,
+  line : Int32,
+  column : Int32,
+) -> UInt64 {
+  if start > 0UL && product > 0xFFFFFFFFFFFFFFFFUL / start {
+    self.add(
+      code="MD-032",
+      message="array dimensions of '\{variable_name}' overflow 64 bits",
+      path=dim_path,
+      line~,
+      column~,
+    )
+    return 0UL
+  }
+  if product > 0UL {
+    return product * start
+  }
+  product
+}
+
+///|
 /// Validate the semantic rules for an FMI 3 model.
 pub fn validate_fmi3(
   model : Fmi3ModelDescription,
@@ -1078,10 +1123,56 @@ fn Fmi3Rules::check_variables(self : Fmi3Rules) -> Unit {
       )
     }
     // MD-030..MD-032: dimensions.
+    //
+    // FMI 3 ("Array variables and structural parameters") gives every
+    // dimension exactly one of two mutually exclusive mechanisms: a fixed
+    // `start` size, or a `valueReference` to a UInt64 variable that is either
+    // a constant (variability = constant) or a structural parameter. The
+    // initial size of the dimension comes from `start` directly or from the
+    // referenced variable's own `start`, and every initial dimension size has
+    // to be a positive integer.
     let mut product : UInt64 = 1UL
     for dimension in variable.dimensions {
       let dim_path = "\{path}/Dimension"
       match (dimension.start, dimension.value_reference) {
+        (Some(start), Some(vr)) => {
+          // MD-030: the two mechanisms are mutually exclusive.
+          self.add(
+            code="MD-030",
+            message="Dimension gives both a start and a valueReference \{vr}; either one, not both",
+            path=dim_path,
+            line=dimension.line,
+            column=dimension.column,
+          )
+          product = self.accumulate_dimension(
+            product,
+            start,
+            variable.name,
+            dim_path,
+            dimension.line,
+            dimension.column,
+          )
+        }
+        (Some(start), None) => {
+          // MD-032: an initial dimension size must be a positive integer.
+          if start == 0UL {
+            self.add(
+              code="MD-032",
+              message="initial dimension size of '\{variable.name}' is 0; initial dimensions must be positive",
+              path=dim_path,
+              line=dimension.line,
+              column=dimension.column,
+            )
+          }
+          product = self.accumulate_dimension(
+            product,
+            start,
+            variable.name,
+            dim_path,
+            dimension.line,
+            dimension.column,
+          )
+        }
         (None, None) =>
           self.add(
             code="MD-030",
@@ -1090,33 +1181,47 @@ fn Fmi3Rules::check_variables(self : Fmi3Rules) -> Unit {
             line=dimension.line,
             column=dimension.column,
           )
-        (Some(start), _) =>
-          // MD-032: fixed-dimension product must not overflow.
-          if start > 0UL && product > 0xFFFFFFFFFFFFFFFFUL / start {
-            self.add(
-              code="MD-032",
-              message="array dimensions of '\{variable.name}' overflow 64 bits",
-              path=dim_path,
-              line=dimension.line,
-              column=dimension.column,
-            )
-            product = 0UL
-          } else if product > 0UL {
-            product *= start
-          }
         (None, Some(vr)) =>
-          // MD-031: dimension reference must be a structural parameter.
+          // MD-031: the referenced variable has to be a UInt64 that is either
+          // a constant or a structural parameter.
           match self.position_of_vr(vr, exclude=-1) {
             Some(target_position) => {
               let target = self.model.variables[target_position - 1]
-              if target.effective_causality() != StructuralParameter {
+              let is_constant = target.effective_variability() == Constant
+              let is_structural = target.effective_causality() ==
+                StructuralParameter
+              if !is_constant && !is_structural {
                 self.add(
                   code="MD-031",
-                  message="Dimension valueReference \{vr} points at '\{target.name}', which is not a structuralParameter",
+                  message="Dimension valueReference \{vr} points at '\{target.name}', which is neither a constant nor a structuralParameter",
                   path=dim_path,
                   line=dimension.line,
                   column=dimension.column,
+                  hint="FMI 3 requires the referenced variable to have variability=constant or causality=structuralParameter",
                 )
+              } else if target.type_kind != Fmi3TypeKind::UInt64 {
+                self.add(
+                  code="MD-031",
+                  message="Dimension valueReference \{vr} points at '\{target.name}', which is not of type UInt64",
+                  path=dim_path,
+                  line=dimension.line,
+                  column=dimension.column,
+                  hint="FMI 3 requires the referenced variable to be of type UInt64",
+                )
+              } else {
+                // MD-032: the initial size also comes from the referenced
+                // variable's own start value, and it has to be positive.
+                match fmi3_first_start(target) {
+                  Some(0UL) =>
+                    self.add(
+                      code="MD-032",
+                      message="initial dimension size of '\{variable.name}' is 0 because '\{target.name}' starts at 0; initial dimensions must be positive",
+                      path=dim_path,
+                      line=dimension.line,
+                      column=dimension.column,
+                    )
+                  _ => ()
+                }
               }
             }
             None =>
