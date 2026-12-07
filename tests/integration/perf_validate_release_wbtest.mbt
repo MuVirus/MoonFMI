@@ -19,5 +19,12 @@ test "10k variable model parses and validates within release budget" {
   assert_true(model is Some(_))
   assert_eq(report.error_count(), 0)
   assert_eq(report.warning_count(), 0)
-  assert_true(elapsed < perf_validate_budget_ms().reinterpret_as_uint64())
+  assert_true(
+    elapsed < perf_validate_budget_ms().reinterpret_as_uint64(),
+    msg="parsing and validating 10k variables took " +
+      elapsed.to_string() +
+      " ms (budget " +
+      perf_validate_budget_ms().to_string() +
+      " ms)",
+  )
 }

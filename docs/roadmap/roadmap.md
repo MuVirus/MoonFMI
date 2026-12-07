@@ -362,6 +362,7 @@
 | `0.8` | 配置层：simulate/couple 的 `--config` 文件与 `MOONFMI_*` 环境变量，moonfig 0.2.4 准入（2026-11-21，见 design/config-layer.md） |
 | `0.9` | 1.0 里程碑的内容（硬化、文档、交叉检查达标）+ 工具链锁定 MoonBit 1.0 发布候选版 `1.0.0-rc1+3c0520448` + moonfig 升到 0.2.5 + FMI 3 资源路径修正（2026-11-27 发布） |
 | `0.9.1` | FMI 3 String/Binary 通道打通到 CLI（`--set` 十六进制、CSV/JSON 记录）+ 交叉检查 CSV 解析器修 RFC 4180 引号 + 规则样品扩面 + README 漂移修正；维护者决定留在 `0.9.x` 线，未取 `0.10.0` 的 minor 位（2026-11-30 发布） |
+| `0.9.2` | FMI 3 维度规则修正：MD-031 误拒合法的常数维度（规范允许 `variability="constant"` 的变量作维度源），并补上规范要求但此前漏查的 `UInt64` 类型要求、`start`/`valueReference` 互斥、初始维度须为正整数；1 MB 解析门禁去掉负载敏感（2026-12-07 发布） |
 | `1.0` | 同一里程碑改以 `1.0.0` 发布：mooncakes 在 MoonBit 1.0 **正式版**之前不收主版本大于 0 的包（`Publishing versions with a major version greater than 0 is not enabled`），所以内容先以 `0.9.0` 发布，闸门打开后再发 `1.0.0` |
 
 版本号只是建议；以退出标准为准。

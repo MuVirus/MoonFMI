@@ -63,15 +63,15 @@ Implementers' Guide; this tree documents a would-be submission.
 
 | submitted import | result |
 | --- | --- |
-| `results/2.0/cs/win64/MoonFMI/0.9.1/Reference-FMUs/0.0.42/BouncingBall` | passed |
-| `results/2.0/me/win64/MoonFMI/0.9.1/Reference-FMUs/0.0.42/BouncingBall` | passed |
-| `results/2.0/cs/win64/MoonFMI/0.9.1/Reference-FMUs/0.0.42/Dahlquist` | passed |
-| `results/2.0/me/win64/MoonFMI/0.9.1/Reference-FMUs/0.0.42/Dahlquist` | passed |
-| `results/2.0/cs/win64/MoonFMI/0.9.1/Reference-FMUs/0.0.42/Feedthrough` | passed |
-| `results/2.0/cs/win64/MoonFMI/0.9.1/Reference-FMUs/0.0.42/Resource` | passed |
-| `results/2.0/cs/win64/MoonFMI/0.9.1/Reference-FMUs/0.0.42/Stair` | passed |
-| `results/2.0/cs/win64/MoonFMI/0.9.1/Reference-FMUs/0.0.42/VanDerPol` | passed |
-| `results/2.0/me/win64/MoonFMI/0.9.1/Reference-FMUs/0.0.42/VanDerPol` | passed |
+| `results/2.0/cs/win64/MoonFMI/0.9.2/Reference-FMUs/0.0.42/BouncingBall` | passed |
+| `results/2.0/me/win64/MoonFMI/0.9.2/Reference-FMUs/0.0.42/BouncingBall` | passed |
+| `results/2.0/cs/win64/MoonFMI/0.9.2/Reference-FMUs/0.0.42/Dahlquist` | passed |
+| `results/2.0/me/win64/MoonFMI/0.9.2/Reference-FMUs/0.0.42/Dahlquist` | passed |
+| `results/2.0/cs/win64/MoonFMI/0.9.2/Reference-FMUs/0.0.42/Feedthrough` | passed |
+| `results/2.0/cs/win64/MoonFMI/0.9.2/Reference-FMUs/0.0.42/Resource` | passed |
+| `results/2.0/cs/win64/MoonFMI/0.9.2/Reference-FMUs/0.0.42/Stair` | passed |
+| `results/2.0/cs/win64/MoonFMI/0.9.2/Reference-FMUs/0.0.42/VanDerPol` | passed |
+| `results/2.0/me/win64/MoonFMI/0.9.2/Reference-FMUs/0.0.42/VanDerPol` | passed |
 
 ## 4. Exporter self-check (0.7.0)
 

@@ -172,10 +172,20 @@ test "one megabyte model description parses within 100 ms" {
   // Debug builds are roughly twice as slow as release builds, so the
   // acceptance number (100 ms) only applies to optimized binaries. The looser
   // debug bound still catches accidental quadratic behaviour.
+  //
+  // A budget miss is reported as a test failure rather than an abort: an
+  // abort kills the whole test executable (Windows reports it as exit code
+  // 0xc0000409) and takes the other 95 results with it, which makes a
+  // load spike indistinguishable from a real crash in the CI log.
   let budget = perf_budget_ms()
-  if best >= budget {
-    abort("parsing 1 MB took " + best.to_string() + " ms")
-  }
+  assert_true(
+    best < budget,
+    msg="parsing 1 MB took " +
+      best.to_string() +
+      " ms (budget " +
+      budget.to_string() +
+      " ms)",
+  )
   assert_true(event_count > 11000)
 }
 

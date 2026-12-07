@@ -73,8 +73,8 @@
 | 现状 | `Milky2018/xml@0.6.1` 读 1.08 MB 说明书约 144 ms（目标 100 ms），封装层只占约 4 ms；`fzip` 不暴露符号链接属性，`unzip_list` 不返回 CRC |
 | 缓解 | 优先用 `Milky2018/xml` / `fzip` 加薄封装；CRC 归因自己读中央目录；落盘前补符号链接检查；性能不够时先减事件、再评估自研子集解析器 |
 | 应急 | 引入经过审计的 C 库并通过 shim；限制输入 |
-| 附带 | 门禁里的 1 MB 解析测试在 release 下的预算是 250 ms（`tests/integration/perf_budget_release.mbt`），只有约 100 ms 余量；机器有并发负载时会超时并 `abort`（Windows 上表现为进程退出码 `0xc0000409`），这是**负载敏感**而非真回归——2026-12-04 在未改动的代码上实测复现（266 / 992 / 381 / 294 ms）。空载时稳定通过。 |
-| 关联 | [`../design/xsd-and-validation.md`](../design/xsd-and-validation.md)、[`../records/2026-10-31.md`](../records/2026-10-31.md)、[`../records/2026-12-04.md`](../records/2026-12-04.md) |
+| 附带 | 门禁里的 1 MB 纯解析测试(`fmu_wbtest.mbt`)在 release 下的预算是 **1000 ms**(`tests/integration/perf_budget_release.mbt`)，debug 4000 ms。旧阈值 250 ms 只有约 100 ms 余量，机器有并发负载时会超时；2026-12-04 在**未改动**的代码上实测复现（266 / 992 / 381 / 294 ms，空载 78 ms），当时的实现用 `abort()` 报超时，Windows 上表现为进程退出码 `0xc0000409`，把另外 95 条测试结果一起带走。2026-12-07 已把阈值抬到约 7 倍余量，并改成带消息的断言失败（可读的测试失败，不再杀进程）。注意细粒度回归靠 [`../reports/perf-baseline.md`](../reports/perf-baseline.md) 的 median 对比（G-03，20% 告警），硬门只抓超线性。 |
+| 关联 | [`../design/xsd-and-validation.md`](../design/xsd-and-validation.md)、[`../records/2026-10-31.md`](../records/2026-10-31.md)、[`../records/2026-12-04.md`](../records/2026-12-04.md)、[`../records/2026-12-07.md`](../records/2026-12-07.md) |
 
 ### R-06 · XSD 覆盖不足/规范与 XSD 冲突
 

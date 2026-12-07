@@ -15,7 +15,12 @@ ships as `0.9.0` until that gate opens. The one exception so far is `0.9.1`,
 which the maintainer kept on the `0.9.x` line instead of taking the `0.10.0`
 minor bump; the entry says so in place.
 
-## [Unreleased]
+## [0.9.2] - 2026-12-07
+
+A patch release: the FMI 3 dimension rules were wrong in both directions at
+once — one legal construct was rejected, and three constraints the
+specification states were never checked. The rule codes are unchanged, so the
+published diagnostic set stays the same and the JSON contract stays on `/v1`.
 
 ### Fixed
 
@@ -30,17 +35,23 @@ minor bump; the entry says so in place.
   well, and additionally requires the referenced variable to be of type
   `UInt64`, as the specification does.
 
-### Added
+### Changed
 
-- The FMI 3 dimension rules now cover two more constraints the
-  specification states but the validator did not check. MD-030 reports a
+- Two more dimension constraints are now checked, so **validation is
+  stricter**: a model that passed before can now fail. MD-030 reports a
   `Dimension` that gives both `start` and `valueReference` — the
   specification makes the two mechanisms mutually exclusive. MD-032 reports
   an initial dimension size that is not a positive integer, both directly
   from a `Dimension start` and indirectly from the `start` of the variable a
-  dimension references. The rule codes are unchanged, so the published
-  diagnostic set stays the same; only what MD-030, MD-031 and MD-032 accept
-  changed.
+  dimension references. No rule code was added: MD-030, MD-031 and MD-032
+  already own these aspects, so the diagnostic set stays at 46 codes.
+- The 1 MB parsing gate in the integration suite no longer fails on a busy
+  machine. Its release budget had only ~100 ms of headroom over the ~78 ms
+  baseline and reported a timeout by aborting the test process, which on
+  Windows killed the whole test executable (exit code `0xc0000409`) and took
+  the other 95 results with it. The budget now keeps about 7x of headroom and
+  a miss is reported as a regular test failure with the measured time. This
+  affects the quality gate only, not the library.
 
 ## [0.9.1] - 2026-11-30
 
@@ -439,7 +450,8 @@ tag.
 
 ## Link references
 
-[Unreleased]: https://github.com/MuVirus/MoonFMI/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/MuVirus/MoonFMI/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/MuVirus/MoonFMI/releases/tag/v0.9.2
 [0.9.1]: https://github.com/MuVirus/MoonFMI/releases/tag/v0.9.1
 [0.9.0]: https://github.com/MuVirus/MoonFMI/releases/tag/v0.9.0
 [0.8.2]: https://github.com/MuVirus/MoonFMI/releases/tag/v0.8.2
