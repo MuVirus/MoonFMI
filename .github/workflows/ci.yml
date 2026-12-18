@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 # The toolchain is pinned to the MoonBit 1.0 release candidate this release was
-# verified against: moonc v1.0.0-rc1+3c0520448 (moon 0.1.20261126). Upstream now
+# verified against: moonc v1.0.0-rc2+ca74ebe6d (moon 0.1.20261207). Upstream now
 # publishes versioned artifacts (binaries/<version>/..., cores/core-<version>...)
 # and both install scripts accept a version, so the pin is reproducible; the
 # "Show toolchain versions" step still surfaces it in the log. `latest` and this
@@ -43,14 +43,14 @@ jobs:
       - name: Install MoonBit (Linux)
         if: runner.os == 'Linux'
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- 1.0.0-rc1+3c0520448
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- 1.0.0-rc2+ca74ebe6d
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
       - name: Install MoonBit (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:MOONBIT_INSTALL_VERSION = "1.0.0-rc1+3c0520448"
+          $env:MOONBIT_INSTALL_VERSION = "1.0.0-rc2+ca74ebe6d"
           irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
           "$HOME\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 

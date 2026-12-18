@@ -27,9 +27,9 @@ description = "A MoonBit interface to FMI-compliant FMUs."
 
 import {
   "Milky2018/xml@0.6.1",
-  "hustcer/fzip@0.8.8",
+  "hustcer/fzip@0.10.0",
   "moonbitlang/async@0.22.11",
-  "moonbitlang/x@0.5.9",
+  "moonbitlang/x@0.5.10",
   "tonyfettes/c@0.8.0",
-  "MuVirus/moonfig@0.3.1",
+  "MuVirus/moonfig@0.3.2",
 }

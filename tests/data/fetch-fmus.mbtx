@@ -1,11 +1,11 @@
 ---
 import {
-  "moonbitlang/async@0.22.9",
-  "moonbitlang/async@0.22.9/fs",
-  "moonbitlang/async@0.22.9/http",
+  "moonbitlang/async@0.22.11",
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/http",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
-  "hustcer/fzip@0.8.8"
+  "hustcer/fzip@0.10.0"
 }
 ---
 

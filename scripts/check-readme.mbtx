@@ -1,7 +1,7 @@
 ---
 import {
   "moonbitlang/core/env",
-  "moonbitlang/x@0.5.9/fs",
+  "moonbitlang/x@0.5.10/fs",
 }
 ---
 
