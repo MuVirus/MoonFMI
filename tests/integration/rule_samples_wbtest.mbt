@@ -165,6 +165,10 @@ let sample_cases : Array[SampleCase] = [
     "tests/data/model-description/semantic-invalid/fmi3-md032-dimension-zero.xml",
     ["MD-032"],
   ),
+  rules(
+    "tests/data/model-description/semantic-invalid/fmi3-md045-unknown-dependency.xml",
+    ["MD-045"],
+  ),
 ]
 
 ///|

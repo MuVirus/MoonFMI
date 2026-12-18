@@ -425,6 +425,16 @@ test "MD-013 exact/approx without start warns" {
   assert_eq(report3.error_count(), 0)
   assert_eq(report3.warning_count(), 1)
   assert_eq(report3.diagnostics()[0].code(), "MD-013")
+  // The message names the initial value that triggered it.
+  let approx = fmi2_doc(
+    variables="\n    <ScalarVariable name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"approx\">\n      <Real/>\n    </ScalarVariable>\n",
+    structure="\n    <Outputs>\n      <Unknown index=\"1\" dependencies=\"\"/>\n    </Outputs>\n    <InitialUnknowns>\n      <Unknown index=\"1\" dependencies=\"\"/>\n    </InitialUnknowns>\n",
+  )
+  let approx_report = run_validate(approx)
+  assert_eq(approx_report.diagnostics()[0].code(), "MD-013")
+  assert_true(
+    approx_report.diagnostics()[0].message().contains("initial='approx'"),
+  )
 }
 
 ///|
@@ -834,6 +844,12 @@ test "MD-045..MD-048 FMI3 model structure" {
     structure="\n    <Output valueReference=\"42\"/>\n",
   )
   assert_true(rule_codes(missing_vr).contains("MD-045"))
+  // A dependency list entry must name a variable as well.
+  let missing_dependency = fmi3_doc(
+    variables="\n    <Float64 name=\"u\" valueReference=\"0\" causality=\"input\" variability=\"continuous\" initial=\"exact\" start=\"0\"/>\n    <Float64 name=\"y\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"calculated\"/>\n",
+    structure="\n    <Output valueReference=\"1\" dependencies=\"0 9999\"/>\n",
+  )
+  assert_true(rule_codes(missing_dependency).contains("MD-045"))
   // ContinuousStateDerivative entry must be a derivative variable.
   let not_derivative = fmi3_doc(
     variables="\n    <Float64 name=\"y\" valueReference=\"0\" causality=\"output\" variability=\"continuous\" initial=\"calculated\"/>\n",
@@ -861,6 +877,19 @@ test "MD-049 FMI3 dependenciesKind length" {
     structure="\n    <Output valueReference=\"1\" dependencies=\"0\" dependenciesKind=\"dependent dependent\"/>\n",
   )
   assert_true(rule_codes(xml).contains("MD-049"))
+}
+
+///|
+/// MD-049: an illegal `dependenciesKind` token aborts parsing, so it must
+/// surface as MD-049 rather than the generic `STRUCTURE` fallback.
+test "MD-049 rejects an unknown dependenciesKind value" {
+  let xml = fmi3_doc(
+    variables="\n    <Float64 name=\"u\" valueReference=\"0\" causality=\"input\" variability=\"continuous\" initial=\"exact\" start=\"0\"/>\n    <Float64 name=\"y\" valueReference=\"1\" causality=\"output\" variability=\"continuous\" initial=\"calculated\"/>\n",
+    structure="\n    <Output valueReference=\"1\" dependencies=\"0\" dependenciesKind=\"bogus\"/>\n",
+  )
+  let codes = rule_codes(xml)
+  assert_true(codes.contains("MD-049"))
+  assert_false(codes.contains("STRUCTURE"))
 }
 
 ///|

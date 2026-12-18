@@ -488,6 +488,7 @@ fn optional_dependency_kind_list(
               path~,
               line=line_of(element),
               column=column_of(element),
+              code="MD-049",
             )
         }
       }

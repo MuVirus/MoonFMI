@@ -201,9 +201,13 @@ fn Fmi2Rules::check_variables(self : Fmi2Rules) -> Unit {
     // (FMPy requires one for inputs as well, which derive initial=exact).
     if variable.effective_initial() is (Some(Exact) | Some(Approx)) &&
       !fmi2_has_start(variable) {
+      let declared = match variable.effective_initial() {
+        Some(Approx) => "approx"
+        _ => "exact"
+      }
       self.add(
         code="MD-013",
-        message="variable declares initial='exact' but has no start value",
+        message="variable declares initial='\{declared}' but has no start value",
         path~,
         severity=Warning,
         line=variable.line,
@@ -1094,9 +1098,13 @@ fn Fmi3Rules::check_variables(self : Fmi3Rules) -> Unit {
     // MD-013: initial=exact/approx should come with a start value.
     if variable.effective_initial() is (Some(Exact) | Some(Approx)) &&
       !fmi3_has_start(variable) {
+      let declared = match variable.effective_initial() {
+        Some(Approx) => "approx"
+        _ => "exact"
+      }
       self.add(
         code="MD-013",
-        message="variable declares initial='exact' but has no start value",
+        message="variable declares initial='\{declared}' but has no start value",
         path~,
         severity=Warning,
         line=variable.line,
@@ -1736,6 +1744,26 @@ fn Fmi3Rules::check_model_structure(self : Fmi3Rules) -> Unit {
             )
           }
         _ => ()
+      }
+      // MD-045: every entry in `dependencies` must name a variable. FMI 3
+      // declares dependencies between whole variables, so an element
+      // reference is not a legal entry (FMI 3.0.2 §2.4, ModelStructure).
+      match unknown.dependencies {
+        Some(dependencies) =>
+          for dependency in dependencies {
+            match self.index.positions_of_value_reference(dependency) {
+              Some(_) => ()
+              None =>
+                self.add(
+                  code="MD-045",
+                  message="dependencies valueReference \{dependency} does not match any variable",
+                  path~,
+                  line=unknown.line,
+                  column=unknown.column,
+                )
+            }
+          }
+        None => ()
       }
     }
   }

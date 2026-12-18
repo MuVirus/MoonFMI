@@ -54,7 +54,7 @@
 | B-16 ✅ | MD-060…063 安全规则 | P1 | M | B-03/B-04 | 恶意语料 |
 | B-17 ✅ | 诊断对象/排序/去重 | P1 | M | B-11…B-16 | golden 快照 |
 | B-18 ✅ | `moonfmi validate` 文本/JSON | P1 | M | B-17 | 退出码/JSON 稳定 |
-| B-19 ✅ | 字段覆盖脚本（XSD vs 模型） | P2 | M | B-07/B-08 | `tools/field-coverage.mjs` + `docs/reports/field-coverage.md`（FMI 2 97% / FMI 3 68%，缺口清单见报告） |
+| B-19 ✅ | 字段覆盖脚本（XSD vs 模型） | P2 | M | B-07/B-08 | `tools/field-coverage.mjs` + `docs/reports/field-coverage.md`（FMI 2 92/92、FMI 3 model-description 144/144；全 FMI 3 XSD 口径 150/195，超出部分归别的标准文件） |
 | B-20 ✅ | fuzz 固定种子回归 | P2 | M | B-02/B-04 | 无 panic/OOM |
 
 ---
@@ -250,9 +250,9 @@
 | R-20 ✅ | 四张设计决策表增加「证据」列，回链 `docs/reports/*` 与 `docs/contract/decisions.md` | P2 | M | 每行要么有已核实的链接，要么明确标注「无实验记录」 |
 | R-21 ✅ | 黑盒集成测试在语料缺失时改为失败而不是静默 SKIP | P1 | S | 缺语料时报错并给出取样命令；`MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1` 仍是显式豁免 |
 | R-25 ✅ | 补 ME 标称值变化路径的测试（实现一直有，但 mock 恒返回 1.0，路径从未被触发） | P1 | M | 同模型两遍对比：标称值切换后 master 读到新值，且导数求值次数下降；变异测试确认非空转 |
-| R-22 ⬜ | **FMI 3 缺 `dependencies` 索引有效性检查**：FMI 3 的 `ModelStructure` `dependencies` 引用不存在的 `valueReference` 时无任何诊断 | P2 | M | 待定：是把 MD-043 扩展到 FMI 3，还是新立一条规则（涉及公开诊断码契约，需先定） |
-| R-23 ⬜ | MD-013 文案硬编码 `initial='exact'`，`initial="approx"` 同样触发但消息不符 | P3 | S | 文案按实际 `initial` 取值 |
-| R-24 ⬜ | `dependenciesKind` 非法取值抛通用 `STRUCTURE` 错误而非规则码 | P3 | S | 非法取值报 MD-049 |
+| R-22 ✅ | **FMI 3 `dependencies` 索引有效性**：引用不存在的 `valueReference` 时无诊断 | P2 | M | 并入 MD-045（FMI 3 的 `dependencies` 只允许整变量，不允许元素索引，见规范 2.4）；新增反例 `semantic-invalid/fmi3-md045-unknown-dependency.xml` |
+| R-23 ✅ | MD-013 文案硬编码 `initial='exact'`，`initial="approx"` 同样触发但消息不符 | P3 | S | 文案按 `effective_initial()` 取值，白盒测试断言 `initial='approx'` |
+| R-24 ✅ | `dependenciesKind` 非法取值抛通用 `STRUCTURE` 错误而非规则码 | P3 | S | 解析层 `optional_dependency_kind_list` 带 `code="MD-049"`；白盒测试断言无 `STRUCTURE` |
 
 ---
 
@@ -296,6 +296,17 @@
 | R-37 ✅ | 超预算用 `abort()` 报，打死整个测试可执行文件（Windows 退出码 `0xc0000409`），另外 95 条测试的结果一起丢，CI 日志里像崩溃而不像性能不达标 | P2 | S | 改成带消息的 `assert_true` 失败，消息里带实测时间与预算 |
 | R-38 ✅ | `docs/reports/perf-baseline.md` 把 `parse-validate-10k` 的硬门写成 `perf_budget_ms`（实际是 `perf_validate_budget_ms`），复现命令 `-f bench` 又匹配不到任何测试 | P2 | S | 两处都改正；基线表刷新为 2026-12-07 的实测数字 |
 | R-39 ✅ | 中位数比 2026-11-17 的基线高 32%（221 → 291 ms），超过 G-03 的 20% 告警线，且 12-07 把增量归因到"校验侧" | P1 | M | 2026-12-17 用旧提交 worktree 做同会话 A/B：HEAD 与 `4cb6987` 的 CPU 时间持平，rc1/rc2 也持平；**不是代码回归**。相位拆分实测解析 ≈ 440–475 ms、校验 ≈ 24–29 ms（旧归因引用的 78 ms 是 XML 事件流层，不是 schema 解析）。32% 来自测量时的机器状态（`% Processor Performance` 71%）与不可再下载的 0.1.20261117 工具链；证据与比较规则见 [`../reports/perf-baseline.md`](../reports/perf-baseline.md) |
+
+---
+
+## 10.9 0.9.3 增量（2026-12-18：规则收口，R-22…R-24）
+
+| ID | 任务 | 优先级 | 规模 | 验收 |
+| --- | --- | --- | --- | --- |
+| R-22 ✅ | FMI 3 `dependencies` 引用不存在的 `valueReference` 无诊断 | P2 | M | 并入 MD-045；规范 2.4 明确 `dependencies` 只指整变量，元素索引不是合法条目；新增样品 `fmi3-md045-unknown-dependency.xml` |
+| R-23 ✅ | MD-013 文案硬编码 `initial='exact'` | P3 | S | 按 `effective_initial()` 输出实际取值 |
+| R-24 ✅ | `dependenciesKind` 非法取值报 `STRUCTURE` | P3 | S | 解析诊断带 `code="MD-049"`；码表语义收紧记在 [`../contract/decisions.md`](../contract/decisions.md) |
+| R-40 ⬜ | FMI 3 `InitialUnknown` 的 `dependenciesKind` 只允许 `dependent`、`constant`，其它列表还允许 `fixed`/`tunable`/`discrete`，当前对所有列表一视同仁 | P3 | S | 按列表区分允许集合，非法组合报 MD-049 |
 
 ---
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XSD-valid but <Output> lists a dependency that names no variable. FMI 3
+     dependencies are value references of whole variables, so 9999 must be
+     rejected (MD-045). -->
+<fmiModelDescription fmiVersion="3.0" modelName="UnknownDependency" instantiationToken="{md045-dependency-1}">
+  <CoSimulation modelIdentifier="UnknownDependency"/>
+  <ModelVariables>
+    <Float64 name="u" valueReference="0" causality="input" variability="continuous" initial="exact" start="0"/>
+    <Float64 name="y" valueReference="1" causality="output" variability="continuous" initial="calculated"/>
+  </ModelVariables>
+  <ModelStructure>
+    <Output valueReference="1" dependencies="0 9999"/>
+  </ModelStructure>
+</fmiModelDescription>
