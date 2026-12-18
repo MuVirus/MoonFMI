@@ -12,7 +12,7 @@ MoonFMI 用 MoonBit 实现 FMI 2.0.4 / 3.0.2 工具链：打开 FMU、解析与�
 | [`design/`](design/README.md) | 系统怎么组成、数据怎么流动、为什么这样分层 |
 | [`standards/`](standards/README.md) | FMI 规范怎么读：API、模型描述、随附 XSD 与头文件 |
 | [`research/`](research/README.md) | 选型依据：竞品实现、MoonBit 生态能力 |
-| [`roadmap/`](roadmap/README.md) | 接下来做什么、风险在哪 |
+| [`roadmap/`](roadmap/README.md) | 功能现状与缺口、风险在哪 |
 | [`reports/`](reports/README.md) | 实测结果：交叉检查、性能、覆盖率 |
 | [`guides/`](guides/README.md) | 我要做成某件事，按什么步骤做 |
 | [`references/`](references/README.md) | 术语表和外部链接 |
@@ -21,7 +21,7 @@ MoonFMI 用 MoonBit 实现 FMI 2.0.4 / 3.0.2 工具链：打开 FMU、解析与�
 
 - 第一次接触：本文件 → [`standards/fmi-overview.md`](standards/fmi-overview.md) → [`design/architecture.md`](design/architecture.md)。
 - 要用或要评估：根目录 README → [`contract/`](contract/README.md) → [`guides/quick-start.md`](guides/quick-start.md)。
-- 要改代码：对应 [`design/`](design/README.md) 一篇 → [`contract/`](contract/README.md) 的相关条款 → [`roadmap/backlog.md`](roadmap/backlog.md) 的开放项。
+- 要改代码：对应 [`design/`](design/README.md) 一篇 → [`contract/`](contract/README.md) 的相关条款 → [`roadmap/roadmap.md`](roadmap/roadmap.md) 的缺口。
 
 ## 约定
 

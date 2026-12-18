@@ -1,6 +1,6 @@
 # 风险清单
 
-> 风险不是“可能出问题”的清单，而是需要**触发条件、缓解措施、应急方案**的登记表。每次阶段评审更新。
+> 风险不是“可能出问题”的清单，而是需要**触发条件、缓解措施、应急方案**的登记表。状态变化时更新。
 
 ---
 
@@ -31,10 +31,10 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 可能性 | 低（P0 已验证） |
+| 可能性 | 低（已验证） |
 | 影响 | 高：结构体/回调/`size_t` 绑定受阻 |
 | 触发 | MoonBit 构建系统不支持外部 C 静态库/目标文件 |
-| 现状 | P0 第三周验证：`native-stub` 直接编入，Windows（MSVC）和 Linux（cc）都通，不需要额外编译/链接参数；静态库和独立 shim DLL 两条退路未使用但保留 |
+| 现状 | 早期验证：`native-stub` 直接编入，Windows（MSVC）和 Linux（cc）都通，不需要额外编译/链接参数；静态库和独立 shim DLL 两条退路未使用但保留 |
 | 缓解 | 已用 `native-stub`；缩小中间层范围；需要链接第三方 C 库时再评估静态库 |
 | 应急 | 只对可变参数/结构体使用独立 shim DLL；其余直接 FFI |
 | 关联 | [`../design/ffi-and-abi.md`](../design/ffi-and-abi.md)、[`../contract/decisions.md`](../contract/decisions.md) |
@@ -83,7 +83,7 @@
 | 可能性 | 高 |
 | 影响 | 中：误报/漏报 |
 | 触发 | 语义规则无法用 XSD 表达；工具生成不合 XSD 的 FMU；规范正文与 XSD 不一致 |
-| 缓解 | 手写语义校验；XSD 仅作 CI 外部对照，P0 不实现 XSD 引擎；规则编号/正反例；样品对比 |
+| 缓解 | 手写语义校验；XSD 仅作 CI 外部对照，不实现 XSD 引擎；规则编号/正反例；样品对比 |
 | 应急 | 以规范正文为准，记录差异；提供 `--lenient`（不默认） |
 | 关联 | [`../standards/model-description.md`](../standards/model-description.md) |
 
@@ -105,7 +105,7 @@
 | 可能性 | 高 |
 | 影响 | 中–高：WASM 返工 |
 | 触发 | WIT world 改名；manifest 变更；`wit-bindgen` 无 MoonBit 后端；canonical ABI 不支持 resource |
-| 现状 | P0 第四周：`wit-bindgen 0.63.0` 的 MoonBit 后端可用；G1（最小组件）、G2（resource drop）、G3（string/list/record）已通过；G4–G7 与 LS-WASM 草案 world 尚未验证 |
+| 现状 | 早期验证：`wit-bindgen 0.63.0` 的 MoonBit 后端可用；G1（最小组件）、G2（resource drop）、G3（string/list/record）已通过；G4–G7 与 LS-WASM 草案 world 尚未验证 |
 | 缓解 | 隔离 `backend/wasm`；固定草案 commit/工具版本；可行性门槛 G1–G7；G4 通过前不承诺 LS-WASM 兼容 |
 | 应急 | WASM 保持实验性；先做自定义 core wasm 试验；不阻塞本机版本 |
 | 关联 | [`../design/wasm-strategy.md`](../design/wasm-strategy.md)、[`../../tests/spikes/wasm-component/README.md`](../../tests/spikes/wasm-component/README.md) |
@@ -117,7 +117,7 @@
 | 可能性 | 中 |
 | 影响 | 高：WASM 导出不可行 |
 | 触发 | GC/内存初始化失败；WASI p2 adapter 不匹配；字符串/数组边界错误 |
-| 现状 | P0 第四周：core wasm → component 链路可用；GC 初始化、`cabi_realloc`、UTF-16 字符串、`list<u8>`、resource dtor 都已在 wasmtime 与 jco/Node 上验证；没有测试 WASI import、浏览器和线程 |
+| 现状 | 早期验证：core wasm → component 链路可用；GC 初始化、`cabi_realloc`、UTF-16 字符串、`list<u8>`、resource dtor 都已在 wasmtime 与 jco/Node 上验证；没有测试 WASI import、浏览器和线程 |
 | 缓解 | 最小可行性试验先行；记录产物；保留本机路径 |
 | 应急 | 用 C/Rust 写 guest，MoonBit 只做宿主/工具 |
 | 关联 | [`../research/wasm-fmi.md`](../research/wasm-fmi.md)、[`../../tests/spikes/wasm-component/`](../../tests/spikes/wasm-component/README.md) |
@@ -250,8 +250,8 @@
 ### R-21 · 范围蔓延
 
 - 触发：同时做 FMI 1/2/3、SE、浏览器、导出、GUI；
-- 缓解：MVP 定义（P2）；非目标清单；阶段退出标准；
-- 应急：砍掉 P6/P7，保 P1–P2。
+- 缓解：MVP 定义；明确不做的边界；每个功能域单列缺口；
+- 应急：优先保导入与 CS/ME 仿真，导出与 WASM 延后。
 
 ### R-22 · 单人/小团队 bus factor
 
@@ -296,9 +296,9 @@
 
 ## 5. 评审节奏
 
-- 每个阶段开始时：确认高风险项是否有缓解计划；
-- 每个阶段结束时：更新可能性/影响，关闭已消除风险；
-- P0/P7 前：专门评审工具链/ABI/WASM 风险；
+- 每次发布评审：确认高风险项有缓解计划；
+- 风险消失时：更新可能性/影响并关闭；
+- 工具链、ABI 或 WASM 目标变化前：专门评审对应风险；
 - 发布前：安全、许可证、可复现性专项检查。
 
 ---
@@ -306,6 +306,6 @@
 ## 6. 相关文档
 
 - 路线图：[`roadmap.md`](roadmap.md)
-- Backlog：[`backlog.md`](backlog.md)
+- 功能缺口：[`roadmap.md`](roadmap.md)
 - 架构：[`../design/architecture.md`](../design/architecture.md)
 - 工具链：[`../research/moonbit-ecosystem.md`](../research/moonbit-ecosystem.md)

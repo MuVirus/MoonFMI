@@ -156,7 +156,7 @@
 | **backend** | 平台相关实现：`backend/native`、`backend/wasm`，按 `supported_targets` 隔离。 |
 | **master algorithm** | 初始化、步进、事件、输入输出的调度器。 |
 | **IR** | Intermediate Representation；导出器使用的模型中间表示。 |
-| **MVP** | Minimum Viable Product；本项目指 P2 的 FMI 2 CS 导入。 |
+| **MVP** | Minimum Viable Product；本项目指 FMI 2 CS 导入的最小可用集。 |
 | **DoD** | Definition of Done；任务完成标准。 |
 | **spike** | 为验证技术可行性做的小型实验。 |
 | **POC** | Proof of Concept；本文档中特指 WASM 工具链验证。 |

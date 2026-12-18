@@ -42,7 +42,7 @@ You can browse and install extra skills here:
 ## Document deletions
 
 - A deletion the user asked for is final. Do not restore the file or the
-  roadmap/backlog entry from git, and do not re-create it because other
+  roadmap entry from git, and do not re-create it because other
   documents still link to it — fix the links instead.
 - When a tracked file is missing from the working tree, first check whether
   the deletion was intentional (the user asked for it in this session, or

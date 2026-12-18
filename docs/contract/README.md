@@ -17,5 +17,5 @@
 ## 边界
 
 - 不写实现结构、内部类型布局——那是 [`../design/`](../design/README.md)。
-- 不写还没生效的计划——那是 [`../roadmap/backlog.md`](../roadmap/backlog.md)。
+- 不写还没生效的计划——那是 [`../roadmap/roadmap.md`](../roadmap/roadmap.md)。
 - 不写测量数据——那是 [`../reports/`](../reports/README.md)；这里只写承诺的门槛值。

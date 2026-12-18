@@ -26,7 +26,7 @@
 - [ ] `moon build --target native --release cmd/main` 产出 CLI
 - [ ] 附 sha256:`main.exe` / `main` 二进制。可复现性:两次 `moon clean` + release 构建仅 PE 链接时间戳字节不同(COFF TimeDateStamp 与调试目录时间戳,识别规则:双侧均解码为合理 Unix 时间戳),其余逐位一致——已由 `moon run scripts/repro-build.mbtx --target native` 自动核对(0.7.0;2026-11-19 实测 1,399,808 字节中仅 2 字节时间戳差异)。逐字节可复现需链接器支持 SOURCE_DATE_EPOCH(上游未提供),发布时以附 sha256 为准。
 - [ ] 若发布源码导出样例 FMU:构建产物 + 生成 FMU 的 sha256
-- [ ] 版本号:遵守 roadmap 发布节奏表(`0.x` 对应阶段);主版本大于 0 的包在 MoonBit 1.0 正式版之前发不出去,见 roadmap 发布节奏表末行
+- [ ] 版本号:遵守 [`../contract/versioning.md`](../contract/versioning.md);主版本大于 0 的包在 MoonBit 1.0 正式版之前发不出去
 
 ## 4. SBOM(依赖清单)
 

@@ -33,7 +33,7 @@
 | fmi3/StateSpace.fmu | me | ok | ok | ok |
 
 `skip` means the FMU does not offer that interface or state shape (an
-SE-only model under CS, or an ME run of a stateless model); the P4/P7
+SE-only model under CS, or an ME run of a stateless model); the FMI 3 / LS-WASM
 integration tests cover those directly.
 
 Skipped in this run: `fmi2/Feedthrough.fmu` under me, `fmi2/Resource.fmu` under me, `fmi2/Stair.fmu` under me, `fmi3/Feedthrough.fmu` under me, `fmi3/Resource.fmu` under me, `fmi3/Stair.fmu` under me.

@@ -698,7 +698,7 @@ XSD 只能保证结构和枚举值合法。以下规则必须由语义校验器�
 | 规则 | 缺口 | 证据 |
 | --- | --- | --- |
 | MD-019 | 同一规则码有两个级别：用在非输入变量上是 error；FMI 2 里声明了它但模型没有 `<ModelExchange>` 时是 warning（FMI 3 路径只有 error 分支） | `src/schema/validate.mbt:405`（error）、`:413`（warning）、`:1430`（FMI 3 error） |
-| MD-049 | `InitialUnknown` 的 `dependenciesKind` 只允许 `dependent`、`constant`（规范 2.4），当前未按列表区分允许集合 | `src/schema/cursor.mbt` 的 `optional_dependency_kind_list`；见 backlog R-40 |
+| MD-049 | `InitialUnknown` 的 `dependenciesKind` 只允许 `dependent`、`constant`（规范 2.4），当前未按列表区分允许集合 | `src/schema/cursor.mbt` 的 `optional_dependency_kind_list`；见 [../roadmap/roadmap.md](../roadmap/roadmap.md)「解析与校验」 |
 
 ---
 
