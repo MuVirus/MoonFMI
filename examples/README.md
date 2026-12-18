@@ -146,7 +146,7 @@ moon run cmd/main --target native -- <命令> [选项]
 | 7 | 宿主平台未知 |
 
 加 `--json` 得到机器可读输出，字段结构是带版本号的契约，见
-[`../docs/cli-json.md`](../docs/cli-json.md)。
+[`../docs/contract/cli.md`](../docs/contract/cli.md)。
 
 ### 配置层
 

@@ -46,7 +46,7 @@ You can browse and install extra skills here:
   documents still link to it — fix the links instead.
 - When a tracked file is missing from the working tree, first check whether
   the deletion was intentional (the user asked for it in this session, or
-  `docs/records/` documents it). Only treat it as an unexplained loss when
+  `docs/contract/decisions.md` or `docs/reports/` documents it). Only treat it as an unexplained loss when
   neither holds; "git has it, disk does not" is not evidence of a bug.
 - `git checkout`/`git restore` on such a path silently discards the user's
   decision and puts the file back.

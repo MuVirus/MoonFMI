@@ -3,7 +3,7 @@
 /// mitigation). This is crash isolation plus a hard wall-clock watchdog —
 /// an FMU segfault or hang kills the child instead of the parent — not a
 /// permission sandbox: the child FMU still runs with the host user's
-/// permissions (docs/design/security-review.md R1).
+/// permissions (docs/reports/security-review.md R1).
 
 ///|
 /// Environment guard marking a sandboxed child, so a child never

@@ -271,7 +271,7 @@ gate opens.
   together. Releases take the smallest possible version increment.
 - Documentation drift: the exit-code table in
   `docs/design/cli-and-testing.md` disagreed with the authoritative
-  contract in `docs/cli-json.md` (1 = validation failure, 3 = unreadable
+  contract in `docs/contract/cli.md` (1 = validation failure, 3 = unreadable
   input); `doctor` and `tests/data/README.md` still pointed at the
   retired `fetch-fmus.mjs` script instead of `fetch-fmus.mbtx`.
 

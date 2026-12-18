@@ -37,7 +37,7 @@
 | 现状 | P0 第三周验证：`native-stub` 直接编入，Windows（MSVC）和 Linux（cc）都通，不需要额外编译/链接参数；静态库和独立 shim DLL 两条退路未使用但保留 |
 | 缓解 | 已用 `native-stub`；缩小中间层范围；需要链接第三方 C 库时再评估静态库 |
 | 应急 | 只对可变参数/结构体使用独立 shim DLL；其余直接 FFI |
-| 关联 | [`../design/ffi-and-abi.md`](../design/ffi-and-abi.md) §8.1、[`../records/2026-11-02.md`](../records/2026-11-02.md) |
+| 关联 | [`../design/ffi-and-abi.md`](../design/ffi-and-abi.md)、[`../contract/decisions.md`](../contract/decisions.md) |
 
 ### R-03 · ABI 假设错误（布尔/枚举/`size_t`/对齐）
 
@@ -61,7 +61,7 @@
 | 现状 | 截断/编码/5 万条消息内存/释放后无迟到回调/FMU 线程日志均有测试。日志可变参数不做格式化（避免执行 FMU 的格式串），多线程同时回调同一实例未验证；投递是同步的，没有队列和锁 |
 | 缓解 | C 侧复制 + UTF-8 安全截断；不在回调中做重活；生命周期测试；C 调用 MoonBit 的参数是借用的，C 侧必须 `moonbit_decref`（已由内存测试发现并修正） |
 | 应急 | 回调只入队，主线程轮询；异步 CS 后置 |
-| 关联 | [`../design/ffi-and-abi.md`](../design/ffi-and-abi.md) §4、§8.1.1、[`../records/2026-11-02.md`](../records/2026-11-02.md) |
+| 关联 | [`../design/ffi-and-abi.md`](../design/ffi-and-abi.md)、[`../contract/limits.md`](../contract/limits.md) |
 
 ### R-05 · XML/ZIP 库不成熟或不可移植
 
@@ -74,7 +74,7 @@
 | 缓解 | 优先用 `Milky2018/xml` / `fzip` 加薄封装；CRC 归因自己读中央目录；落盘前补符号链接检查；性能不够时先减事件、再评估自研子集解析器 |
 | 应急 | 引入经过审计的 C 库并通过 shim；限制输入 |
 | 附带 | 门禁里的 1 MB 纯解析测试(`fmu_wbtest.mbt`)在 release 下的预算是 **1000 ms**(`tests/integration/perf_budget_release.mbt`)，debug 4000 ms。旧阈值 250 ms 只有约 100 ms 余量，机器有并发负载时会超时；2026-12-04 在**未改动**的代码上实测复现（266 / 992 / 381 / 294 ms，空载 78 ms），当时的实现用 `abort()` 报超时，Windows 上表现为进程退出码 `0xc0000409`，把另外 95 条测试结果一起带走。2026-12-07 已把阈值抬到约 7 倍余量，并改成带消息的断言失败（可读的测试失败，不再杀进程）。注意细粒度回归靠 [`../reports/perf-baseline.md`](../reports/perf-baseline.md) 的 median 对比（G-03，20% 告警），硬门只抓超线性。 |
-| 关联 | [`../design/xsd-and-validation.md`](../design/xsd-and-validation.md)、[`../records/2026-10-31.md`](../records/2026-10-31.md)、[`../records/2026-12-04.md`](../records/2026-12-04.md)、[`../records/2026-12-07.md`](../records/2026-12-07.md) |
+| 关联 | [`../design/xsd-and-validation.md`](../design/xsd-and-validation.md)、[`../reports/perf-baseline.md`](../reports/perf-baseline.md)、[`../contract/limits.md`](../contract/limits.md) |
 
 ### R-06 · XSD 覆盖不足/规范与 XSD 冲突
 
@@ -108,7 +108,7 @@
 | 现状 | P0 第四周：`wit-bindgen 0.63.0` 的 MoonBit 后端可用；G1（最小组件）、G2（resource drop）、G3（string/list/record）已通过；G4–G7 与 LS-WASM 草案 world 尚未验证 |
 | 缓解 | 隔离 `backend/wasm`；固定草案 commit/工具版本；可行性门槛 G1–G7；G4 通过前不承诺 LS-WASM 兼容 |
 | 应急 | WASM 保持实验性；先做自定义 core wasm 试验；不阻塞本机版本 |
-| 关联 | [`../design/wasm-strategy.md`](../design/wasm-strategy.md) §8、[`../records/2026-11-02.md`](../records/2026-11-02.md) §9 |
+| 关联 | [`../design/wasm-strategy.md`](../design/wasm-strategy.md)、[`../../tests/spikes/wasm-component/README.md`](../../tests/spikes/wasm-component/README.md) |
 
 ### R-09 · MoonBit wasm 运行时与 component 不兼容
 
@@ -278,7 +278,7 @@
 - 遗留（2026-11-27 关闭）：工具链曾无法固定版本（上游只发布 `latest`），版本
   漂移由 "Show toolchain versions" 步骤观测；上游现在发布带版本号的构件
   （`binaries/<version>/…`、`cores/core-<version>…`），两个安装脚本都接受版本
-  参数，CI 已锁定 `1.0.0-rc1+3c0520448`，漂移不再是风险项（见
+  参数，CI 已锁定 `1.0.0-rc2+ca74ebe6d`，漂移不再是风险项（见
   [`../research/moonbit-ecosystem.md`](../research/moonbit-ecosystem.md) §13.4）。
 - 关联：[`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml)、[`../../scripts/check.mbtx`](../../scripts/check.mbtx)。
 

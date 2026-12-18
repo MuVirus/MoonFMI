@@ -63,7 +63,7 @@
    输出的 CSV 里，数值列在前，String 列用引号包住（RFC 4180），
    Binary 列是小写十六进制——与 `--set` 接受的写法一致，录到的值可以直接喂回去。
    `simulate --json` 在模型声明了 String/Binary 输出时多出
-   `stringOutputs` 与 `binaryOutputs` 两个字段（契约见 [`../cli-json.md`](../cli-json.md)）。
+   `stringOutputs` 与 `binaryOutputs` 两个字段（契约见 [`../contract/cli.md`](../contract/cli.md)）。
 
 5. 装成库使用：`moon add MuVirus/fmi` 后按 [README_ZH 的「作为库使用」](../../README_ZH.md#作为库使用)
    一节 import `src/{fmi,sim,backend/native}`；脱离仓库目录时用已发布的
@@ -85,7 +85,7 @@
   native，`src/cli` 会参与编译；CI 里仍然显式写 `--target native`，避免以后
   规范后端再变时踩坑。
 - `simulate` 加载的 FMU 解包到临时目录，`dispose` 时删除；目录必须为空。
-- 退出码、JSON 契约字段见 [`../cli-json.md`](../cli-json.md)——两个数字
+- 退出码、JSON 契约字段见 [`../contract/cli.md`](../contract/cli.md)——两个数字
   是契约的一部分，脚本不要猜。
 - FMI 3 数组输出在 CSV 里按 `name[i]` 展开为多列；时钟模型
   （Clocks.fmu）只有 Scheduled Execution 接口，用 `--interface se` 跑。

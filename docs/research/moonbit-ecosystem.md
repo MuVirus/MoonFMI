@@ -483,12 +483,13 @@ import {
 | 依赖 | 锁定版本 | mooncakes 最新 | 许可证 | 用在哪 | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | `Milky2018/xml` | 0.6.1 | 0.6.1 | Apache-2.0 | `src/xml` | 无传递依赖；pull 模式；位置信息完整 |
-| `hustcer/fzip` | 0.8.8 | 0.8.8 | Apache-2.0 | `src/zip` | 无传递依赖；只用来解压，安全策略自写 |
+| `hustcer/fzip` | 0.10.0 | 0.10.0 | Apache-2.0 | `src/zip`、`tests/data/fetch-fmus.mbtx` | 无传递依赖；只用来解压，安全策略自写；0.10.0（2026-12-12 发布）为性能与 DEFLATE/ZIP64 健壮性修复，公开 Zig/Zip 读取接口未变 |
 | `moonbitlang/async` | 0.22.11 | 0.22.11 | Apache-2.0 | `moon.mod` + `src/cli`（`@process`）、`scripts/*.mbtx`（frontmatter 锁定） | 官方异步运行时；CLI 的崩溃隔离子进程与门禁脚本都靠它的 `@process`（仅 native 后端），0.22.11 于 2026-11-27 发布，Windows 走 IOCP 实现 |
-| `moonbitlang/x` | 0.5.9 | 0.5.9 | Apache-2.0 | `src/xml`（`encoding`）、native 后端与集成测试（`fs`） | 官方实验包，接口可能变；0.5.9（2026-11-23 发布）的 `@fs` 新增同步 File API 均为可加项，`fs`/`crypto` 稳定面无破坏；与 `moonfig@0.3.1` 的传递依赖（x@0.5.9）一起升级 |
+| `moonbitlang/x` | 0.5.10 | 0.5.10 | Apache-2.0 | `src/xml`（`encoding`）、native 后端与集成测试（`fs`）、`scripts/check-readme.mbtx` | 官方实验包，接口可能变；0.5.10（2026-12-03 发布）为补丁版本，`@encoding`/`@fs` 稳定面无破坏；`moonfig@0.3.2` 仍只要求 x@0.5.9，同锁 0.5.10 不引入新依赖面 |
+| `MuVirus/moonfig` | 0.3.2 | 0.3.2 | Apache-2.0 | `src/cli`（`--config` 配置层） | 第一方自有库，仅 native；传递依赖只有 `moonbitlang/x`；0.3.2（2026-12-01 发布）相对 0.3.1 无公开 API 变化 |
 | `tonyfettes/c` | 0.8.0 | 0.8.0 | Apache-2.0 | `src/backend/native`、集成测试 | 传递依赖 `tonyfettes/nat@0.1.2` |
 
-`moonbitlang/core` 随工具链发布，不在 `moon.mod` 里，版本由 `moon` 的版本固定——1.0 里程碑起固定在 `moonc v1.0.0-rc1+3c0520448`（见 §13.4）。
+`moonbitlang/core` 随工具链发布，不在 `moon.mod` 里，版本由 `moon` 的版本固定——1.0 里程碑起固定在 `moonc v1.0.0-rc2+ca74ebe6d`（见 §13.4）。
 
 **2026-11-15 评估：`moonbitlang/async` 进入 `scripts/check.mbtx`。** 背景：`scripts/check.sh`/`check.ps1` 两份门禁脚本需要手工保持同步，改用 MoonBit 单文件脚本（`.mbtx`，moonc v0.10.19 起格式改进、语言服务支持）统一为一份。选型过程：`.mbtx` 只能通过 `moonbitlang/async` 的 `@process` 派生子进程（wasm 后端没有该包，必须 `--target native`），core 无进程 API，`tonyfettes/dl` 装不上（见 §13.2），无替代品。版本经 mooncakes API 核实为最新（0.22.9，未 yanked），Apache-2.0，官方维护。frontmatter 逐包锁 `@0.22.9`，因脚本模式的无版本导入会解析到"本地索引最新"，违反锁版纪律。该依赖只服务于开发者/CI 工具脚本，不进产品代码路径，`moon.mod` 不受影响。实测（Windows 11、moon 0.1.20261104）：子进程/退出码/stdin 继承、文件 IO、目录遍历全部通过，依赖缓存后脚本启动约 1 秒。
 
@@ -504,6 +505,8 @@ import {
 **2026-11-27 评估：`MuVirus/moonfig@0.2.5`（版本升级，用户批准）。** 背景：这次发布要落到 MoonBit 1.0 工具链上（见 §13.4），上游正好在 2026-11-27 发布了"锁定 MoonBit 1.0 发布候选版"的 0.2.5，配置层与工具链基线因此对齐。版本经 mooncakes API 核实为最新（0.2.5，2026-11-27 13:35 UTC 发布，未 yanked，build_status success，`latest_version` = 0.2.5），Apache-2.0，同作者第一方库；传递依赖仍只有 `moonbitlang/x@0.5.7`，与本项目已锁版本一致，**不引入新的传递依赖**。上游 0.2.4 → 0.2.5 的差异只有两笔提交：把 CI 锁到 `1.0.0-rc1+3c0520448` 并在 README 写明 1.0 要求——**库 API 相对 0.2.4 未变**（上一处破坏性变更仍在 0.2.4 的 `with_separator` / `CliHyphenValues`），所以这是零接口改动的升级。替代方案：继续锁 0.2.4（可行，但上游已把 1.0 要求写进 README，两边的工具链基线会对不上）。不升级的后果：配置层仍跑在未声明 MoonBit 1.0 的上游构建上，1.0 的发布说明无法一句话说清工具链基线。
 
 **2026-11-29 已升级：moonfig@0.3.1、async@0.22.11、x@0.5.9 三件套（用户发起）。** 背景：moonfig@0.3.1（2026-11-29 13:38 UTC 发布，未 yanked）带来配置层等了很久的错误定位能力，同时其传递依赖升到 `moonbitlang/x@0.5.9`，解除了 x 锁在 0.5.7 的约束（见上表 0.5.7 的旧备注），async 与 x 顺势一起升。版本均经 mooncakes API 核实为最新、未 yanked，Apache-2.0；无新增传递依赖（moonfig 的依赖面仍只有 x）。API 差异逐包核对 `.mbti`：**唯一破坏性变更**是 core 的 `ConfigError::ParseError(String)` → `ParseError(String, SourcePosition?)`；其余为纯新增（`Config::position_at`/`position_of`、`origin_of_error`/`position_of_error`、`MergeStrategy` 枚举、`Origin::position`，各格式包的 `positions` 查询），async 0.22.9 → 0.22.11 用到的根包/`process`/`stdio`/`fs` 完全一致，x 0.5.7 → 0.5.9 的 `fs`/`crypto` 稳定面无破坏。代码适配只有 `src/cli/config.mbt` 一处：`map_config_error` 匹配新的位置参数，新增 `parse_error_suffix` 把 `Text(行,列?)`/`Bytes(偏移)` 拼进 parse error 消息；`scripts/*.mbtx` 的 frontmatter 版本锁同步升到 0.22.11。`moon info` 的 `.mbti` diff 为空（配置层公开 API 未变）；`moon test` 全量 250 通过（其中 2 个新增测试覆盖 ParseError 映射与位置后缀），native 与 wasm 双目标 `moon check` 通过。升级前 ParseError 路径本就无覆盖，这次补上了。
+
+**2026-12-17 已升级：fzip@0.10.0、x@0.5.10、moonfig@0.3.2，工具链对齐 1.0.0-rc2（用户发起，全量升到最新）。** 版本均经 mooncakes API 核实：`hustcer/fzip` 0.8.8 → 0.10.0（2026-12-12 发布）、`moonbitlang/x` 0.5.9 → 0.5.10（2026-12-03 发布）、`MuVirus/moonfig` 0.3.1 → 0.3.2（2026-12-01 发布），全部未 yanked、build_status success、Apache-2.0；`Milky2018/xml@0.6.1`、`moonbitlang/async@0.22.11`、`tonyfettes/c@0.8.0` 查询结果已是最新，不动。fzip 0.9.0 起引入压缩路径选择与 DEFLATE 健壮性修复、0.10.0 增加 `crc32_bytes`/`adler32_bytes` 并修 DEFLATE/ZIP64/GZIP 边界，只读 ZIP 接口（`unzip`/条目读取）签名未变；x 0.5.10 为补丁；moonfig 0.3.2 仍是 `core` 稳定面，传递依赖没有变化（仍只有 x）。工具链 `moon upgrade` 在非交互终端下拒绝执行（`IO error: not a terminal`），改用官方安装脚本（`MOONBIT_INSTALL_VERSION` 省略即取 `latest`）安装，得到 `moon 0.1.20261207` / `moonc v1.0.0-rc2+ca74ebe6d`——已是当前最新；rc2 的 Linux/cores 构件经 HEAD 请求核实可下载（200），CI 两个工作流的锁定版本随之从 rc1 升到 rc2。验证：`moon check --target all` 通过，`moon test` 全量 279 通过，`moon info` 的 `.mbti` diff 为空，`moon fmt` 无改动；`scripts/check-readme.mbtx`、`tools/*.mbtx`、`tests/**/*.mbtx` 的 frontmatter 版本锁同步升到 x@0.5.10 / fzip@0.10.0 / async@0.22.11。
 
 ### 13.2 计划需要、但生态里没有（或不能用）的能力
 
@@ -528,9 +531,19 @@ import {
 
 | 项 | 值 |
 | --- | --- |
-| 锁定版本 | `1.0.0-rc1+3c0520448`（`moon` 0.1.20261126，`moonc v1.0.0-rc1+3c0520448`） |
-| 上游状态 | `latest` 与该精确构建是目前仅有的两个可下载版本（`1.0.0`、`1.0.0-rc1` 等别名均 403） |
-| 安装脚本 | Unix `bash -s -- 1.0.0-rc1+3c0520448`；Windows `MOONBIT_INSTALL_VERSION=1.0.0-rc1+3c0520448` |
+| 锁定版本 | `1.0.0-rc2+ca74ebe6d`（`moon` 0.1.20261207，`moonc v1.0.0-rc2+ca74ebe6d`） |
+| 上游状态 | `latest`（当前即 `1.0.0-rc2+ca74ebe6d`）与各带 hash 的精确构建都可下载；不带 hash 的别名（`1.0.0`、`1.0.0-rc1`）仍 403 |
+| 安装脚本 | Unix `bash -s -- 1.0.0-rc2+ca74ebe6d`；Windows `MOONBIT_INSTALL_VERSION=1.0.0-rc2+ca74ebe6d` |
 | 变更原因 | 上游现在发布带版本号的构件（`binaries/<version>/…`、`cores/core-<version>…`），两个安装脚本都接受版本参数——此前"无法锁定"的记录（2026-11-16）已过期 |
 
 2026-11-16 记的"工具链无法固定版本"（见 [`../roadmap/risks.md`](../roadmap/risks.md)）**已不成立**：当时所有带版本的路径都返回 403，现在带版本号的构件可下载，且本地与 CI 都跑同一个构建。CI 两个工作流都改为锁定版本，不再跟随 `latest`，因此工具链漂移不再是风险项。
+
+### 13.5 文档图检查：`moonbit-community/mermaid` 暂不可用（2026-12-18 评估）
+
+背景：`docs/design/` 改用 mermaid 图表达结构，需要一条能验证图语法而不是只检查围栏的检查。候选 `moonbit-community/mermaid@0.2.2`（2026-12-12 发布，MIT，传递依赖 `moonbitlang/x`、`moonbit-community/yaml`、`moonbit-community/elk`、`moonbitlang/async`）是 Mermaid 的 MoonBit 移植，API 只有 `render(String) -> String raise MermaidError`，正好可做语法校验。
+
+评估结论：**不引入**。注册表分发包的根目录含一个字面文件名为 `*.err` 的条目（0.2.1 与 0.2.2 都有），Windows 无法解压，`moon` 安装阶段直接失败：`Failed to resolve the module dependency graph … 文件名、目录名或卷标语法不正确 (os error 123)`。本机是主要开发环境，装不上的包不能进任何工作流；另外它会把 elk/yaml 带进依赖图，而它只服务开发者脚本，不该出现在 `moon.mod` 里。
+
+替代：`scripts/check-docs.mbtx` 做无渲染器的结构检查——图的类型必须是已知关键字、块非空、每行双引号成对；再配合目录结构、相对链接、围栏语言标记的检查。它抓得住实际会发生的错误（类型拼错、漏引号导致标签吞掉括号、忘记闭合），但证明不了图能渲染。
+
+重新评估的条件：上游修掉 `*.err` 条目，或在 Linux CI 上单独跑一个渲染步骤（Linux 允许该文件名）。届时只需在检查脚本里加一个渲染模式，不需要改动文档。

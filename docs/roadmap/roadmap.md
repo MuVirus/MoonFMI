@@ -24,7 +24,7 @@
 
 ## P0 · 先确认关键环节走得通
 
-> P0 已收口。实施过程、环境、命令与五个决定见 [`../records/2026-11-02.md`](../records/2026-11-02.md) §7–§9。
+> P0 已收口。五个决定与验收证据见 [`../contract/decisions.md`](../contract/decisions.md) 与 [`../../tests/spikes/wasm-component/`](../../tests/spikes/wasm-component/README.md)。
 
 ### 目标
 
@@ -89,7 +89,7 @@
 - [x] fuzz 固定种子回归无 panic/OOM。
 
 > P1 完成于 2026-11-07。B-19（XSD 字段覆盖脚本）顺延至 P2 一起做；
-> 完整实现清单见 [`../records/2026-11-07.md`](../records/2026-11-07.md)。
+> 完整实现清单见 [`../contract/diagnostics.md`](../contract/diagnostics.md)。
 
 ### 非目标
 
@@ -119,17 +119,17 @@
 - [x] 能加载 Reference-FMUs 的 FMI 2 CS 模型；
 - [x] `BouncingBall` 事件正确、能停止（300 步与 C 参考宿主 1e-9 一致）；
 - [x] `Dahlquist` 与解析解/ FMPy 在容差内（CS 内部为固定 0.1 Euler 子步，
-      与闭式解 (1-k·h)^n 完全一致，见 records/2026-11-15）；
+      与闭式解 (1-k·h)^n 完全一致，见 [`../reports/crosscheck.md`](../reports/crosscheck.md)）；
 - [x] 输入设置/输出读取类型正确（Real 通道已验证，其余类型在 P2 后续）；
 - [x] 缺失平台/符号/依赖时错误可定位（PlatformSelectionError 列出可用目录）；
 - [x] 多实例不串状态（同一库两实例、不同 k、交错步进，轨迹独立，见
-      records/2026-11-15）；
+      [`../reports/crosscheck.md`](../reports/crosscheck.md)）；
 - [x] Windows x64 通过（本机验证）；Linux x64 通过（GitHub Actions 首跑，run 44003079369）；
 - [x] 退出码/JSON 输出可用于 CI（simulate 与 validate 共用码表）。
 
 > P2 核心路径完成于 2026-11-07（load → CS 主算法 → CSV/JSON → simulate 命令
 > → C 参考宿主对照）。Dahlquist 对照与多实例用例完成于 2026-11-15，见
-> [`../records/2026-11-15.md`](../records/2026-11-15.md)。
+> [`../reports/crosscheck.md`](../reports/crosscheck.md)。
 
 ### MVP 定义
 
@@ -204,7 +204,7 @@
 - [x] 与 FMPy/Reference 结果对比（FMI 3 BouncingBall 对 FMI 2 C 参考宿主；
       StateSpace 对解析解；FMPy 实测见 docs/reports/fmpy-comparison.md）；
 - [x] SE 已实现（超出原 P4 范围，按用户要求）：constant/countdown/triggered 输入时钟、
-      priority 排序、输出时钟级联；Clocks.fmu 参考时间线验收见 records/2026-11-17。
+      priority 排序、输出时钟级联；Clocks.fmu 参考时间线验收见 [`../reports/crosscheck.md`](../reports/crosscheck.md)。
 
 ---
 
@@ -230,13 +230,13 @@
 - [x] 退出码矩阵测试（0–7，见 `src/cli/cli_wbtest.mbt` 与
       `tests/integration/package_wbtest.mbt`；5 由失败映射路径保证）；
 - [x] JSON 输出向后兼容（全部输出带 `schema` 版本字段，契约见
-      [`../cli-json.md`](../cli-json.md)，测试锁定）；
+      [`../contract/cli.md`](../contract/cli.md)，测试锁定）；
 - [x] 打包产物可被 FMPy 打开（标准 ZIP 布局 + MoonFMI 回读验证 + 确定性
       哈希；FMPy 实测归入 P8 交叉检查）；
 - [x] 诊断信息能直接定位到字段/变量（MD 规则带 path/line/column/hint，
       package/加载错误带条目路径与建议）；
 - [x] 新用户按 README 能在 10 分钟内跑通一个示例（快速上手四步全部
-      实测通过，见 records/2026-11-15）。
+      实测通过，见 [`../guides/quick-start.md`](../guides/quick-start.md)）。
 
 ---
 
@@ -267,7 +267,7 @@
       e^{-t} 容差内一致）。
 
 > P6 完成于 2026-11-17:源码导出(FMI 2/3)全链路可跑,集成测试覆盖
-> 编译→加载→解析解对照;详见 [`../records/2026-11-17.md`](../records/2026-11-17.md)。
+> 编译→加载→解析解对照;详见 [`../design/exporter.md`](../design/exporter.md)。
 
 ---
 
@@ -330,7 +330,7 @@
 - [x] 性能基线建立（perf-baseline.md,10k 解析中位数 221 ms,预算门 250 ms）;
 - [x] FMU 打包可复现（确定性 ZIP);CLI 二进制的逐字节可复现构建未验证,
       release checklist 要求附 sha256;
-- [x] 文档与实现一致（README 已知限制、cli-json 契约、设计文档与代码同步）;
+- [x] 文档与实现一致（README 已知限制、contract/cli 契约、设计文档与代码同步）;
 - [x] 已知限制公开（README「Known limits」+ 各 README 边界一节）。
 
 ---
@@ -371,7 +371,7 @@
 
 ## 相关文档
 
-- P0 实施记录：[`../records/2026-11-02.md`](../records/2026-11-02.md)
+- 决定记录：[`../contract/decisions.md`](../contract/decisions.md)
 - 任务清单：[`backlog.md`](backlog.md)
 - 风险：[`risks.md`](risks.md)
 - 设计：[`../design/README.md`](../design/README.md)

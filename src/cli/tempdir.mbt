@@ -27,7 +27,7 @@ fn u64_be_bytes(value : UInt64) -> Bytes {
 ///
 /// A wall-clock-only name (`...-<@env.now()>`) is predictable on a shared
 /// host, which leaves a symlink-swap window between name selection and use
-/// (docs/design/security-review.md R7). The suffix is 8 bytes from the
+/// (docs/reports/security-review.md R7). The suffix is 8 bytes from the
 /// platform entropy source, hashed and truncated to 16 hex digits (64 bits
 /// of entropy). Without platform entropy it degrades to hashing the wall
 /// clock — still unique per call, but no longer attacker-unpredictable,

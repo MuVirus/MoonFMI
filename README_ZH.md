@@ -80,7 +80,7 @@ moon run cmd/main --target native -- package build/MyModel --output MyModel.fmu
 
 `moonfmi doctor` 检查本地环境，`moonfmi --help` 列出全部命令与退出码。
 加 `--json` 可得到机器可读输出，其结构是带版本号的契约，见
-[`docs/cli-json.md`](docs/cli-json.md)。加载模型前可用 `--sha256` 校验归档
+[`docs/contract/cli.md`](docs/contract/cli.md)。加载模型前可用 `--sha256` 校验归档
 摘要，`--sandbox` 则把命令放进带超时的崩溃隔离子进程。`simulate` 与
 `couple` 还会从文件（`--config`，JSON/INI/`.env`）、环境变量或命令行读取
 设置；命令行覆盖环境变量，环境变量覆盖文件。键名与环境变量命名见
@@ -107,7 +107,7 @@ CS、ME、耦合、导出——只依赖公开 API：[`examples/`](examples/READ
 - WebAssembly 后端为实验性：能校验归档，但组件还不能执行
   （见 [`tests/fmu-wasm/README.md`](tests/fmu-wasm/README.md)）。
 - `--sandbox` 只提供崩溃隔离与看门狗，不是权限沙箱：FMU 仍以宿主用户权限
-  运行（见 [`docs/design/security-review.md`](docs/design/security-review.md)）。
+  运行（见 [`docs/design/security.md`](docs/design/security.md)）。
 
 ## 文档
 
@@ -118,7 +118,7 @@ CS、ME、耦合、导出——只依赖公开 API：[`examples/`](examples/READ
 - [`docs/design/architecture.md`](docs/design/architecture.md) —— 包布局与
   设计决策。
 - [`docs/roadmap/roadmap.md`](docs/roadmap/roadmap.md) —— 阶段划分与待办。
-- [`docs/records/`](docs/records/README.md) —— 带日期、命令与证据的实施
-  记录。
+- [`docs/contract/`](docs/contract/README.md) —— 对外承诺：诊断码、JSON
+  结构、退出码、资源上限。
 
 采用 [Apache-2.0](LICENSE) 许可。

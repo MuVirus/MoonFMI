@@ -160,4 +160,4 @@ resource counter {
 
 - 设计：[`../../../docs/design/wasm-strategy.md`](../../../docs/design/wasm-strategy.md)
 - 研究：[`../../../docs/research/wasm-fmi.md`](../../../docs/research/wasm-fmi.md)
-- 阶段报告与实施记录：[`../../../docs/records/2026-11-02.md`](../../../docs/records/2026-11-02.md)
+- 决定记录：[`../../../docs/contract/decisions.md`](../../../docs/contract/decisions.md)

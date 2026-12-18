@@ -1,0 +1,292 @@
+---
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x@0.5.10/fs",
+}
+---
+
+// Documentation structure check for the rules in
+// .agents/skills/write-docs/. Run it from the repository root:
+//
+//   moon run scripts/check-docs.mbtx --target native
+//
+// It requires every docs directory to carry a README.md and an AGENTS.md,
+// checks that relative links resolve, that code fences carry a language tag,
+// that docs/design only uses mermaid fences, and that every mermaid block has
+// a known diagram type and balanced quotes. Rendering is not checked: the
+// mermaid MoonBit package cannot be installed on Windows (see
+// docs/research/moonbit-ecosystem.md §13.5).
+
+///|
+let required_docs : Array[String] = [
+  "docs",
+  "docs/contract",
+  "docs/design",
+  "docs/guides",
+  "docs/references",
+  "docs/reports",
+  "docs/research",
+  "docs/roadmap",
+  "docs/standards",
+  "docs/standards/headers",
+  "docs/standards/headers/fmi2",
+  "docs/standards/headers/fmi3",
+  "docs/standards/schemas",
+  "docs/standards/schemas/fmi2",
+  "docs/standards/schemas/fmi3",
+  "docs/reports/fmi-cross-check-submission",
+]
+
+///|
+fn join(dir : String, name : String) -> String {
+  if dir.is_empty() {
+    name
+  } else if dir.has_suffix("/") {
+    dir + name
+  } else {
+    dir + "/" + name
+  }
+}
+
+///|
+fn read_text(path : String) -> String raise {
+  let text = @fs.read_file_to_string(path)
+  if text.get_char(0) is Some(c) && c.to_int() == 0xFEFF {
+    text[1:].to_owned()
+  } else {
+    text
+  }
+}
+
+///|
+fn collect_md(dir : String, out : Array[String]) -> Unit {
+  let names = @fs.read_dir(dir) catch { _ => return }
+  for name in names {
+    let path = join(dir, name)
+    let is_dir = @fs.is_dir(path) catch { _ => false }
+    if is_dir {
+      if path.has_suffix("results") { continue }
+      collect_md(path, out)
+    } else if name.has_suffix(".md") {
+      out.push(path)
+    }
+  }
+}
+
+///|
+// Resolves a relative link against the file's directory. Returns the path
+// relative to the repository root, or None when the target is external or
+// site-absolute.
+fn resolve(file : String, target : String) -> String? {
+  if target.has_prefix("http://") ||
+    target.has_prefix("https://") ||
+    target.has_prefix("mailto:") ||
+    target.has_prefix("<") ||
+    target.has_prefix("/") {
+    return None
+  }
+  let cut = match file.rev_find("/") {
+    Some(at) => at
+    None => 0
+  }
+  let dir = file[:cut].to_owned()
+  if target.is_empty() {
+    return None
+  }
+  Some(join(dir, target))
+}
+
+///|
+fn check_links(
+  file : String,
+  text : String,
+  problems : Array[String],
+) -> Unit {
+  let mut in_fence = false
+  let mut line_no = 0
+  for raw in text.split("\n") {
+    line_no = line_no + 1
+    let line = raw.trim()
+    if line.has_prefix("```") {
+      in_fence = !in_fence
+      continue
+    }
+    if in_fence {
+      continue
+    }
+    let mut first = true
+    for part in line.split("](") {
+      if first {
+        first = false
+        continue
+      }
+      match part.find(")") {
+        None => problems.push("\{file}:\{line_no}: link target has no closing ')'")
+        Some(end) => {
+          let target = part[:end].trim()
+          let path = match target.find("#") {
+            Some(at) => target[:at].to_owned()
+            None => target.to_owned()
+          }
+          match resolve(file, path) {
+            None => ()
+            Some(resolved) =>
+              if !@fs.path_exists(resolved) {
+                problems.push(
+                  "\{file}:\{line_no}: link target does not exist: \{resolved}",
+                )
+              }
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+let mermaid_types : Array[String] = [
+  "flowchart", "graph", "sequenceDiagram", "stateDiagram-v2", "stateDiagram",
+  "classDiagram", "erDiagram", "gantt", "pie", "mindmap", "timeline",
+  "quadrantChart", "journey", "gitGraph", "block-beta", "requirementDiagram",
+  "C4Context", "sankey-beta", "xychart-beta", "radar-beta", "treemap-beta",
+]
+
+///|
+// A renderer-free check: the diagram type must be known, the block must not be
+// empty, and every line must keep its double quotes balanced. It cannot prove
+// that a diagram renders; it catches the mistakes that actually happen (typo in
+// the type, unquoted label that swallows a bracket, forgotten quote).
+fn check_mermaid(
+  file : String,
+  line : Int,
+  source : String,
+  problems : Array[String],
+) -> Unit {
+  let mut first = ""
+  for raw in source.split("\n") {
+    let text = raw.trim()
+    if !text.is_empty() {
+      first = text.to_owned()
+      break
+    }
+  }
+  if first.is_empty() {
+    problems.push("\{file}:\{line}: empty mermaid block")
+    return
+  }
+  let keyword = match first.find(" ") {
+    Some(at) => first[:at].to_owned()
+    None => first
+  }
+  let mut known = false
+  for name in mermaid_types {
+    if keyword == name {
+      known = true
+    }
+  }
+  if !known {
+    problems.push("\{file}:\{line}: unknown mermaid diagram type '\{keyword}'")
+  }
+  let mut offset = 0
+  for raw in source.split("\n") {
+    offset = offset + 1
+    let mut quotes = 0
+    for c in raw.to_array() {
+      if c == '"' {
+        quotes = quotes + 1
+      }
+    }
+    if quotes % 2 != 0 {
+      problems.push(
+        "\{file}:\{line + offset}: unbalanced double quote in mermaid block",
+      )
+    }
+  }
+}
+
+///|
+fn check_fences(
+  file : String,
+  text : String,
+  problems : Array[String],
+) -> Unit {
+  let design_only = file.has_prefix("docs/design/")
+  let mut in_fence = false
+  let mut fence_line = 0
+  let mut language = ""
+  let mut block = StringBuilder()
+  let mut line_no = 0
+  for raw in text.split("\n") {
+    line_no = line_no + 1
+    let line = raw.trim()
+    if line.has_prefix("```") {
+      if in_fence {
+        if language == "mermaid" {
+          check_mermaid(file, fence_line, block.to_string(), problems)
+        }
+        in_fence = false
+        language = ""
+        block = StringBuilder()
+      } else {
+        in_fence = true
+        fence_line = line_no
+        language = line.trim_start(chars="`").trim().to_owned()
+        if language.is_empty() {
+          problems.push("\{file}:\{line_no}: code fence without a language tag")
+        } else if design_only && language != "mermaid" {
+          problems.push(
+            "\{file}:\{line_no}: design/ may only use mermaid fences, found '\{language}'",
+          )
+        }
+      }
+    } else if in_fence {
+      block.write_string(raw.to_owned())
+      block.write_char('\n')
+    }
+  }
+  if in_fence {
+    problems.push("\{file}:\{fence_line}: unclosed code fence")
+  }
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let raw_root = if args.length() > 1 { args[1] } else { "." }
+  let root = raw_root.replace_all(old="\\", new="/")
+  let problems : Array[String] = []
+  for dir in required_docs {
+    for name in ["README.md", "AGENTS.md"] {
+      let path = join(join(root, dir), name)
+      if !@fs.path_exists(path) {
+        problems.push("\{path} is missing")
+      }
+    }
+  }
+  let files : Array[String] = []
+  collect_md(join(root, "docs"), files)
+  for file in files {
+    let text = read_text(file) catch {
+      _ => {
+        problems.push("cannot read \{file}")
+        continue
+      }
+    }
+    check_links(file, text, problems)
+    let prefix = if root == "." { "" } else { root + "/" }
+    let rel = if prefix.is_empty() || file.has_prefix(prefix) {
+      file[prefix.length():].to_owned()
+    } else {
+      file
+    }
+    check_fences(rel, text, problems)
+  }
+  if problems.length() > 0 {
+    println("documentation check failed:")
+    for problem in problems {
+      println("  - " + problem)
+    }
+    @env.exit(1)
+  }
+  println("documentation ok (\{files.length()} files)")
+}

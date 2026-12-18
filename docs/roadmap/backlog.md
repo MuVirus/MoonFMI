@@ -1,7 +1,7 @@
 # 任务 Backlog
 
 > 状态：提案。优先级 P0/P1/P2/P3；规模 S（≤1 天）、M（2–5 天）、L（1–2 周）、XL（>2 周）。依赖用任务 ID 表示。
-> P0 阶段已收口，展开过程与验收结果见 [`../records/2026-11-02.md`](../records/2026-11-02.md)。
+> P0 阶段已收口，结论与证据见 [`../contract/decisions.md`](../contract/decisions.md) 与 [`../../tests/spikes/wasm-component/`](../../tests/spikes/wasm-component/README.md)。
 
 ---
 
@@ -129,7 +129,7 @@
 | F-07 ✅ | WASM FMU 打包/manifest | P2 | M | F-04 | LS-WASM 布局,MoonFMI 校验 |
 | F-08 ✅ | WASM 导出器 | P3 | XL | F-04/E-01 | `export_wasm_fmu` 生成 wit/guest/build.mjs;e2e 构建+Dahlquist 轨迹验证 |
 
-> F-01 / F-03 是 P0 第四周的探针，结论见 [`../records/2026-11-02.md`](../records/2026-11-02.md) §9 和 [`../../tests/spikes/wasm-component/`](../../tests/spikes/wasm-component/README.md)。F-02 起进入 P7。
+> F-01 / F-03 是 P0 第四周的探针，结论见 [`../../tests/spikes/wasm-component/`](../../tests/spikes/wasm-component/README.md)。F-02 起进入 P7。
 
 ---
 
@@ -247,7 +247,7 @@
 | R-17 ✅ | 补 XML/ZIP 安全边界缺口用例（`max_attributes`、`max_archive_bytes`、条目名 5 个分支、解压层 `is_unsafe_entry_name`） | P1 | M | 每个限额与分支都有白盒用例；新增 `src/fmi/extract_wbtest.mbt` |
 | R-18 ✅ | 样品文件接入数据驱动矩阵：新增 10 个规则样品、重命名 1 个、修复 1 个失效的恶意样品，语料无孤儿 | P1 | M | `tests/integration/rule_samples_wbtest.mbt` 断言码/顺序/数量/级别，并校验文件名与实际规则一致 |
 | R-19 ✅ | 文档侧补齐规则正反例对照：`docs/standards/model-description.md` §10 增加正例/反例两列，补录 MD-037/MD-038，修正 MD-036 的语义与级别 | P1 | M | 46 条规则在规则表里都能查到正反例样品；已知缺口进 §10.8 |
-| R-20 ✅ | 四张设计决策表增加「证据」列，回链 `docs/reports/*` 与 `docs/records/*` | P2 | M | 每行要么有已核实的链接，要么明确标注「无实验记录」 |
+| R-20 ✅ | 四张设计决策表增加「证据」列，回链 `docs/reports/*` 与 `docs/contract/decisions.md` | P2 | M | 每行要么有已核实的链接，要么明确标注「无实验记录」 |
 | R-21 ✅ | 黑盒集成测试在语料缺失时改为失败而不是静默 SKIP | P1 | S | 缺语料时报错并给出取样命令；`MOONFMI_TEST_SKIP_PLATFORM_BINARIES=1` 仍是显式豁免 |
 | R-25 ✅ | 补 ME 标称值变化路径的测试（实现一直有，但 mock 恒返回 1.0，路径从未被触发） | P1 | M | 同模型两遍对比：标称值切换后 master 读到新值，且导数求值次数下降；变异测试确认非空转 |
 | R-22 ⬜ | **FMI 3 缺 `dependencies` 索引有效性检查**：FMI 3 的 `ModelStructure` `dependencies` 引用不存在的 `valueReference` 时无任何诊断 | P2 | M | 待定：是把 MD-043 扩展到 FMI 3，还是新立一条规则（涉及公开诊断码契约，需先定） |
@@ -280,7 +280,7 @@
 
 编码策略：**不新增规则码**。MD-030/031/032 各自拥有对应的那一面，扩它们让公开诊断码集合保持
 46 条不变，不需要升 JSON 契约的 `/vN`。代价是这三条规则的触发条件变了——记在
-[`../records/2026-12-04.md`](../records/2026-12-04.md) §4。
+[`../contract/decisions.md`](../contract/decisions.md)。
 
 与参考实现的分叉：补上的 MD-030 互斥与 MD-032 正值两条，FMPy 0.3.32 都不查
 （FMPy 根本没实现 FMI 3 §2.4.7 的维度约束），所以 MoonFMI 在这两点上比 FMPy 更严，
@@ -295,12 +295,7 @@
 | R-36 ✅ | 1 MB 纯解析门禁在有负载的机器上必挂：release 预算 250 ms 对 78 ms 的基线只有约 100 ms 余量，2026-12-04 在**未改动**的代码上实测 266 / 381 / 992 / 294 ms 每次都挂 | P1 | S | release 预算抬到 1000 ms、debug 到 4000 ms（约 7 倍余量），空载与满载都稳定通过 |
 | R-37 ✅ | 超预算用 `abort()` 报，打死整个测试可执行文件（Windows 退出码 `0xc0000409`），另外 95 条测试的结果一起丢，CI 日志里像崩溃而不像性能不达标 | P2 | S | 改成带消息的 `assert_true` 失败，消息里带实测时间与预算 |
 | R-38 ✅ | `docs/reports/perf-baseline.md` 把 `parse-validate-10k` 的硬门写成 `perf_budget_ms`（实际是 `perf_validate_budget_ms`），复现命令 `-f bench` 又匹配不到任何测试 | P2 | S | 两处都改正；基线表刷新为 2026-12-07 的实测数字 |
-
-**已知未解**：中位数比 2026-11-17 的基线高 32%（221 → 291 ms），超过 G-03 的 20% 告警线。
-实测 5k 变量 103 ms、20k 变量 447 ms，拟合约 n^1.06，是常数因子而不是超线性；
-增量在校验侧（1 MB 纯解析只要 78 ms）。**没有做逐提交 bisect**，成因待定位，
-记在 [`../records/2026-12-07.md`](../records/2026-12-07.md) §4 与
-[`../reports/perf-baseline.md`](../reports/perf-baseline.md)。
+| R-39 ✅ | 中位数比 2026-11-17 的基线高 32%（221 → 291 ms），超过 G-03 的 20% 告警线，且 12-07 把增量归因到"校验侧" | P1 | M | 2026-12-17 用旧提交 worktree 做同会话 A/B：HEAD 与 `4cb6987` 的 CPU 时间持平，rc1/rc2 也持平；**不是代码回归**。相位拆分实测解析 ≈ 440–475 ms、校验 ≈ 24–29 ms（旧归因引用的 78 ms 是 XML 事件流层，不是 schema 解析）。32% 来自测量时的机器状态（`% Processor Performance` 71%）与不可再下载的 0.1.20261117 工具链；证据与比较规则见 [`../reports/perf-baseline.md`](../reports/perf-baseline.md) |
 
 ---
 

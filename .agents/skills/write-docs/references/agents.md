@@ -6,7 +6,7 @@
 - 英文是权威版本；`docs/` 下的中文副本用 `*.zh.md`，改英文后同步中文。
 - 写：项目是什么、设计约束、目录结构、工具流程（`moon fmt` / `moon info` / `moon test`）。
 - 不写：文件清单、枚举值、命令矩阵这类读代码就知道的内容；进度、计划、一次性的改动记录。
-- 不写具体设计决定（整数怎么存、错误消息怎么写、用了哪个派生）。它们会变，属于 `docs/design/` 和 `docs/decisions/`。
+- 不写具体设计决定（整数怎么存、错误消息怎么写、用了哪个派生）。它们会变，属于 `docs/design/` 和 `docs/contract/decisions.md`。
 - 每条规则写完问一遍：不做这一步会错吗？不会就删。
-- `docs/AGENTS.md` 只登记直接子目录和职责；具体文件登记在各自目录的 `AGENTS.md`。
-- 新增子目录：在 `docs/AGENTS.md` 加一行，并在该目录建 `AGENTS.md`；新增文件先登记再写。
+- `docs/AGENTS.md` 只登记直接子目录和职责；具体文件登记在各自目录的 `AGENTS.md`。每个目录同时有 `README.md`（给人看）和 `AGENTS.md`（给代理看），各自只写自己这一层。
+- 新增子目录：在 `docs/README.md` 与 `docs/AGENTS.md` 各加一行，并在该目录建两份入口；新增文件先登记再写。

@@ -17,7 +17,7 @@
 
 - [ ] README 快速上手四步在本机重跑一遍
 - [ ] 已知限制一节与实现一致(README「Known limits」)
-- [ ] `docs/cli-json.md` 契约与输出一致
+- [ ] `docs/contract/cli.md` 契约与输出一致
 - [ ] `docs/reports/` 下 bench / crosscheck / field-coverage 已刷新
 - [ ] CHANGELOG/发布说明覆盖用户可见变化
 
@@ -46,9 +46,9 @@ tests/abi/*.mbtx)、`moonbitlang/core`(工具链自带)。测试专用:
 `tonyfettes/c`(native-stub)。
 
 工具链(MoonBit `moon`/`moonc`,clang/MSVC,node,wit-bindgen,wasm-tools,
-jco)见 `docs/records/2026-11-02.md` §7 与 `tests/fmu-wasm/README.md` §1;
+jco)见 `tests/fmu-wasm/README.md` §1 与 `research/moonbit-ecosystem.md` §13.4;
 它们是构建/测试依赖,不随产物分发。1.0 里程碑起工具链锁定在
-`1.0.0-rc1+3c0520448`(`moonc v1.0.0-rc1+3c0520448`),见
+`1.0.0-rc2+ca74ebe6d`(`moonc v1.0.0-rc2+ca74ebe6d`),见
 `research/moonbit-ecosystem.md` §13.4。
 
 许可证审计:本仓库 Apache-2.0;Reference-FMUs 语料 BSD-2-Clause(仅测试,
@@ -58,4 +58,4 @@ jco)见 `docs/records/2026-11-02.md` §7 与 `tests/fmu-wasm/README.md` §1;
 ## 5. 已知限制披露
 
 - [ ] 发布说明包含「非通用求解器」「单 FMU」「SE 未实现」「wasm 实验性」四条
-- [ ] `docs/roadmap/risks.md` 无未披露的高危项;`security-review.md` 残余风险已同步
+- [ ] `docs/roadmap/risks.md` 无未披露的高危项;`docs/reports/security-review.md` 残余风险已同步

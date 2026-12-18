@@ -81,6 +81,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/data/validate-xsd.ps1 
 
 ## 5. 相关文档
 
-- 基础设施记录：[`../../docs/records/2026-10-30.md`](../../docs/records/2026-10-30.md)
+- 决定记录：[`../../docs/contract/decisions.md`](../../docs/contract/decisions.md)
 - XSD 与校验边界：[`../../docs/design/xsd-and-validation.md`](../../docs/design/xsd-and-validation.md)
 - 标准文件清单：[`../../docs/standards/schemas/README.md`](../../docs/standards/schemas/README.md)

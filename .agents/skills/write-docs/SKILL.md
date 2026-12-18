@@ -40,5 +40,7 @@ description: 通用的文档写作与审查方法。写 README、设计文档、
 
 - 仓库 README：见 [`references/readme.md`](references/readme.md)
 - 任务指南（`docs/guides/`）：见 [`references/guide.md`](references/guide.md)
+- 设计文档（`docs/design/`）：见 [`references/design.md`](references/design.md)
+- `docs/` 目录树与入口文件：见 [`references/docs-tree.md`](references/docs-tree.md)
 - `AGENTS.md`：见 [`references/agents.md`](references/agents.md)
 - 修改 `write-docs` 自身：见 [`references/skill.md`](references/skill.md)

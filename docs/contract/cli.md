@@ -1,9 +1,8 @@
-# CLI JSON 输出契约
+# CLI 契约
 
-所有 `--json` 输出的第一个字段都是 `schema`,取值固定;字段只增不改,
-破坏兼容前必须升版本号并记录变更。路径一律用 `/`,即使 Windows;
-浮点用 JSON 数字,非有限值用字符串/null 并注明。测试基线见
-`src/cli/cli_wbtest.mbt` 与 `tests/integration/package_wbtest.mbt`。
+子命令：`validate`、`info`、`simulate`、`couple`、`package`、`doctor`、`version`。参数的权威说明是 `--help`；这里只承诺退出码与 `--json` 输出。
+
+所有 `--json` 输出的第一个字段都是 `schema`，取值固定；字段只增不改，破坏兼容前必须换 `/v1` 后缀并记录变更。路径一律用 `/`，即使 Windows；浮点用 JSON 数字，非有限值用字符串或 `null` 并注明。测试基线见 [`../../src/cli/cli_wbtest.mbt`](../../src/cli/cli_wbtest.mbt) 与 [`../../tests/integration/package_wbtest.mbt`](../../tests/integration/package_wbtest.mbt)。
 
 ## `moonfmi.validate/v1` — `moonfmi validate --json`
 
@@ -156,7 +155,7 @@
 
 - `status` ∈ `ok | fail | skip`;必需项 `fail` → 退出码 7。
 
-## 退出码(cli-and-testing.md §4)
+## 退出码
 
 | 码 | 含义 | 典型来源 |
 | --- | --- | --- |

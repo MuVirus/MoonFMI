@@ -86,7 +86,7 @@ moon run cmd/main --target native -- package build/MyModel --output MyModel.fmu
 
 `moonfmi doctor` checks the local environment, and `moonfmi --help` lists every
 command and exit code. Add `--json` for machine-readable output; the shapes are
-versioned contracts in [`docs/cli-json.md`](docs/cli-json.md). Before loading a
+versioned contracts in [`docs/contract/cli.md`](docs/contract/cli.md). Before loading a
 model, `--sha256` checks the archive digest, and `--sandbox` runs the command in
 a crash-isolated child process with a timeout. `simulate` and
 `couple` also read settings from a JSON, INI, or `.env` file (`--config`), from
@@ -123,7 +123,7 @@ CS, ME, coupling, and export — use nothing but the public API:
   ([`tests/fmu-wasm/README.md`](tests/fmu-wasm/README.md)).
 - `--sandbox` gives crash isolation and a watchdog, not a permission sandbox:
   the FMU still runs with the host user's rights
-  ([`docs/design/security-review.md`](docs/design/security-review.md)).
+  ([`docs/design/security.md`](docs/design/security.md)).
 
 ## Documentation
 
@@ -135,7 +135,7 @@ CS, ME, coupling, and export — use nothing but the public API:
 - [`docs/design/architecture.md`](docs/design/architecture.md) — package layout
   and design decisions.
 - [`docs/roadmap/roadmap.md`](docs/roadmap/roadmap.md) — phases and open work.
-- [`docs/records/`](docs/records/README.md) — dated logs with commands and
-  evidence.
+- [`docs/contract/`](docs/contract/README.md) — what the tool promises:
+  diagnostics, JSON shapes, exit codes, limits.
 
 Licensed under [Apache-2.0](LICENSE).
