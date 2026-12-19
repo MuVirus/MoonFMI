@@ -29,5 +29,9 @@ test "wasmtime drives the LS-WASM counter SE component" {
     Some((interval, _qualifier)) => assert_true(interval > 0.0)
     None => abort("interval(0) reported NotYetKnown")
   }
+  let (clock_updates, locks, unlocks) = component.callback_counts()
+  assert_true(clock_updates >= 1)
+  assert_true(locks >= 1)
+  assert_true(unlocks >= 1)
   component.terminate()
 }

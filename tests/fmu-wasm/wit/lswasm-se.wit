@@ -33,6 +33,12 @@ interface callbacks {
     category: string,
     message: string,
   );
+
+  clock-update: func();
+
+  lock-preemption: func();
+
+  unlock-preemption: func();
 }
 
 interface scheduled-execution {

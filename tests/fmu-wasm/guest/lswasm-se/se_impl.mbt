@@ -126,9 +126,12 @@ pub fn ScheduledExecutionInstance::activate_model_partition(
     return @types.Status::ERROR
   }
   let state = state_of(self)
+  @callbacks.lock_preemption()
   state.time = activation_time
   state.y = state.y + 1.0
   state.interval_pending = true
+  @callbacks.unlock_preemption()
+  @callbacks.clock_update()
   @types.Status::OK
 }
 

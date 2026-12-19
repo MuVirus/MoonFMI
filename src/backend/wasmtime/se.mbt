@@ -72,6 +72,15 @@ extern "C" fn wasmtime_se_get_real(
 ) -> Double = "moonfmi_wasmtime_se_get_real"
 
 ///|
+extern "C" fn wasmtime_se_clock_updates(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_clock_updates"
+
+///|
+extern "C" fn wasmtime_se_lock_count(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_lock_count"
+
+///|
+extern "C" fn wasmtime_se_unlock_count(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_unlock_count"
+
+///|
 extern "C" fn wasmtime_se_terminate(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_terminate"
 
 ///|
@@ -221,6 +230,17 @@ pub fn WasmSeComponent::get_real(
     raise WasmtimeError(message="get-float64: " + message)
   }
   value
+}
+
+///|
+pub fn WasmSeComponent::callback_counts(
+  self : WasmSeComponent,
+) -> (Int32, Int32, Int32) {
+  (
+    wasmtime_se_clock_updates(self.handle),
+    wasmtime_se_lock_count(self.handle),
+    wasmtime_se_unlock_count(self.handle),
+  )
 }
 
 ///|
