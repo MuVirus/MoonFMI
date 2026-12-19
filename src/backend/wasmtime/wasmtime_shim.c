@@ -79,6 +79,8 @@ typedef struct mw_component_handle {
   mw_func enter_initialization;
   mw_func exit_initialization;
   mw_func terminate;
+  mw_func get_fmu_state;
+  mw_func set_fmu_state;
   mw_val resource;
   int32_t intermediate_updates;
   void *log_closure;
@@ -572,6 +574,15 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
                      &handle->exit_initialization) != 0 ||
         mw_find_func(handle, cs, "[method]co-simulation-instance.terminate",
                      &handle->terminate) != 0;
+  }
+  if (!failed) {
+    failed =
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.get-fmu-state",
+                     &handle->get_fmu_state) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.set-fmu-state",
+                     &handle->set_fmu_state) != 0;
   }
   /* `common.get-version` is optional for the driver; ignore failures here. */
   mw_export_index common = mw_lookup(handle, NULL, common_iface);
@@ -2226,4 +2237,82 @@ int32_t moonfmi_wasmtime_se_unlock_count(void *raw) {
 
 int32_t moonfmi_wasmtime_intermediate_updates(void *raw) {
   return ((mw_component_handle *)raw)->intermediate_updates;
+}
+
+int32_t moonfmi_wasmtime_save_state(void *raw, moonbit_bytes_t out,
+                                    int32_t capacity) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  if (handle == NULL || handle->get_fmu_state.private3 == NULL) {
+    mw_set_error("state capture is not supported by this component");
+    return -1;
+  }
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_fmu_state,
+                                          handle->context, &arg, 1, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-fmu-state failed");
+  handle->api->resource_delete(arg.of.resource);
+  int32_t length = -1;
+  if (failed == 0) {
+    if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+        result.of.result.val == NULL ||
+        result.of.result.val->kind != MW_VAL_LIST) {
+      mw_set_error("get-fmu-state returned no bytes");
+    } else {
+      size_t size = result.of.result.val->of.list.size;
+      mw_val *values = (mw_val *)result.of.result.val->of.list.data;
+      if (size > (size_t)capacity) {
+        mw_set_error("state buffer is too small");
+      } else {
+        uint8_t *target = (uint8_t *)out;
+        for (size_t i = 0; i < size; i++) {
+          target[i] = values[i].kind == MW_VAL_U8 ? values[i].of.u8 : 0;
+        }
+        length = (int32_t)size;
+      }
+    }
+  }
+  handle->api->val_delete(&result);
+  return length;
+}
+
+int32_t moonfmi_wasmtime_restore_state(void *raw, moonbit_bytes_t data,
+                                       int32_t length) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  if (handle == NULL || handle->set_fmu_state.private3 == NULL) {
+    mw_set_error("state restore is not supported by this component");
+    return -1;
+  }
+  mw_val *values = (mw_val *)calloc((size_t)length, sizeof(mw_val));
+  if (values == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  const uint8_t *bytes = (const uint8_t *)data;
+  for (int32_t i = 0; i < length; i++) {
+    values[i].kind = MW_VAL_U8;
+    values[i].of.u8 = bytes[i];
+  }
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = (size_t)length;
+  args[1].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_fmu_state, handle->context,
+                                          args, 2, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-fmu-state failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-fmu-state failed");
+  }
+  free(values);
+  return failed;
 }

@@ -59,6 +59,22 @@ extern "C" fn wasmtime_do_step(
 extern "C" fn wasmtime_intermediate_updates(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_intermediate_updates"
 
 ///|
+#borrow(out)
+extern "C" fn wasmtime_save_state(
+  handle : @c.Pointer[Unit],
+  out : Bytes,
+  capacity : Int32,
+) -> Int32 = "moonfmi_wasmtime_save_state"
+
+///|
+#borrow(data)
+extern "C" fn wasmtime_restore_state(
+  handle : @c.Pointer[Unit],
+  data : Bytes,
+  length : Int32,
+) -> Int32 = "moonfmi_wasmtime_restore_state"
+
+///|
 extern "C" fn wasmtime_terminate(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_terminate"
 
 ///|
@@ -183,6 +199,31 @@ pub fn WasmComponent::do_step(
 ///|
 pub fn WasmComponent::intermediate_update_count(self : WasmComponent) -> Int64 {
   wasmtime_intermediate_updates(self.handle).to_int64()
+}
+
+///|
+pub fn WasmComponent::save_state(
+  self : WasmComponent,
+) -> Bytes raise WasmtimeError {
+  self.require_open()
+  let buffer = Bytes::make(4096, (0).to_byte())
+  let length = wasmtime_save_state(self.handle, buffer, buffer.length())
+  if length < 0 {
+    raise WasmtimeError(message="get-fmu-state: " + wasmtime_error_text())
+  }
+  Bytes::from_iter(buffer.iter().take(length.to_int()))
+}
+
+///|
+pub fn WasmComponent::restore_state(
+  self : WasmComponent,
+  state : Bytes,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_restore_state(self.handle, state, state.length()),
+    "set-fmu-state",
+  )
 }
 
 ///|

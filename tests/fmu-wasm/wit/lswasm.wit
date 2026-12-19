@@ -84,6 +84,10 @@ interface co-simulation {
     ) -> result<f64, status>;
 
     terminate: func() -> status;
+
+    get-fmu-state: func() -> result<list<u8>, status>;
+
+    set-fmu-state: func(state: list<u8>) -> status;
   }
 }
 

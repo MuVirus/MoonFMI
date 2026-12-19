@@ -142,3 +142,31 @@ pub fn CoSimulationInstance::terminate(
 pub fn CoSimulationInstance::dtor(self : CoSimulationInstance) -> Unit {
   ignore(self)
 }
+
+///|
+pub fn CoSimulationInstance::get_fmu_state(
+  self : CoSimulationInstance,
+) -> Result[FixedArray[Byte], @types.Status] {
+  let state = state_of(self)
+  let text = "\{state.u1};\{state.u2};\{state.y};\{state.time}"
+  let bytes = @utf8.encode(text)
+  Ok(FixedArray::from_iter(bytes.iter()))
+}
+
+///|
+pub fn CoSimulationInstance::set_fmu_state(
+  self : CoSimulationInstance,
+  state : FixedArray[Byte],
+) -> @types.Status {
+  let text = @utf8.decode_lossy(Bytes::from_iter(state.iter()).exact_view())
+  let parts = text.split(";").to_array()
+  if parts.length() != 4 {
+    return @types.Status::ERROR
+  }
+  let target = state_of(self)
+  target.u1 = @string.parse_double(parts[0].to_owned()) catch { _ => return @types.Status::ERROR }
+  target.u2 = @string.parse_double(parts[1].to_owned()) catch { _ => return @types.Status::ERROR }
+  target.y = @string.parse_double(parts[2].to_owned()) catch { _ => return @types.Status::ERROR }
+  target.time = @string.parse_double(parts[3].to_owned()) catch { _ => return @types.Status::ERROR }
+  @types.Status::OK
+}

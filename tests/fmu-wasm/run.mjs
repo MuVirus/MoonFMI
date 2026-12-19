@@ -122,6 +122,14 @@ const LSWASM_SPIKE = {
       pkg: 'gen/interface/fmi/fmi3/co-simulation/moon.pkg',
       line: '"fmi/fmi3/interface/fmi/fmi3/intermediate-update-callbacks" @iuc,',
     },
+    {
+      pkg: 'gen/interface/fmi/fmi3/co-simulation/moon.pkg',
+      line: '"moonbitlang/core/encoding/utf8" @utf8,',
+    },
+    {
+      pkg: 'gen/interface/fmi/fmi3/co-simulation/moon.pkg',
+      line: '"moonbitlang/core/string" @string,',
+    },
   ],
 };
 

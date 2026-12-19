@@ -5,11 +5,12 @@ pub struct WasmCsInstance {
   component : WasmComponent
   mut start : Double
   mut stop : Double
+  mut saved_state : Bytes?
 }
 
 ///|
 pub fn WasmCsInstance::new(component : WasmComponent) -> WasmCsInstance {
-  { component, start: 0.0, stop: 1.0, }
+  { component, start: 0.0, stop: 1.0, saved_state: None, }
 }
 
 ///|
@@ -69,6 +70,40 @@ impl @fmi.CsInstance for WasmCsInstance with fn write_real(
   self.component.set_real(value_reference, value) catch {
     error => raise WasmCsInstance::sim_error("set-float64", error)
   }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn supports_state_capture(self) -> Bool {
+  let _ = self
+  true
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn begin_rollback_point(self) raise @fmi.SimulationError {
+  self.saved_state = Some(
+    self.component.save_state() catch {
+      error => raise WasmCsInstance::sim_error("get-fmu-state", error)
+    },
+  )
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn rollback(self) raise @fmi.SimulationError {
+  match self.saved_state {
+    Some(state) =>
+      self.component.restore_state(state) catch {
+        error => raise WasmCsInstance::sim_error("set-fmu-state", error)
+      }
+    None =>
+      raise @fmi.SimulationError::Config(
+        detail="no rollback point was captured",
+      )
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn commit_rollback_point(self) raise @fmi.SimulationError {
+  self.saved_state = None
 }
 
 ///|
