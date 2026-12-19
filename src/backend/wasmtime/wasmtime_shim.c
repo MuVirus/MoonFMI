@@ -80,6 +80,7 @@ typedef struct mw_component_handle {
   mw_func exit_initialization;
   mw_func terminate;
   mw_val resource;
+  int32_t intermediate_updates;
   void *log_closure;
   mw_log_thunk log_thunk;
 } mw_component_handle;
@@ -314,6 +315,25 @@ static mw_error mw_log_callback(void *data, mw_context context, const void *type
   return NULL;
 }
 
+static mw_error mw_intermediate_update_callback(void *data,
+                                                mw_context context,
+                                                const void *type, mw_val *args,
+                                                size_t nargs, mw_val *results,
+                                                size_t nresults) {
+  ((mw_component_handle *)data)->intermediate_updates++;
+  mw_val *tuple = (mw_val *)calloc(2, sizeof(mw_val));
+  if (tuple != NULL && nresults >= 1) {
+    tuple[0].kind = MW_VAL_BOOL;
+    tuple[0].of.boolean = false;
+    tuple[1].kind = MW_VAL_F64;
+    tuple[1].of.f64 = 0.0;
+    results[0].kind = MW_VAL_TUPLE;
+    results[0].of.list.size = 2;
+    results[0].of.list.data = tuple;
+  }
+  return NULL;
+}
+
 static int32_t mw_status_ok(mw_api *api, mw_val *status, const char *what) {
   if (status->kind != MW_VAL_ENUM) {
     mw_set_errorf(what, "did not return a status enum");
@@ -456,6 +476,22 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
     }
   }
   if (!failed) {
+    mw_linker_instance intermediate = NULL;
+    mw_error error = api->linker_add_instance(
+        api->linker_root(handle->linker),
+        "fmi:fmi3/intermediate-update-callbacks@3.0.0",
+        strlen("fmi:fmi3/intermediate-update-callbacks@3.0.0"), &intermediate);
+    if (mw_take_error(api, error,
+                      "intermediate-update instance could not be defined") != 0) {
+      failed = 1;
+    } else {
+      error = api->linker_add_func(intermediate, "intermediate-update", 19,
+                                   mw_intermediate_update_callback, handle, NULL);
+      failed = mw_take_error(api, error,
+                             "intermediate-update callback could not be defined") != 0;
+    }
+  }
+  if (!failed) {
     mw_error error = api->linker_trap_unknown(handle->linker, handle->component);
     failed = mw_take_error(api, error, "unknown imports could not be trapped") !=
              0;
@@ -466,6 +502,15 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
                                              &handle->instance);
     failed = mw_take_error(api, error, "component could not be instantiated") !=
              0;
+  if (!failed) {
+    mw_linker_instance types_instance = NULL;
+    mw_error error = api->linker_add_instance(
+        api->linker_root(handle->linker), "fmi:fmi3/types@3.0.0",
+        strlen("fmi:fmi3/types@3.0.0"), &types_instance);
+    if (mw_take_error(api, error, "types instance could not be defined") != 0) {
+      failed = 1;
+    }
+  }
   }
 
   mw_export_index cs = NULL;
@@ -2177,4 +2222,8 @@ int32_t moonfmi_wasmtime_se_lock_count(void *raw) {
 
 int32_t moonfmi_wasmtime_se_unlock_count(void *raw) {
   return ((mw_se_handle *)raw)->unlock_count;
+}
+
+int32_t moonfmi_wasmtime_intermediate_updates(void *raw) {
+  return ((mw_component_handle *)raw)->intermediate_updates;
 }

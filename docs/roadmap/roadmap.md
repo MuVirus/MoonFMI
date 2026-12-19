@@ -123,7 +123,7 @@ WASM 是第二后端：native 加载动态库，WASM 加载 LS-WASM component。
 
 ### 缺口
 
-- ⬜ **P2** 全量 LS-WASM world：三个接口只覆盖子集，回调与状态接口仍不完整。
+- ⬜ **P2** 全量 LS-WASM world：三个接口只覆盖子集，FMU 状态与会话类方法仍不完整。
 - ⬜ **P3** Firefox 只有手工步骤，没有自动化。
 - ◐ **P3** 性能只有调用开销初测，缺 native 对照。
 - 不做：把自定义 JS ABI 对外，或把非标准 ABI 伪装成 FMI。

@@ -38,6 +38,7 @@ test "wasmtime drives the LS-WASM Adder component" {
   handle.set_real(1, 20.0)
   handle.do_step(0.0, 0.1)
   assert_eq(handle.get_real(2), 30.0)
+  assert_true(handle.intermediate_update_count() >= 1)
   handle.terminate()
   assert_true(logs.length() >= 1)
   assert_true(logs[0].contains("instantiated"))

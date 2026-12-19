@@ -72,6 +72,11 @@ impl @fmi.CsInstance for WasmCsInstance with fn write_real(
 }
 
 ///|
+impl @fmi.CsInstance for WasmCsInstance with fn intermediate_update_count(self) -> Int64 raise @fmi.SimulationError {
+  self.component.intermediate_update_count()
+}
+
+///|
 impl @fmi.CsInstance for WasmCsInstance with fn finish(self) raise @fmi.SimulationError {
   self.component.terminate() catch {
     error => raise WasmCsInstance::sim_error("terminate", error)

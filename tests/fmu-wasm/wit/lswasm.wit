@@ -35,6 +35,16 @@ interface callbacks {
   );
 }
 
+interface intermediate-update-callbacks {
+  intermediate-update: func(
+    intermediate-update-time: f64,
+    intermediate-variable-set-requested: bool,
+    intermediate-variable-get-allowed: bool,
+    intermediate-step-finished: bool,
+    can-return-early: bool,
+  ) -> tuple<bool, f64>;
+}
+
 interface co-simulation {
   use types.{value-reference, status};
 
@@ -79,6 +89,7 @@ interface co-simulation {
 
 world co-simulation-fmu {
   import callbacks;
+  import intermediate-update-callbacks;
   export common;
   export co-simulation;
 }

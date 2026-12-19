@@ -56,6 +56,9 @@ extern "C" fn wasmtime_do_step(
 ) -> Int32 = "moonfmi_wasmtime_do_step"
 
 ///|
+extern "C" fn wasmtime_intermediate_updates(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_intermediate_updates"
+
+///|
 extern "C" fn wasmtime_terminate(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_terminate"
 
 ///|
@@ -175,6 +178,11 @@ pub fn WasmComponent::do_step(
 ) -> Unit raise WasmtimeError {
   self.require_open()
   wasmtime_check(wasmtime_do_step(self.handle, current, step), "do-step")
+}
+
+///|
+pub fn WasmComponent::intermediate_update_count(self : WasmComponent) -> Int64 {
+  wasmtime_intermediate_updates(self.handle).to_int64()
 }
 
 ///|

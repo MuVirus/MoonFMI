@@ -126,6 +126,7 @@ pub fn CoSimulationInstance::do_step(
   }
   state.time = current_communication_point + communication_step_size
   state.y = state.u1 + state.u2
+  let _ = @iuc.intermediate_update(state.time, false, true, true, true)
   Ok(state.time)
 }
 
