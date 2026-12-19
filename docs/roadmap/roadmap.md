@@ -119,11 +119,11 @@ WASM 是第二后端：native 加载动态库，WASM 加载 LS-WASM component。
 - component 化、resource 生命周期、字符串与列表往返、Adder CS 全生命周期、wasmtime 宿主回调。
 - 浏览器：`jco` 加 Node 打通，Chromium 自动化实测，见 [`../reports/browser-poc.md`](../reports/browser-poc.md)。
 - WASM 导出器生成 guest、WIT、manifest 与布局，导入器拒绝缺 manifest 的半成品。
-- 宿主驱动 `src/backend/wasmtime` 运行时解析 wasmtime C API，按 LS-WASM 的 `fmi:fmi3/common`、`co-simulation`、`callbacks` 接口完成编译、实例化、回调与 resource 生命周期；`simulate --backend wasm` 可驱动 CS 与 ME 组件，缺 wasmtime 运行时报加载失败（退出 1）。
+- 宿主驱动 `src/backend/wasmtime` 运行时解析 wasmtime C API，按 LS-WASM 的 `fmi:fmi3/common`、`co-simulation`、`callbacks` 接口完成编译、实例化、回调与 resource 生命周期；`simulate --backend wasm` 可驱动 CS、ME 与 SE 组件，缺 wasmtime 运行时报加载失败（退出 1）。
 
 ### 缺口
 
-- ⬜ **P2** 全量 LS-WASM world：SE 组件未实现，CS/ME 的互通子集仍是声明过的实验边界。
+- ⬜ **P2** 全量 LS-WASM world：三个接口只覆盖子集，回调与状态接口仍不完整。
 - ⬜ **P3** Firefox 只有手工步骤，没有自动化。
 - ◐ **P3** 性能只有调用开销初测，缺 native 对照。
 - 不做：把自定义 JS ABI 对外，或把非标准 ABI 伪装成 FMI。

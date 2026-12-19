@@ -1,0 +1,183 @@
+// LS-WASM scheduled-execution guest: one countdown clock, y counts ticks.
+//
+// Value references: clock = 0 (input clock, interval 0.1), y = 1 (output).
+
+///|
+priv struct SeState {
+  mut y : Double
+  mut time : Double
+  mut active : Bool
+  mut interval_pending : Bool
+  mut terminated : Bool
+}
+
+///|
+let states : Array[SeState] = []
+
+///|
+fn state_of(instance : ScheduledExecutionInstance) -> SeState {
+  let ScheduledExecutionInstance(rep) = instance
+  states[rep]
+}
+
+///|
+pub fn ScheduledExecutionInstance::instantiate_scheduled_execution(
+  instance_name : String,
+  instantiation_token : String,
+  resource_path : String,
+  visible : Bool,
+  logging_on : Bool,
+) -> ScheduledExecutionInstance? {
+  ignore(instantiation_token)
+  ignore(resource_path)
+  ignore(visible)
+  let rep = states.length()
+  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, terminated: false })
+  if logging_on {
+    @callbacks.log_message(
+      instance_name, 1, "logEvents", "LS-WASM Counter SE: instantiated",
+    )
+  }
+  Some(ScheduledExecutionInstance::new(rep))
+}
+
+///|
+pub fn ScheduledExecutionInstance::enter_initialization_mode(
+  self : ScheduledExecutionInstance,
+  tolerance : Double?,
+  start_time : Double,
+  stop_time : Double?,
+) -> @types.Status {
+  ignore(tolerance)
+  ignore(stop_time)
+  state_of(self).time = start_time
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::exit_initialization_mode(
+  self : ScheduledExecutionInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_clock(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : Array[Bool],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 0 {
+      return @types.Status::ERROR
+    }
+    state.active = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_clock(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Bool], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Bool] = []
+  for reference in value_references {
+    if reference != 0 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(state.active)
+  }
+  Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_interval_decimal(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[Array[(Double, @types.IntervalQualifier)], @types.Status] {
+  let state = state_of(self)
+  let values : Array[(Double, @types.IntervalQualifier)] = []
+  for reference in value_references {
+    if reference != 0 {
+      return Err(@types.Status::ERROR)
+    }
+    let qualifier = if state.interval_pending {
+      @types.IntervalQualifier::INTERVAL_CHANGED
+    } else {
+      @types.IntervalQualifier::INTERVAL_UNCHANGED
+    }
+    state.interval_pending = false
+    values.push((0.1, qualifier))
+  }
+  Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::activate_model_partition(
+  self : ScheduledExecutionInstance,
+  clock_reference : UInt,
+  activation_time : Double,
+) -> @types.Status {
+  if clock_reference != 0 {
+    return @types.Status::ERROR
+  }
+  let state = state_of(self)
+  state.time = activation_time
+  state.y = state.y + 1.0
+  state.interval_pending = true
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_float64(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Double],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    match reference {
+      1 => state.y = values[index]
+      _ => return @types.Status::ERROR
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_float64(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Double], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Double] = FixedArray::make(
+    value_references.length(),
+    0.0,
+  )
+  for index, reference in value_references {
+    values[index] = match reference {
+      1 => state.y
+      _ => return Err(@types.Status::ERROR)
+    }
+  }
+  Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::terminate(
+  self : ScheduledExecutionInstance,
+) -> @types.Status {
+  state_of(self).terminated = true
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::dtor(
+  self : ScheduledExecutionInstance,
+) -> Unit {
+  ignore(self)
+}

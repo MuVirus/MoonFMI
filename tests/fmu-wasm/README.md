@@ -33,9 +33,16 @@ node tests/fmu-wasm/run.mjs build-lswasm-me
 ```
 
 生成 Dahlquist ME 组件
-`.cache/build/lswasm-me/lswasm-me.component.wasm`。MoonBit 宿主的端到端
-用例在 `src/backend/wasmtime/{wasmtime_wbtest,me_wbtest}.mbt`;设置
-`MOONFMI_WASMTIME_DLL` 指向 wasmtime 运行时才会执行,否则跳过。
+`.cache/build/lswasm-me/lswasm-me.component.wasm`。调度执行同理:
+
+```bash
+node tests/fmu-wasm/run.mjs build-lswasm-se
+```
+
+生成一个 countdown 时钟的计数组件
+`.cache/build/lswasm-se/lswasm-se.component.wasm`。MoonBit 宿主的端到端
+用例在 `src/backend/wasmtime/{wasmtime_wbtest,me_wbtest,se_wbtest}.mbt`;
+设置 `MOONFMI_WASMTIME_DLL` 指向 wasmtime 运行时才会执行,否则跳过。
 
 ---
 

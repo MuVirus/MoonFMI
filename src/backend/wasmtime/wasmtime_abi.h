@@ -30,6 +30,7 @@ typedef struct mw_name {
 #define MW_VAL_STRING 12
 #define MW_VAL_LIST 13
 #define MW_VAL_RECORD 14
+#define MW_VAL_TUPLE 15
 #define MW_VAL_ENUM 17
 #define MW_VAL_OPTION 18
 #define MW_VAL_RESULT 19

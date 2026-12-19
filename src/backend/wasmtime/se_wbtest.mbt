@@ -1,0 +1,33 @@
+///|
+/// Drives the LS-WASM counter SE component produced by
+/// `node tests/fmu-wasm/run.mjs build-lswasm-se`.
+///
+/// Skips silently when the component or the wasmtime runtime is missing.
+test "wasmtime drives the LS-WASM counter SE component" {
+  let component = "tests/fmu-wasm/.cache/build/lswasm-se/lswasm-se.component.wasm"
+  let opened = Some(WasmSeComponent::open(path=component)) catch {
+    WasmtimeError(message~) =>
+      if message.contains("not found") ||
+        message.contains("could not be opened") {
+        return
+      } else {
+        abort(message)
+      }
+  }
+  let component = match opened {
+    Some(handle) => handle
+    None => return
+  }
+  defer component.close()
+  component.initialize(0.0, 1.0)
+  assert_eq(component.get_real(1), 0.0)
+  component.activate(0, 0.1)
+  assert_eq(component.get_real(1), 1.0)
+  component.set_clock(0, true)
+  assert_true(component.get_clock(0))
+  match component.interval(0) {
+    Some((interval, _qualifier)) => assert_true(interval > 0.0)
+    None => abort("interval(0) reported NotYetKnown")
+  }
+  component.terminate()
+}

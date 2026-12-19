@@ -142,6 +142,27 @@ const LSWASM_ME_SPIKE = {
   ],
 };
 
+const LSWASM_SE_SPIKE = {
+  name: 'lswasm-se',
+  wit: 'wit/lswasm-se.wit',
+  guest: [
+    {
+      from: 'guest/lswasm/common_impl.mbt',
+      to: 'gen/interface/fmi/fmi3/common/common_impl.mbt',
+    },
+    {
+      from: 'guest/lswasm-se/se_impl.mbt',
+      to: 'gen/interface/fmi/fmi3/scheduled-execution/se_impl.mbt',
+    },
+  ],
+  pkgImports: [
+    {
+      pkg: 'gen/interface/fmi/fmi3/scheduled-execution/moon.pkg',
+      line: '"fmi/fmi3/interface/fmi/fmi3/callbacks" @callbacks,',
+    },
+  ],
+};
+
 function log(message) {
   process.stdout.write(message + '\n');
 }
@@ -487,6 +508,16 @@ try {
     }
     run(requireTool('node'), [script], { cwd: dir });
     log('build-export done: ' + dir);
+    process.exit(0);
+  }
+  if (command === 'build-lswasm-se') {
+    const built = buildOne(LSWASM_SE_SPIKE);
+    log('built: ' + built.component);
+    process.exit(0);
+  }
+  if (command === 'build-lswasm-se') {
+    const built = buildOne(LSWASM_SE_SPIKE);
+    log('built: ' + built.component);
     process.exit(0);
   }
   if (command === 'build-lswasm-me') {

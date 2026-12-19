@@ -1,0 +1,93 @@
+// LS-WASM scheduled-execution subset used by the host-driver tests.
+//
+// Trimmed from modelica/fmi-ls-wasm @ 7ee00c5e00 (package fmi:fmi3@3.0.0).
+
+package fmi:fmi3@3.0.0;
+
+interface types {
+  type value-reference = u32;
+
+  enum status {
+    ok,
+    warning,
+    discard,
+    error,
+    fatal,
+  }
+
+  enum interval-qualifier {
+    interval-not-yet-known,
+    interval-unchanged,
+    interval-changed,
+  }
+}
+
+interface common {
+  get-version: func() -> string;
+}
+
+interface callbacks {
+  log-message: func(
+    instance-name: string,
+    status: u32,
+    category: string,
+    message: string,
+  );
+}
+
+interface scheduled-execution {
+  use types.{value-reference, status, interval-qualifier};
+
+  resource scheduled-execution-instance {
+    instantiate-scheduled-execution: static func(
+      instance-name: string,
+      instantiation-token: string,
+      resource-path: string,
+      visible: bool,
+      logging-on: bool,
+    ) -> option<scheduled-execution-instance>;
+
+    enter-initialization-mode: func(
+      tolerance: option<f64>,
+      start-time: f64,
+      stop-time: option<f64>,
+    ) -> status;
+
+    exit-initialization-mode: func() -> status;
+
+    set-clock: func(
+      value-references: list<value-reference>,
+      values: list<bool>,
+    ) -> status;
+
+    get-clock: func(
+      value-references: list<value-reference>,
+    ) -> result<list<bool>, status>;
+
+    get-interval-decimal: func(
+      value-references: list<value-reference>,
+    ) -> result<list<tuple<f64, interval-qualifier>>, status>;
+
+    activate-model-partition: func(
+      clock-reference: value-reference,
+      activation-time: f64,
+    ) -> status;
+
+    set-float64: func(
+      value-references: list<value-reference>,
+      values: list<f64>,
+    ) -> status;
+
+    get-float64: func(
+      value-references: list<value-reference>,
+    ) -> result<list<f64>, status>;
+
+    terminate: func() -> status;
+  }
+}
+
+world scheduled-execution-fmu {
+  import callbacks;
+  export common;
+  export scheduled-execution;
+}

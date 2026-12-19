@@ -1,0 +1,240 @@
+///|
+/// Scheduled-execution driver over the wasmtime C API (LS-WASM
+/// `fmi:fmi3/scheduled-execution`).
+pub struct WasmSeComponent {
+  handle : @c.Pointer[Unit]
+  mut closed : Bool
+}
+
+///|
+#borrow(path, common_name, se_name, callbacks_name)
+extern "C" fn wasmtime_open_se(
+  path : Bytes,
+  common_name : Bytes,
+  se_name : Bytes,
+  callbacks_name : Bytes,
+  log_sink : (Int32, Bytes) -> Unit,
+  log_deliver : FuncRef[((Int32, Bytes) -> Unit, Int32, Bytes) -> Unit],
+) -> @c.Pointer[Unit] = "moonfmi_wasmtime_open_se"
+
+///|
+extern "C" fn wasmtime_se_initialize(
+  handle : @c.Pointer[Unit],
+  start : Double,
+  stop : Double,
+) -> Int32 = "moonfmi_wasmtime_se_initialize"
+
+///|
+extern "C" fn wasmtime_se_set_clock(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  active : Int32,
+) -> Int32 = "moonfmi_wasmtime_se_set_clock"
+
+///|
+extern "C" fn wasmtime_se_get_clock(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_clock"
+
+///|
+extern "C" fn wasmtime_se_activate(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  activation_time : Double,
+) -> Int32 = "moonfmi_wasmtime_se_activate"
+
+///|
+extern "C" fn wasmtime_se_interval(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_interval"
+
+///|
+extern "C" fn wasmtime_se_interval_value(handle : @c.Pointer[Unit]) -> Double = "moonfmi_wasmtime_se_interval_value"
+
+///|
+extern "C" fn wasmtime_se_interval_qualifier(
+  handle : @c.Pointer[Unit],
+) -> Int32 = "moonfmi_wasmtime_se_interval_qualifier"
+
+///|
+extern "C" fn wasmtime_se_set_real(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Double,
+) -> Int32 = "moonfmi_wasmtime_se_set_real"
+
+///|
+extern "C" fn wasmtime_se_get_real(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Double = "moonfmi_wasmtime_se_get_real"
+
+///|
+extern "C" fn wasmtime_se_terminate(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_terminate"
+
+///|
+extern "C" fn wasmtime_se_close(handle : @c.Pointer[Unit]) -> Unit = "moonfmi_wasmtime_se_close"
+
+///|
+fn se_error_text() -> String {
+  @utf8.decode_lossy(wasmtime_last_error().exact_view())
+}
+
+///|
+fn se_check(status : Int32, what : String) -> Unit raise WasmtimeError {
+  if status != 0 {
+    raise WasmtimeError(message=what + ": " + se_error_text())
+  }
+}
+
+///|
+pub fn WasmSeComponent::open(
+  path~ : String,
+  common_name~ : String = "fmi:fmi3/common@3.0.0",
+  se_name~ : String = "fmi:fmi3/scheduled-execution@3.0.0",
+  callbacks_name~ : String = "fmi:fmi3/callbacks@3.0.0",
+  on_log~ : ((Int32, String) -> Unit)? = None,
+) -> WasmSeComponent raise WasmtimeError {
+  let sink : (Int32, Bytes) -> Unit = fn(level, message) {
+    match on_log {
+      Some(callback) =>
+        callback(level, @utf8.decode_lossy(message.exact_view()))
+      None => ()
+    }
+  }
+  let handle = wasmtime_open_se(
+    @utf8.encode(path),
+    @utf8.encode(common_name),
+    @utf8.encode(se_name),
+    @utf8.encode(callbacks_name),
+    sink,
+    fn(deliver, level, message) { deliver(level, message) },
+  )
+  if handle.is_null() {
+    raise WasmtimeError(message=se_error_text())
+  }
+  { handle, closed: false, }
+}
+
+///|
+fn WasmSeComponent::require_open(
+  self : WasmSeComponent,
+) -> Unit raise WasmtimeError {
+  if self.closed {
+    raise WasmtimeError(message="component handle is already closed")
+  }
+}
+
+///|
+pub fn WasmSeComponent::initialize(
+  self : WasmSeComponent,
+  start : Double,
+  stop : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_initialize(self.handle, start, stop), "initialize")
+}
+
+///|
+pub fn WasmSeComponent::set_clock(
+  self : WasmSeComponent,
+  reference : UInt32,
+  active : Bool,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_set_clock(self.handle, reference, if active { 1 } else { 0 }),
+    "set-clock",
+  )
+}
+
+///|
+pub fn WasmSeComponent::get_clock(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Bool raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_se_get_clock(self.handle, reference)
+  let message = se_error_text()
+  if value < 0 || message.length() > 0 {
+    raise WasmtimeError(message="get-clock: " + message)
+  }
+  value == 1
+}
+
+///|
+pub fn WasmSeComponent::activate(
+  self : WasmSeComponent,
+  reference : UInt32,
+  time : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_activate(self.handle, reference, time),
+    "activate-model-partition",
+  )
+}
+
+///|
+pub fn WasmSeComponent::interval(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> (Double, @fmi.IntervalQualifier)? raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let status = wasmtime_se_interval(self.handle, reference)
+  let message = se_error_text()
+  if status != 0 || message.length() > 0 {
+    raise WasmtimeError(message="get-interval: " + message)
+  }
+  let value = wasmtime_se_interval_value(self.handle)
+  match wasmtime_se_interval_qualifier(self.handle) {
+    1 => Some((value, @fmi.IntervalQualifier::Unchanged))
+    2 => Some((value, @fmi.IntervalQualifier::Changed))
+    _ => None
+  }
+}
+
+///|
+pub fn WasmSeComponent::set_real(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_real(self.handle, reference, value), "set-float64")
+}
+
+///|
+pub fn WasmSeComponent::get_real(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_se_get_real(self.handle, reference)
+  let message = se_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-float64: " + message)
+  }
+  value
+}
+
+///|
+pub fn WasmSeComponent::terminate(
+  self : WasmSeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_terminate(self.handle), "terminate")
+}
+
+///|
+pub fn WasmSeComponent::close(self : WasmSeComponent) -> Unit {
+  if !self.closed {
+    wasmtime_se_close(self.handle)
+    self.closed = true
+  }
+}

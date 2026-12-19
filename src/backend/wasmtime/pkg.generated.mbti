@@ -66,6 +66,29 @@ pub struct WasmMeInstance {
 pub fn WasmMeInstance::as_me(Self) -> &@fmi.MeInstance
 pub fn WasmMeInstance::new(WasmMeComponent) -> Self
 
+pub struct WasmSeComponent {
+  handle : @pointer.Pointer[Unit]
+  mut closed : Bool
+}
+pub fn WasmSeComponent::activate(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::close(Self) -> Unit
+pub fn WasmSeComponent::get_clock(Self, UInt32) -> Bool raise WasmtimeError
+pub fn WasmSeComponent::get_real(Self, UInt32) -> Double raise WasmtimeError
+pub fn WasmSeComponent::initialize(Self, Double, Double) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::interval(Self, UInt32) -> (Double, @fmi.IntervalQualifier)? raise WasmtimeError
+pub fn WasmSeComponent::open(path~ : String, common_name? : String, se_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?) -> Self raise WasmtimeError
+pub fn WasmSeComponent::set_clock(Self, UInt32, Bool) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_real(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::terminate(Self) -> Unit raise WasmtimeError
+
+pub struct WasmSeInstance {
+  component : WasmSeComponent
+  mut start : Double
+  mut stop : Double
+}
+pub fn WasmSeInstance::as_se(Self) -> &@fmi.SeInstance
+pub fn WasmSeInstance::new(WasmSeComponent) -> Self
+
 // Type aliases
 
 // Traits

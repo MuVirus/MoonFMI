@@ -120,8 +120,8 @@ CS, ME, coupling, and export — use nothing but the public API:
   ([`docs/design/exporter.md`](docs/design/exporter.md)).
 - The WebAssembly backend is experimental but executes components:
   `simulate --backend wasm` drives an LS-WASM co-simulation component when a
-  wasmtime runtime is available (`MOONFMI_WASMTIME_DLL`); Model Exchange is
-  supported for the same subset, Scheduled Execution is not
+  wasmtime runtime is available (`MOONFMI_WASMTIME_DLL`); Model Exchange and
+  Scheduled Execution are supported for the same subset
   ([`tests/fmu-wasm/README.md`](tests/fmu-wasm/README.md)).
 - `--sandbox` gives crash isolation and a watchdog, not a permission sandbox:
   the FMU still runs with the host user's rights
