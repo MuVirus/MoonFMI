@@ -7,6 +7,7 @@ target
 tests/data/.cache/
 tests/abi/.cache/
 tests/spikes/*/.cache/
+tests/fmu-wasm/.cache/
 
 .pi/
 .zcode/
