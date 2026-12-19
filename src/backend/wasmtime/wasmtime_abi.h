@@ -29,6 +29,7 @@ typedef struct mw_name {
 #define MW_VAL_F64 10
 #define MW_VAL_STRING 12
 #define MW_VAL_LIST 13
+#define MW_VAL_RECORD 14
 #define MW_VAL_ENUM 17
 #define MW_VAL_OPTION 18
 #define MW_VAL_RESULT 19
@@ -56,6 +57,10 @@ typedef union {
     size_t size;
     void *data;
   } list;
+  struct {
+    size_t size;
+    void *data;
+  } record;
   struct {
     mw_name discriminant;
     struct mw_val *val;
@@ -90,6 +95,12 @@ typedef struct mw_func {
   void *private3;
 } mw_func;
 
+
+/* wasmtime_component_valrecord_entry_t: {name, value}. */
+typedef struct mw_record_entry {
+  mw_name name;
+  mw_val val;
+} mw_record_entry;
 typedef void *mw_error;
 typedef void *mw_engine;
 typedef void *mw_config;

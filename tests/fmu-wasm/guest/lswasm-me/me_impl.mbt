@@ -1,0 +1,204 @@
+// LS-WASM model-exchange guest: Dahlquist x' = -x, x(0) = 1.
+//
+// Value references: x = 0 (continuous state), dx = 1 (derivative), y = 2
+// (output, equals x). One continuous state, no event indicators.
+
+///|
+priv struct MeState {
+  mut x : Double
+  mut time : Double
+  mut terminated : Bool
+}
+
+///|
+let states : Array[MeState] = []
+
+///|
+fn state_of(instance : ModelExchangeInstance) -> MeState {
+  let ModelExchangeInstance(rep) = instance
+  states[rep]
+}
+
+///|
+pub fn ModelExchangeInstance::instantiate_model_exchange(
+  instance_name : String,
+  instantiation_token : String,
+  resource_path : String,
+  visible : Bool,
+  logging_on : Bool,
+) -> ModelExchangeInstance? {
+  ignore(instantiation_token)
+  ignore(resource_path)
+  ignore(visible)
+  let rep = states.length()
+  states.push({ x: 1.0, time: 0.0, terminated: false })
+  if logging_on {
+    @callbacks.log_message(
+      instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
+    )
+  }
+  Some(ModelExchangeInstance::new(rep))
+}
+
+///|
+pub fn ModelExchangeInstance::enter_initialization_mode(
+  self : ModelExchangeInstance,
+  tolerance : Double?,
+  start_time : Double,
+  stop_time : Double?,
+) -> @types.Status {
+  ignore(tolerance)
+  ignore(stop_time)
+  state_of(self).time = start_time
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::exit_initialization_mode(
+  self : ModelExchangeInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::enter_continuous_time_mode(
+  self : ModelExchangeInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::enter_event_mode(
+  self : ModelExchangeInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::update_discrete_states(
+  self : ModelExchangeInstance,
+) -> Result[@types.DiscreteStatesInfo, @types.Status] {
+  ignore(self)
+  Ok({
+    new_discrete_states_needed: false,
+    terminate_simulation: false,
+    nominals_of_continuous_states_changed: false,
+    values_of_continuous_states_changed: false,
+    next_event_time_defined: false,
+    next_event_time: 0.0,
+  })
+}
+
+///|
+pub fn ModelExchangeInstance::set_time(
+  self : ModelExchangeInstance,
+  time : Double,
+) -> @types.Status {
+  state_of(self).time = time
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::set_continuous_states(
+  self : ModelExchangeInstance,
+  continuous_states : FixedArray[Double],
+) -> @types.Status {
+  if continuous_states.length() != 1 {
+    return @types.Status::ERROR
+  }
+  state_of(self).x = continuous_states[0]
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_continuous_states(
+  self : ModelExchangeInstance,
+) -> Result[FixedArray[Double], @types.Status] {
+  Ok([state_of(self).x])
+}
+
+///|
+pub fn ModelExchangeInstance::get_continuous_state_derivatives(
+  self : ModelExchangeInstance,
+) -> Result[FixedArray[Double], @types.Status] {
+  Ok([-state_of(self).x])
+}
+
+///|
+pub fn ModelExchangeInstance::get_event_indicators(
+  self : ModelExchangeInstance,
+) -> Result[FixedArray[Double], @types.Status] {
+  ignore(self)
+  Ok([])
+}
+
+///|
+pub fn ModelExchangeInstance::get_nominals_of_continuous_states(
+  self : ModelExchangeInstance,
+) -> Result[FixedArray[Double], @types.Status] {
+  ignore(self)
+  Ok([1.0])
+}
+
+///|
+pub fn ModelExchangeInstance::completed_integrator_step(
+  self : ModelExchangeInstance,
+  no_set_fmu_state_prior_to_current_point : Bool,
+) -> Result[CompletedStepResult, @types.Status] {
+  ignore(self)
+  ignore(no_set_fmu_state_prior_to_current_point)
+  Ok({ enter_event_mode: false, terminate_simulation: false })
+}
+
+///|
+pub fn ModelExchangeInstance::set_float64(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Double],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    match reference {
+      0 => state.x = values[index]
+      _ => return @types.Status::ERROR
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_float64(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Double], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Double] = FixedArray::make(
+    value_references.length(),
+    0.0,
+  )
+  for index, reference in value_references {
+    values[index] = match reference {
+      0 => state.x
+      1 => -state.x
+      2 => state.x
+      _ => return Err(@types.Status::ERROR)
+    }
+  }
+  Ok(values)
+}
+
+///|
+pub fn ModelExchangeInstance::terminate(
+  self : ModelExchangeInstance,
+) -> @types.Status {
+  state_of(self).terminated = true
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::dtor(self : ModelExchangeInstance) -> Unit {
+  ignore(self)
+}

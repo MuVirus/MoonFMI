@@ -1,0 +1,42 @@
+///|
+/// Drives the LS-WASM Dahlquist ME component produced by
+/// `node tests/fmu-wasm/run.mjs build-lswasm-me`.
+///
+/// Skips silently when the component or the wasmtime runtime is missing.
+test "wasmtime drives the LS-WASM Dahlquist ME component" {
+  let component = "tests/fmu-wasm/.cache/build/lswasm-me/lswasm-me.component.wasm"
+  let logs : Array[String] = []
+  let opened = Some(
+    WasmMeComponent::open(
+      path=component,
+      state_count=1,
+      indicator_count=0,
+      on_log=Some(fn(level, message) {
+        ignore(level)
+        logs.push(message)
+      }),
+    ),
+  ) catch {
+    WasmtimeError(message~) =>
+      if message.contains("not found") ||
+        message.contains("could not be opened") {
+        return
+      } else {
+        abort(message)
+      }
+  }
+  let component = match opened {
+    Some(handle) => handle
+    None => return
+  }
+  defer component.close()
+  component.initialize(0.0, 1.0)
+  component.enter_continuous_time_mode()
+  component.set_time(0.0)
+  assert_eq(component.get_state(0), 1.0)
+  assert_eq(component.get_derivative(0), -1.0)
+  let (enter_event, terminate) = component.completed_step(true)
+  assert_false(enter_event)
+  assert_false(terminate)
+  component.terminate()
+}

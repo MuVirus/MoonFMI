@@ -171,6 +171,10 @@ static mw_api *mw_api_load(void) {
   static mw_api api;
   static int32_t state = 0; /* 0 = not tried, 1 = ready, -1 = failed */
   if (state != 0) {
+    if (state == -1) {
+      mw_set_error(
+          "wasmtime runtime not found; set MOONFMI_WASMTIME_DLL to wasmtime.dll");
+    }
     return state == 1 ? &api : NULL;
   }
   const char *from_env = getenv("MOONFMI_WASMTIME_DLL");
@@ -759,4 +763,775 @@ void moonfmi_wasmtime_close(void *raw) {
 
 moonbit_bytes_t moonfmi_wasmtime_last_error(void) {
   return mw_bytes_from_text(mw_last_error);
+}
+
+void moonfmi_wasmtime_clear_error(void) {
+  mw_last_error[0] = '\0';
+}
+
+/* ---- Model exchange ---------------------------------------------------- */
+
+typedef struct mw_me_handle mw_me_handle;
+
+struct mw_me_handle {
+  mw_api *api;
+  mw_engine engine;
+  mw_store store;
+  mw_context context;
+  mw_component component;
+  mw_linker linker;
+  mw_instance instance;
+  mw_func set_time;
+  mw_func set_states;
+  mw_func get_states;
+  mw_func get_derivatives;
+  mw_func get_indicators;
+  mw_func get_nominals;
+  mw_func completed_step;
+  mw_func enter_event;
+  mw_func enter_continuous;
+  mw_func update_discrete;
+  mw_func set_float64;
+  mw_func get_float64;
+  mw_func enter_initialization;
+  mw_func exit_initialization;
+  mw_func terminate;
+  mw_val resource;
+  double next_event_time;
+  void *log_closure;
+  mw_log_thunk log_thunk;
+};
+
+static int32_t mw_call_status_1(mw_me_handle *handle, mw_func *func,
+                                mw_val *args, size_t nargs, const char *what) {
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(func, handle->context, args, nargs,
+                                          &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, what);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, what);
+  }
+  return failed;
+}
+
+void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name,
+                               moonbit_bytes_t me_name,
+                               moonbit_bytes_t callbacks_name, void *log_closure,
+                               mw_log_thunk log_thunk) {
+  mw_last_error[0] = '\0';
+  mw_api *api = mw_api_load();
+  if (api == NULL) {
+    return NULL;
+  }
+  char *component_path = mw_copy_bytes(path);
+  char *common_iface = mw_copy_bytes(common_name);
+  char *me_iface = mw_copy_bytes(me_name);
+  char *callbacks_iface = mw_copy_bytes(callbacks_name);
+  if (component_path == NULL || common_iface == NULL || me_iface == NULL ||
+      callbacks_iface == NULL) {
+    mw_set_error("out of memory");
+    free(component_path);
+    free(common_iface);
+    free(me_iface);
+    free(callbacks_iface);
+    return NULL;
+  }
+  FILE *file = fopen(component_path, "rb");
+  if (file == NULL) {
+    mw_set_errorf("component could not be opened", component_path);
+    free(component_path);
+    free(common_iface);
+    free(me_iface);
+    free(callbacks_iface);
+    return NULL;
+  }
+  fseek(file, 0, SEEK_END);
+  long length = ftell(file);
+  fseek(file, 0, SEEK_SET);
+  uint8_t *buffer = (uint8_t *)malloc((size_t)length);
+  if (buffer == NULL ||
+      fread(buffer, 1, (size_t)length, file) != (size_t)length) {
+    mw_set_error("component could not be read");
+    free(buffer);
+    fclose(file);
+    free(component_path);
+    free(common_iface);
+    free(me_iface);
+    free(callbacks_iface);
+    return NULL;
+  }
+  fclose(file);
+  free(component_path);
+
+  mw_me_handle *handle = (mw_me_handle *)calloc(1, sizeof(mw_me_handle));
+  if (handle == NULL) {
+    mw_set_error("out of memory");
+    free(buffer);
+    free(common_iface);
+    free(me_iface);
+    free(callbacks_iface);
+    return NULL;
+  }
+  handle->api = api;
+  handle->log_thunk = log_thunk;
+  handle->log_closure = log_closure;
+
+  int32_t failed = 0;
+  mw_config config = api->config_new();
+  if (config == NULL) {
+    mw_set_error("wasmtime config could not be created");
+    failed = 1;
+  }
+  if (!failed) {
+    api->config_component_model(config, true);
+    handle->engine = api->engine_new(config);
+    if (handle->engine == NULL) {
+      mw_set_error("wasmtime engine could not be created");
+      failed = 1;
+    }
+  }
+  if (!failed) {
+    mw_error error = api->component_new(handle->engine, buffer, (size_t)length,
+                                        &handle->component);
+    failed = mw_take_error(api, error, "component could not be compiled") != 0;
+  }
+  free(buffer);
+  if (!failed) {
+    handle->store = api->store_new(handle->engine, NULL, NULL);
+    if (handle->store == NULL) {
+      mw_set_error("wasmtime store could not be created");
+      failed = 1;
+    } else {
+      handle->context = api->store_context(handle->store);
+    }
+  }
+  if (!failed) {
+    handle->linker = api->linker_new(handle->engine);
+    if (handle->linker == NULL) {
+      mw_set_error("wasmtime linker could not be created");
+      failed = 1;
+    }
+  }
+  if (!failed) {
+    mw_linker_instance callbacks = NULL;
+    mw_error error = api->linker_add_instance(
+        api->linker_root(handle->linker), callbacks_iface,
+        strlen(callbacks_iface), &callbacks);
+    if (mw_take_error(api, error, "callbacks instance could not be defined") !=
+        0) {
+      failed = 1;
+    } else {
+      error = api->linker_add_func(callbacks, "log-message", 11, mw_log_callback,
+                                   handle, NULL);
+      failed = mw_take_error(api, error,
+                             "log-message callback could not be defined") != 0;
+    }
+  }
+  if (!failed) {
+    mw_error error = api->linker_trap_unknown(handle->linker, handle->component);
+    failed = mw_take_error(api, error, "unknown imports could not be trapped") !=
+             0;
+  }
+  if (!failed) {
+    mw_error error = api->linker_instantiate(handle->linker, handle->context,
+                                             handle->component,
+                                             &handle->instance);
+    failed = mw_take_error(api, error, "component could not be instantiated") !=
+             0;
+  }
+
+  mw_export_index me = NULL;
+  if (!failed) {
+    me = api->instance_export_index(&handle->instance, handle->context, NULL,
+                                    me_iface, strlen(me_iface));
+    if (me == NULL) {
+      mw_set_errorf("model-exchange interface was not found", me_iface);
+      failed = 1;
+    }
+  }
+  if (!failed) {
+    mw_func ctor;
+    if (mw_find_func((mw_component_handle *)handle, me,
+                     "[static]model-exchange-instance.instantiate-model-exchange",
+                     &ctor) != 0) {
+      failed = 1;
+    } else {
+      mw_val args[5];
+      memset(args, 0, sizeof(args));
+      args[0] = mw_string_val("moonfmi");
+      args[1] = mw_string_val("");
+      args[2] = mw_string_val("");
+      args[3].kind = MW_VAL_BOOL;
+      args[4].kind = MW_VAL_BOOL;
+      args[4].of.boolean = true;
+      mw_val result;
+      memset(&result, 0, sizeof(result));
+      mw_error error =
+          api->func_call(&ctor, handle->context, args, 5, &result, 1);
+      failed = mw_take_error(api, error, "instantiate-model-exchange failed") !=
+               0;
+      if (!failed) {
+        if (result.kind != MW_VAL_OPTION || result.of.option == NULL ||
+            result.of.option->kind != MW_VAL_RESOURCE) {
+          mw_set_error("instantiate-model-exchange returned no instance");
+          failed = 1;
+        } else {
+          handle->resource.kind = MW_VAL_RESOURCE;
+          handle->resource.of.resource =
+              api->resource_clone(result.of.option->of.resource);
+        }
+        api->val_delete(&result);
+      }
+    }
+  }
+  if (!failed) {
+    failed =
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-time",
+                     &handle->set_time) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-continuous-states",
+                     &handle->set_states) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-continuous-states",
+                     &handle->get_states) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, me,
+            "[method]model-exchange-instance.get-continuous-state-derivatives",
+            &handle->get_derivatives) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-event-indicators",
+                     &handle->get_indicators) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, me,
+            "[method]model-exchange-instance.get-nominals-of-continuous-states",
+            &handle->get_nominals) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.completed-integrator-step",
+                     &handle->completed_step) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.enter-event-mode",
+                     &handle->enter_event) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.enter-continuous-time-mode",
+                     &handle->enter_continuous) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.update-discrete-states",
+                     &handle->update_discrete) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-float64",
+                     &handle->set_float64) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-float64",
+                     &handle->get_float64) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, me,
+            "[method]model-exchange-instance.enter-initialization-mode",
+            &handle->enter_initialization) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, me,
+            "[method]model-exchange-instance.exit-initialization-mode",
+            &handle->exit_initialization) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.terminate",
+                     &handle->terminate) != 0;
+  }
+  free(common_iface);
+  free(me_iface);
+  free(callbacks_iface);
+  if (failed) {
+    if (handle->linker != NULL) {
+      api->linker_delete(handle->linker);
+    }
+    if (handle->store != NULL) {
+      api->store_delete(handle->store);
+    }
+    if (handle->component != NULL) {
+      api->component_delete(handle->component);
+    }
+    if (handle->engine != NULL) {
+      api->engine_delete(handle->engine);
+    }
+    free(handle);
+    return NULL;
+  }
+  return handle;
+}
+
+static int32_t mw_me_status(mw_me_handle *handle, mw_func *func, mw_val *args,
+                            size_t nargs, const char *what) {
+  return mw_call_status_1(handle, func, args, nargs, what);
+}
+
+int32_t moonfmi_wasmtime_me_initialize(void *raw, double start, double stop) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val args[4];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_OPTION;
+  args[2].kind = MW_VAL_F64;
+  args[2].of.f64 = start;
+  mw_val stop_value;
+  memset(&stop_value, 0, sizeof(stop_value));
+  stop_value.kind = MW_VAL_F64;
+  stop_value.of.f64 = stop;
+  args[3].kind = MW_VAL_OPTION;
+  args[3].of.option = &stop_value;
+  int32_t failed =
+      mw_me_status(handle, &handle->enter_initialization, args, 4,
+                   "enter-initialization-mode failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed != 0) {
+    return failed;
+  }
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  failed = mw_me_status(handle, &handle->exit_initialization, &arg, 1,
+                        "exit-initialization-mode failed");
+  handle->api->resource_delete(arg.of.resource);
+  if (failed != 0) {
+    return failed;
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_me_set_time(void *raw, double time) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_F64;
+  args[1].of.f64 = time;
+  int32_t failed =
+      mw_me_status(handle, &handle->set_time, args, 2, "set-time failed");
+  handle->api->resource_delete(args[0].of.resource);
+  return failed;
+}
+
+static int32_t mw_me_list_call(mw_me_handle *handle, mw_func *func,
+                               mw_val *values, size_t count, mw_val *result,
+                               const char *what) {
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = count;
+  args[1].of.list.data = values;
+  int32_t failed = mw_call((mw_component_handle *)handle, func, args, 2, result, 1, what);
+  handle->api->resource_delete(args[0].of.resource);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_me_set_states(void *raw, moonbit_bytes_t bytes,
+                                       int32_t count) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  const double *values = (const double *)bytes;
+  mw_val *vals = (mw_val *)calloc((size_t)count, sizeof(mw_val));
+  if (vals == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < count; i++) {
+    vals[i].kind = MW_VAL_F64;
+    vals[i].of.f64 = values[i];
+  }
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = (size_t)count;
+  args[1].of.list.data = vals;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_states, handle->context,
+                                          args, 2, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-continuous-states failed");
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-continuous-states failed");
+  }
+  handle->api->resource_delete(args[0].of.resource);
+  free(vals);
+  return failed;
+}
+
+static int32_t mw_me_copy_list(mw_me_handle *handle, mw_func *func,
+                               moonbit_bytes_t out, int32_t count,
+                               const char *what) {
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_error error =
+      handle->api->func_call(func, handle->context, &arg, 1, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, what);
+  handle->api->resource_delete(arg.of.resource);
+  if (failed == 0) {
+    if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+        result.of.result.val == NULL ||
+        result.of.result.val->kind != MW_VAL_LIST) {
+      mw_set_errorf(what, "did not return a list");
+      failed = -1;
+    } else {
+      mw_val *values = (mw_val *)result.of.result.val->of.list.data;
+      size_t available = result.of.result.val->of.list.size;
+      double *target = (double *)out;
+      for (int32_t i = 0; i < count; i++) {
+        target[i] = (size_t)i < available && values[i].kind == MW_VAL_F64
+                        ? values[i].of.f64
+                        : 0.0;
+      }
+    }
+  }
+  handle->api->val_delete(&result);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_me_get_states(void *raw, moonbit_bytes_t out,
+                                       int32_t count) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  return mw_me_copy_list(handle, &handle->get_states, out, count,
+                         "get-continuous-states failed");
+}
+
+int32_t moonfmi_wasmtime_me_get_derivatives(void *raw, moonbit_bytes_t out,
+                                            int32_t count) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  return mw_me_copy_list(handle, &handle->get_derivatives, out, count,
+                         "get-continuous-state-derivatives failed");
+}
+
+int32_t moonfmi_wasmtime_me_get_indicators(void *raw, moonbit_bytes_t out,
+                                           int32_t count) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  return mw_me_copy_list(handle, &handle->get_indicators, out, count,
+                         "get-event-indicators failed");
+}
+
+int32_t moonfmi_wasmtime_me_get_nominals(void *raw, moonbit_bytes_t out,
+                                         int32_t count) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  return mw_me_copy_list(handle, &handle->get_nominals, out, count,
+                         "get-nominals-of-continuous-states failed");
+}
+
+int32_t moonfmi_wasmtime_me_enter_event_mode(void *raw) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  int32_t failed = mw_me_status(handle, &handle->enter_event, &arg, 1,
+                                "enter-event-mode failed");
+  handle->api->resource_delete(arg.of.resource);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_me_completed_step(void *raw, int32_t no_state) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_BOOL;
+  args[1].of.boolean = no_state != 0;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  int32_t failed = mw_call((mw_component_handle *)handle, &handle->completed_step, args, 2, &result, 1,
+                           "completed-integrator-step failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed != 0) {
+    return failed;
+  }
+  if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+      result.of.result.val == NULL ||
+      result.of.result.val->kind != MW_VAL_RECORD) {
+    mw_set_error("completed-integrator-step returned no record");
+    handle->api->val_delete(&result);
+    return -1;
+  }
+  mw_record_entry *entries =
+      (mw_record_entry *)result.of.result.val->of.record.data;
+  size_t count = result.of.result.val->of.record.size;
+  int32_t flags = 0;
+  if (count >= 2 && entries[0].val.kind == MW_VAL_BOOL &&
+      entries[1].val.kind == MW_VAL_BOOL) {
+    if (entries[0].val.of.boolean) {
+      flags |= 1;
+    }
+    if (entries[1].val.of.boolean) {
+      flags |= 2;
+    }
+  }
+  handle->api->val_delete(&result);
+  return flags;
+}
+
+int32_t moonfmi_wasmtime_me_update_discrete(void *raw) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  int32_t failed = mw_call((mw_component_handle *)handle, &handle->update_discrete, &arg, 1, &result, 1,
+                           "update-discrete-states failed");
+  handle->api->resource_delete(arg.of.resource);
+  if (failed != 0) {
+    return failed;
+  }
+  if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+      result.of.result.val == NULL ||
+      result.of.result.val->kind != MW_VAL_RECORD) {
+    mw_set_error("update-discrete-states returned no record");
+    handle->api->val_delete(&result);
+    return -1;
+  }
+  mw_record_entry *entries =
+      (mw_record_entry *)result.of.result.val->of.record.data;
+  size_t count = result.of.result.val->of.record.size;
+  int32_t flags = 0;
+  handle->next_event_time = 0.0;
+  if (count >= 6) {
+    if (entries[0].val.of.boolean) {
+      flags |= 1;
+    }
+    if (entries[1].val.of.boolean) {
+      flags |= 2;
+    }
+    if (entries[2].val.of.boolean) {
+      flags |= 4;
+    }
+    if (entries[3].val.of.boolean) {
+      flags |= 8;
+    }
+    if (entries[4].val.of.boolean) {
+      flags |= 16;
+    }
+    if (entries[5].val.kind == MW_VAL_F64) {
+      handle->next_event_time = entries[5].val.of.f64;
+    }
+  }
+  handle->api->val_delete(&result);
+  return flags;
+}
+
+double moonfmi_wasmtime_me_next_event_time(void *raw) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  return handle->next_event_time;
+}
+
+int32_t moonfmi_wasmtime_me_set_real(void *raw, uint32_t reference, double value) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val vals[1];
+  memset(vals, 0, sizeof(vals));
+  vals[0].kind = MW_VAL_F64;
+  vals[0].of.f64 = value;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = vals;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_float64, handle->context,
+                                          args, 3, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-float64 failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-float64 failed");
+  }
+  return failed;
+}
+
+double moonfmi_wasmtime_me_get_real(void *raw, uint32_t reference) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_float64, handle->context,
+                                          args, 2, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-float64 failed");
+  handle->api->resource_delete(args[0].of.resource);
+  double value = 0.0;
+  if (failed == 0) {
+    if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+        result.of.result.val == NULL ||
+        result.of.result.val->kind != MW_VAL_LIST ||
+        result.of.result.val->of.list.size < 1) {
+      mw_set_error("get-float64 returned no value");
+    } else {
+      mw_val *values = (mw_val *)result.of.result.val->of.list.data;
+      if (values[0].kind == MW_VAL_F64) {
+        value = values[0].of.f64;
+      } else {
+        mw_set_error("get-float64 returned a non-f64 value");
+      }
+    }
+  }
+  handle->api->val_delete(&result);
+  return value;
+}
+
+int32_t moonfmi_wasmtime_me_terminate(void *raw) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  int32_t failed =
+      mw_me_status(handle, &handle->terminate, &arg, 1, "terminate failed");
+  handle->api->resource_delete(arg.of.resource);
+  return failed;
+}
+
+void moonfmi_wasmtime_me_close(void *raw) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  if (handle == NULL) {
+    return;
+  }
+  mw_api *api = handle->api;
+  if (handle->resource.of.resource != NULL) {
+    api->resource_drop(handle->context, handle->resource.of.resource);
+    api->resource_delete(handle->resource.of.resource);
+  }
+  if (handle->linker != NULL) {
+    api->linker_delete(handle->linker);
+  }
+  if (handle->store != NULL) {
+    api->store_delete(handle->store);
+  }
+  if (handle->component != NULL) {
+    api->component_delete(handle->component);
+  }
+  if (handle->engine != NULL) {
+    api->engine_delete(handle->engine);
+  }
+  free(handle);
+}
+
+int32_t moonfmi_wasmtime_me_set_state(void *raw, int32_t index, double value) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val vals[1];
+  memset(vals, 0, sizeof(vals));
+  vals[0].kind = MW_VAL_F64;
+  vals[0].of.f64 = value;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vals;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_states, handle->context,
+                                          args, 2, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-continuous-states failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-continuous-states failed");
+  }
+  (void)index;
+  return failed;
+}
+
+static double mw_me_list_at(mw_me_handle *handle, mw_func *func, int32_t index,
+                            const char *what, int32_t *failed) {
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error =
+      handle->api->func_call(func, handle->context, &arg, 1, &result, 1);
+  *failed = mw_take_error(handle->api, error, what);
+  handle->api->resource_delete(arg.of.resource);
+  double value = 0.0;
+  if (*failed == 0) {
+    if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+        result.of.result.val == NULL ||
+        result.of.result.val->kind != MW_VAL_LIST ||
+        (size_t)index >= result.of.result.val->of.list.size) {
+      mw_set_errorf(what, "no value at that index");
+      *failed = -1;
+    } else {
+      mw_val *values = (mw_val *)result.of.result.val->of.list.data;
+      if (values[index].kind == MW_VAL_F64) {
+        value = values[index].of.f64;
+      } else {
+        mw_set_errorf(what, "returned a non-f64 value");
+        *failed = -1;
+      }
+    }
+  }
+  handle->api->val_delete(&result);
+  return value;
+}
+
+double moonfmi_wasmtime_me_get_state(void *raw, int32_t index) {
+  int32_t failed = 0;
+  return mw_me_list_at((mw_me_handle *)raw, &((mw_me_handle *)raw)->get_states,
+                       index, "get-continuous-states failed", &failed);
+}
+
+double moonfmi_wasmtime_me_get_derivative(void *raw, int32_t index) {
+  int32_t failed = 0;
+  return mw_me_list_at((mw_me_handle *)raw,
+                       &((mw_me_handle *)raw)->get_derivatives, index,
+                       "get-continuous-state-derivatives failed", &failed);
+}
+
+double moonfmi_wasmtime_me_get_indicator(void *raw, int32_t index) {
+  int32_t failed = 0;
+  return mw_me_list_at((mw_me_handle *)raw,
+                       &((mw_me_handle *)raw)->get_indicators, index,
+                       "get-event-indicators failed", &failed);
+}
+
+double moonfmi_wasmtime_me_get_nominal(void *raw, int32_t index) {
+  int32_t failed = 0;
+  return mw_me_list_at((mw_me_handle *)raw, &((mw_me_handle *)raw)->get_nominals,
+                       index, "get-nominals-of-continuous-states failed", &failed);
+}
+
+int32_t moonfmi_wasmtime_me_enter_continuous(void *raw) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  int32_t failed = mw_me_status(handle, &handle->enter_continuous, &arg, 1,
+                                "enter-continuous-time-mode failed");
+  handle->api->resource_delete(arg.of.resource);
+  return failed;
 }

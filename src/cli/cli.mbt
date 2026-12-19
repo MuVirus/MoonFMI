@@ -114,7 +114,7 @@ fn command_help(command : String) -> String {
       "                       values are hexadecimal, two digits per byte\n" +
       "  --sandbox            Run in a crash-isolated child process with a hard watchdog\n" +
       "                       (not a permission sandbox)\n" +
-      "  --backend NAME       native (default) or wasm (LS-WASM CS, needs wasmtime)\n" +
+      "  --backend NAME       native (default) or wasm (LS-WASM CS/ME, needs wasmtime)\n" +
       "  --platform DIR       Force a binaries/ platform directory\n" +
       "  --json               Stable JSON summary (schema moonfmi.simulate/v1)\n" +
       "  --config FILE        Read settings from FILE (JSON, INI or .env); the\n" +
@@ -1641,6 +1641,148 @@ fn simulate_fmi2(
 
 ///|
 /// Load an FMI 3 FMU per the options and run the matching master.
+fn simulate_wasm_me(
+  options : SimulateOptions,
+  model : @schema.Fmi3ModelDescription,
+  data : Bytes,
+  directory~ : String,
+  start_time~ : Double,
+) -> (RecordedColumns, @sim.SimulationResult, Double, Double) raise SimulateFailure {
+  if model.interface_of(@schema.InterfaceKind::ModelExchange) is None {
+    raise SimulateFailure::Unsupported(
+      "the FMU has no Model Exchange interface",
+    )
+  }
+  let archive = @zip.ZipArchive::open(data) catch {
+    _ =>
+      raise SimulateFailure::Unsupported("the FMU archive could not be opened")
+  }
+  let files = archive.extract_all() catch {
+    _ =>
+      raise SimulateFailure::Unsupported(
+        "the FMU archive could not be read as a ZIP archive",
+      )
+  }
+  let mut component_bytes : Bytes? = None
+  for file in files {
+    let (name, bytes) = file
+    if name.has_prefix("binaries/wasm32-wasip2/") && name.has_suffix(".wasm") {
+      component_bytes = Some(bytes)
+      break
+    }
+  }
+  let component_bytes = match component_bytes {
+    Some(bytes) => bytes
+    None =>
+      raise SimulateFailure::Unsupported(
+        "the FMU has no binaries/wasm32-wasip2 component",
+      )
+  }
+  @fs.create_dir(directory) catch {
+    _ => ()
+  }
+  let component_path = directory + "/component.wasm"
+  @fs.write_bytes_to_file(component_path, component_bytes) catch {
+    error =>
+      match error {
+        @fs.IOError(message) =>
+          raise SimulateFailure::LoadFailed(
+            "cannot write '\{component_path}': \{message}",
+          )
+      }
+  }
+  let state_count = model.model_structure.continuous_state_derivatives.length()
+  let indicator_count = model.model_structure.event_indicators.length()
+  let component = @wasmtime.WasmMeComponent::open(
+    path=component_path,
+    state_count~,
+    indicator_count~,
+  ) catch {
+    @wasmtime.WasmtimeError(message~) =>
+      raise SimulateFailure::LoadFailed(message)
+  }
+  let instance = @wasmtime.WasmMeInstance::new(component)
+  let references : Array[UInt32] = []
+  let names : Array[String] = []
+  for variable in model.variables {
+    if variable.type_kind == @schema.Fmi3TypeKind::Float64 &&
+      variable.causality == Some(@schema.Causality::Output) {
+      references.push(variable.value_reference)
+      names.push(variable.name)
+    }
+  }
+  for pair in options.sets {
+    let (name, text) = pair
+    let mut matched = None
+    for variable in model.variables {
+      if variable.name == name {
+        matched = Some(variable)
+      }
+    }
+    match matched {
+      Some(variable) =>
+        if variable.type_kind != @schema.Fmi3TypeKind::Float64 {
+          raise SimulateFailure::Config(
+            "'--set \{name}' is not a Float64 variable",
+          )
+        } else {
+          let value = @string.parse_double(text) catch {
+            _ =>
+              raise SimulateFailure::Config(
+                "'--set \{name}=\{text}' is not a number",
+              )
+          }
+          instance.as_me().write_real(variable.value_reference, value) catch {
+            error =>
+              raise SimulateFailure::Config(
+                "setting '\{name}' failed: \{error.message()}",
+              )
+          }
+        }
+      None =>
+        raise SimulateFailure::Config(
+          "the model has no variable named '\{name}'",
+        )
+    }
+  }
+  let step_size = match options.step_size {
+    Some(value) => value
+    None =>
+      match model.default_experiment {
+        Some(experiment) => experiment.step_size.unwrap_or(0.01)
+        None => 0.01
+      }
+  }
+  let stop_time = match options.stop_time {
+    Some(value) => value
+    None =>
+      match model.default_experiment {
+        Some(experiment) => experiment.stop_time.unwrap_or(1.0)
+        None => 1.0
+      }
+  }
+  let solver = if effective_solver(options) == "euler" {
+    @sim.Euler
+  } else {
+    @sim.Rk4
+  }
+  let config = @sim.MeConfig::new(
+    start_time~,
+    stop_time~,
+    step_size~,
+    record=references,
+    solver~,
+    state_count~,
+    event_indicator_count=indicator_count,
+    deadline=options.timeout_seconds,
+  )
+  let result = @sim.run_me_simulation(instance.as_me(), config~) catch {
+    error => raise SimulateFailure::RunFailed(error.message())
+  }
+  ({ real: names, strings: [], binaries: [], }, result, step_size, stop_time)
+}
+
+///|
 fn simulate_wasm(
   options : SimulateOptions,
   data : Bytes,
@@ -1655,10 +1797,11 @@ fn simulate_wasm(
         "the wasm backend requires an FMI 3 model description",
       )
   }
+  if effective_interface(options) == "me" {
+    return simulate_wasm_me(options, model, data, directory~, start_time~)
+  }
   if model.interface_of(@schema.InterfaceKind::CoSimulation) is None {
-    raise SimulateFailure::Unsupported(
-      "the wasm backend currently drives Co-Simulation components only",
-    )
+    raise SimulateFailure::Unsupported("the FMU has no Co-Simulation interface")
   }
   let archive = @zip.ZipArchive::open(data) catch {
     _ =>

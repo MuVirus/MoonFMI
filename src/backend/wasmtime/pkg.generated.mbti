@@ -35,6 +35,37 @@ pub struct WasmCsInstance {
 pub fn WasmCsInstance::as_cs(Self) -> &@fmi.CsInstance
 pub fn WasmCsInstance::new(WasmComponent) -> Self
 
+pub struct WasmMeComponent {
+  handle : @pointer.Pointer[Unit]
+  state_count : Int32
+  indicator_count : Int32
+  mut closed : Bool
+}
+pub fn WasmMeComponent::close(Self) -> Unit
+pub fn WasmMeComponent::completed_step(Self, Bool) -> (Bool, Bool) raise WasmtimeError
+pub fn WasmMeComponent::enter_continuous_time_mode(Self) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::enter_event_mode(Self) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::get_derivative(Self, Int32) -> Double raise WasmtimeError
+pub fn WasmMeComponent::get_indicator(Self, Int32) -> Double raise WasmtimeError
+pub fn WasmMeComponent::get_nominal(Self, Int32) -> Double raise WasmtimeError
+pub fn WasmMeComponent::get_real(Self, UInt32) -> Double raise WasmtimeError
+pub fn WasmMeComponent::get_state(Self, Int32) -> Double raise WasmtimeError
+pub fn WasmMeComponent::initialize(Self, Double, Double) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::open(path~ : String, common_name? : String, me_name? : String, callbacks_name? : String, state_count~ : Int32, indicator_count? : Int32, on_log? : ((Int32, String) -> Unit)?) -> Self raise WasmtimeError
+pub fn WasmMeComponent::set_real(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_state(Self, Int32, Double) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_time(Self, Double) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::terminate(Self) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::update_discrete_states(Self) -> @fmi.EventInfo raise WasmtimeError
+
+pub struct WasmMeInstance {
+  component : WasmMeComponent
+  mut start : Double
+  mut stop : Double
+}
+pub fn WasmMeInstance::as_me(Self) -> &@fmi.MeInstance
+pub fn WasmMeInstance::new(WasmMeComponent) -> Self
+
 // Type aliases
 
 // Traits

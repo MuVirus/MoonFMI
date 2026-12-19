@@ -1,0 +1,340 @@
+///|
+/// Model-exchange driver over the wasmtime C API (LS-WASM
+/// `fmi:fmi3/model-exchange`).
+pub struct WasmMeComponent {
+  handle : @c.Pointer[Unit]
+  state_count : Int32
+  indicator_count : Int32
+  mut closed : Bool
+}
+
+///|
+#borrow(path, common_name, me_name, callbacks_name)
+extern "C" fn wasmtime_open_me(
+  path : Bytes,
+  common_name : Bytes,
+  me_name : Bytes,
+  callbacks_name : Bytes,
+  log_sink : (Int32, Bytes) -> Unit,
+  log_deliver : FuncRef[((Int32, Bytes) -> Unit, Int32, Bytes) -> Unit],
+) -> @c.Pointer[Unit] = "moonfmi_wasmtime_open_me"
+
+///|
+extern "C" fn wasmtime_me_initialize(
+  handle : @c.Pointer[Unit],
+  start : Double,
+  stop : Double,
+) -> Int32 = "moonfmi_wasmtime_me_initialize"
+
+///|
+extern "C" fn wasmtime_me_set_time(
+  handle : @c.Pointer[Unit],
+  time : Double,
+) -> Int32 = "moonfmi_wasmtime_me_set_time"
+
+///|
+extern "C" fn wasmtime_me_set_state(
+  handle : @c.Pointer[Unit],
+  index : Int32,
+  value : Double,
+) -> Int32 = "moonfmi_wasmtime_me_set_state"
+
+///|
+extern "C" fn wasmtime_me_get_state(
+  handle : @c.Pointer[Unit],
+  index : Int32,
+) -> Double = "moonfmi_wasmtime_me_get_state"
+
+///|
+extern "C" fn wasmtime_me_get_derivative(
+  handle : @c.Pointer[Unit],
+  index : Int32,
+) -> Double = "moonfmi_wasmtime_me_get_derivative"
+
+///|
+extern "C" fn wasmtime_me_get_indicator(
+  handle : @c.Pointer[Unit],
+  index : Int32,
+) -> Double = "moonfmi_wasmtime_me_get_indicator"
+
+///|
+extern "C" fn wasmtime_me_get_nominal(
+  handle : @c.Pointer[Unit],
+  index : Int32,
+) -> Double = "moonfmi_wasmtime_me_get_nominal"
+
+///|
+extern "C" fn wasmtime_me_enter_event(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_enter_event_mode"
+
+///|
+extern "C" fn wasmtime_me_enter_continuous(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_enter_continuous"
+
+///|
+extern "C" fn wasmtime_me_completed_step(
+  handle : @c.Pointer[Unit],
+  no_state : Int32,
+) -> Int32 = "moonfmi_wasmtime_me_completed_step"
+
+///|
+extern "C" fn wasmtime_me_update_discrete(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_update_discrete"
+
+///|
+extern "C" fn wasmtime_me_next_event_time(handle : @c.Pointer[Unit]) -> Double = "moonfmi_wasmtime_me_next_event_time"
+
+///|
+extern "C" fn wasmtime_me_set_real(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Double,
+) -> Int32 = "moonfmi_wasmtime_me_set_real"
+
+///|
+extern "C" fn wasmtime_me_get_real(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Double = "moonfmi_wasmtime_me_get_real"
+
+///|
+extern "C" fn wasmtime_me_terminate(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_terminate"
+
+///|
+extern "C" fn wasmtime_me_close(handle : @c.Pointer[Unit]) -> Unit = "moonfmi_wasmtime_me_close"
+
+///|
+extern "C" fn wasmtime_clear_error() -> Unit = "moonfmi_wasmtime_clear_error"
+
+///|
+fn me_error_text() -> String {
+  @utf8.decode_lossy(wasmtime_last_error().exact_view())
+}
+
+///|
+fn me_check(status : Int32, what : String) -> Unit raise WasmtimeError {
+  if status != 0 {
+    raise WasmtimeError(message=what + ": " + me_error_text())
+  }
+}
+
+///|
+pub fn WasmMeComponent::open(
+  path~ : String,
+  common_name~ : String = "fmi:fmi3/common@3.0.0",
+  me_name~ : String = "fmi:fmi3/model-exchange@3.0.0",
+  callbacks_name~ : String = "fmi:fmi3/callbacks@3.0.0",
+  state_count~ : Int32,
+  indicator_count~ : Int32 = 0,
+  on_log~ : ((Int32, String) -> Unit)? = None,
+) -> WasmMeComponent raise WasmtimeError {
+  let sink : (Int32, Bytes) -> Unit = fn(level, message) {
+    match on_log {
+      Some(callback) =>
+        callback(level, @utf8.decode_lossy(message.exact_view()))
+      None => ()
+    }
+  }
+  let handle = wasmtime_open_me(
+    @utf8.encode(path),
+    @utf8.encode(common_name),
+    @utf8.encode(me_name),
+    @utf8.encode(callbacks_name),
+    sink,
+    fn(deliver, level, message) { deliver(level, message) },
+  )
+  if handle.is_null() {
+    raise WasmtimeError(message=me_error_text())
+  }
+  { handle, state_count, indicator_count, closed: false, }
+}
+
+///|
+fn WasmMeComponent::require_open(
+  self : WasmMeComponent,
+) -> Unit raise WasmtimeError {
+  if self.closed {
+    raise WasmtimeError(message="component handle is already closed")
+  }
+}
+
+///|
+pub fn WasmMeComponent::initialize(
+  self : WasmMeComponent,
+  start : Double,
+  stop : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_initialize(self.handle, start, stop), "initialize")
+}
+
+///|
+pub fn WasmMeComponent::set_time(
+  self : WasmMeComponent,
+  time : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_set_time(self.handle, time), "set-time")
+}
+
+///|
+pub fn WasmMeComponent::enter_continuous_time_mode(
+  self : WasmMeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_enter_continuous(self.handle),
+    "enter-continuous-time-mode",
+  )
+}
+
+///|
+pub fn WasmMeComponent::enter_event_mode(
+  self : WasmMeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_enter_event(self.handle), "enter-event-mode")
+}
+
+///|
+pub fn WasmMeComponent::set_state(
+  self : WasmMeComponent,
+  index : Int32,
+  value : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_set_state(self.handle, index, value), "set-state")
+}
+
+///|
+fn WasmMeComponent::read_value(
+  _self : WasmMeComponent,
+  value : Double,
+  what : String,
+) -> Double raise WasmtimeError {
+  let message = me_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message=what + ": " + message)
+  }
+  value
+}
+
+///|
+pub fn WasmMeComponent::get_state(
+  self : WasmMeComponent,
+  index : Int32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  self.read_value(wasmtime_me_get_state(self.handle, index), "get-state")
+}
+
+///|
+pub fn WasmMeComponent::get_derivative(
+  self : WasmMeComponent,
+  index : Int32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  self.read_value(
+    wasmtime_me_get_derivative(self.handle, index),
+    "get-derivative",
+  )
+}
+
+///|
+pub fn WasmMeComponent::get_indicator(
+  self : WasmMeComponent,
+  index : Int32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  self.read_value(
+    wasmtime_me_get_indicator(self.handle, index),
+    "get-indicator",
+  )
+}
+
+///|
+pub fn WasmMeComponent::get_nominal(
+  self : WasmMeComponent,
+  index : Int32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  self.read_value(wasmtime_me_get_nominal(self.handle, index), "get-nominal")
+}
+
+///|
+pub fn WasmMeComponent::completed_step(
+  self : WasmMeComponent,
+  no_state_prior : Bool,
+) -> (Bool, Bool) raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let flags = wasmtime_me_completed_step(
+    self.handle,
+    if no_state_prior {
+      1
+    } else {
+      0
+    },
+  )
+  if flags < 0 {
+    raise WasmtimeError(message="completed-integrator-step: " + me_error_text())
+  }
+  ((flags & 1) != 0, (flags & 2) != 0)
+}
+
+///|
+pub fn WasmMeComponent::update_discrete_states(
+  self : WasmMeComponent,
+) -> @fmi.EventInfo raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let flags = wasmtime_me_update_discrete(self.handle)
+  if flags < 0 {
+    raise WasmtimeError(message="update-discrete-states: " + me_error_text())
+  }
+  {
+    new_discrete_states_needed: (flags & 1) != 0,
+    terminate_simulation: (flags & 2) != 0,
+    nominals_changed: (flags & 4) != 0,
+    states_changed: (flags & 8) != 0,
+    next_event_time_defined: (flags & 16) != 0,
+    next_event_time: wasmtime_me_next_event_time(self.handle),
+  }
+}
+
+///|
+pub fn WasmMeComponent::set_real(
+  self : WasmMeComponent,
+  reference : UInt32,
+  value : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_set_real(self.handle, reference, value), "set-float64")
+}
+
+///|
+pub fn WasmMeComponent::get_real(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  self.read_value(wasmtime_me_get_real(self.handle, reference), "get-float64")
+}
+
+///|
+pub fn WasmMeComponent::terminate(
+  self : WasmMeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_terminate(self.handle), "terminate")
+}
+
+///|
+pub fn WasmMeComponent::close(self : WasmMeComponent) -> Unit {
+  if !self.closed {
+    wasmtime_me_close(self.handle)
+    self.closed = true
+  }
+}

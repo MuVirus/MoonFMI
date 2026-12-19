@@ -26,9 +26,16 @@ node tests/fmu-wasm/run.mjs build-lswasm
 
 产物是 `.cache/build/lswasm/lswasm.component.wasm`,导出
 `fmi:fmi3/common@3.0.0` 与 `fmi:fmi3/co-simulation@3.0.0`,导入
-`fmi:fmi3/callbacks@3.0.0`。MoonBit 宿主的端到端用例在
-`src/backend/wasmtime/wasmtime_wbtest.mbt`;设置 `MOONFMI_WASMTIME_DLL`
-指向 wasmtime 运行时才会执行,否则跳过。
+`fmi:fmi3/callbacks@3.0.0`。模型交换用同一套包名:
+
+```bash
+node tests/fmu-wasm/run.mjs build-lswasm-me
+```
+
+生成 Dahlquist ME 组件
+`.cache/build/lswasm-me/lswasm-me.component.wasm`。MoonBit 宿主的端到端
+用例在 `src/backend/wasmtime/{wasmtime_wbtest,me_wbtest}.mbt`;设置
+`MOONFMI_WASMTIME_DLL` 指向 wasmtime 运行时才会执行,否则跳过。
 
 ---
 

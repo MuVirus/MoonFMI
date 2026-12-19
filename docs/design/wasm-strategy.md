@@ -72,7 +72,7 @@ FMI 3 的基础类型映射到 WIT 的定宽整数与浮点，`fmi3String` 映�
 
 ## 宿主实现
 
-native 宿主走 wasmtime component API，注册回调 host function，处理资源生命周期，把 trap 转成 `FmiError`，并限制内存与执行时间。当前实现见 [`src/backend/wasmtime/`](../../src/backend/wasmtime/wasmtime.mbt)：运行时解析 wasmtime（`MOONFMI_WASMTIME_DLL`），驱动 LS-WASM CS 子集（common / co-simulation / callbacks），并通过 `WasmCsInstance` 接入主算法与 `simulate --backend wasm`；缺运行时时按加载失败退出 1。浏览器宿主走 `jco` 转译成 JS 加 core wasm，配合 WASI shim；纯浏览器没有文件系统，`resourcePath` 按规范传空，`resources/` 由预打开目录或虚拟文件系统提供。
+native 宿主走 wasmtime component API，注册回调 host function，处理资源生命周期，把 trap 转成 `FmiError`，并限制内存与执行时间。当前实现见 [`src/backend/wasmtime/`](../../src/backend/wasmtime/wasmtime.mbt)：运行时解析 wasmtime（`MOONFMI_WASMTIME_DLL`），驱动 LS-WASM 的 CS 与 ME 子集（common / co-simulation / model-exchange / callbacks），并通过 `WasmCsInstance`、`WasmMeInstance` 接入主算法与 `simulate --backend wasm`；缺运行时时按加载失败退出 1。浏览器宿主走 `jco` 转译成 JS 加 core wasm，配合 WASI shim；纯浏览器没有文件系统，`resourcePath` 按规范传空，`resources/` 由预打开目录或虚拟文件系统提供。
 
 大数组避免频繁跨边界复制，重计算放进 Web Worker，不支持同步阻塞文件 I/O。`sim` 只依赖 `fmi` 的 `Instance`，因此 native CS 主算法可直接驱动 wasm CS 实例，结果记录、输入源与事件循环无需重写。
 

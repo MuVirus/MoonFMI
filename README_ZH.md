@@ -106,7 +106,7 @@ CS、ME、耦合、导出——只依赖公开 API：[`examples/`](examples/READ
   （见 [`docs/design/exporter.md`](docs/design/exporter.md)）。
 - WebAssembly 后端为实验性，但组件已经能执行：有 wasmtime 运行时
   （`MOONFMI_WASMTIME_DLL`）时，`simulate --backend wasm` 可驱动 LS-WASM 的
-  协同仿真组件；Model Exchange 与调度执行组件尚不支持
+  协同仿真与模型交换组件；调度执行组件尚不支持
   （见 [`tests/fmu-wasm/README.md`](tests/fmu-wasm/README.md)）。
 - `--sandbox` 只提供崩溃隔离与看门狗，不是权限沙箱：FMU 仍以宿主用户权限
   运行（见 [`docs/design/security.md`](docs/design/security.md)）。
