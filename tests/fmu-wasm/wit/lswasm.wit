@@ -1,0 +1,84 @@
+// LS-WASM subset used by the host-driver tests.
+//
+// Trimmed from modelica/fmi-ls-wasm @ 7ee00c5e00 (package fmi:fmi3@3.0.0).
+// Only the calls the MoonFMI host driver needs are kept; the upstream files
+// remain the authority for the full world.
+
+package fmi:fmi3@3.0.0;
+
+interface types {
+  type value-reference = u32;
+
+  enum status {
+    ok,
+    warning,
+    discard,
+    error,
+    fatal,
+  }
+}
+
+interface common {
+  use types.{status};
+
+  /// fmi3String fmi3GetVersion(void)
+  get-version: func() -> string;
+}
+
+interface callbacks {
+  /// fmi3LogMessageCallback
+  log-message: func(
+    instance-name: string,
+    status: u32,
+    category: string,
+    message: string,
+  );
+}
+
+interface co-simulation {
+  use types.{value-reference, status};
+
+  resource co-simulation-instance {
+    /// fmi3InstantiateCoSimulation (the environment callbacks are imports)
+    instantiate-co-simulation: static func(
+      instance-name: string,
+      instantiation-token: string,
+      resource-path: string,
+      visible: bool,
+      logging-on: bool,
+      event-mode-used: bool,
+      early-return-allowed: bool,
+    ) -> option<co-simulation-instance>;
+
+    enter-initialization-mode: func(
+      tolerance: option<f64>,
+      start-time: f64,
+      stop-time: option<f64>,
+    ) -> status;
+
+    exit-initialization-mode: func() -> status;
+
+    set-float64: func(
+      value-references: list<value-reference>,
+      values: list<f64>,
+    ) -> status;
+
+    get-float64: func(
+      value-references: list<value-reference>,
+    ) -> result<list<f64>, status>;
+
+    do-step: func(
+      current-communication-point: f64,
+      communication-step-size: f64,
+      no-set-fmu-state-prior-to-current-point: bool,
+    ) -> result<f64, status>;
+
+    terminate: func() -> status;
+  }
+}
+
+world co-simulation-fmu {
+  import callbacks;
+  export common;
+  export co-simulation;
+}

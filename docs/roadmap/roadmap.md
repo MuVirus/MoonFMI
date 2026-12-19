@@ -119,6 +119,7 @@ WASM 是第二后端：native 加载动态库，WASM 加载 LS-WASM component。
 - component 化、resource 生命周期、字符串与列表往返、Adder CS 全生命周期、wasmtime 宿主回调。
 - 浏览器：`jco` 加 Node 打通，Chromium 自动化实测，见 [`../reports/browser-poc.md`](../reports/browser-poc.md)。
 - WASM 导出器生成 guest、WIT、manifest 与布局，导入器拒绝缺 manifest 的半成品。
+- 宿主驱动 `src/backend/wasmtime` 运行时解析 wasmtime C API，按 LS-WASM 的 `fmi:fmi3/common`、`co-simulation`、`callbacks` 接口完成编译、实例化、回调与 resource 生命周期；`simulate --backend wasm` 可驱动 CS 组件，缺 wasmtime 运行时报加载失败（退出 1）。
 
 ### 缺口
 

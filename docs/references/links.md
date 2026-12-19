@@ -27,7 +27,7 @@
 
 | 名称 | URL | 用途 | 备注 |
 | --- | --- | --- | --- |
-| FMI-LS-WASM | <https://github.com/modelica/fmi-ls-wasm> | WASM component 映射 | 草案 |
+| FMI-LS-WASM | <https://github.com/modelica/fmi-ls-wasm> | WASM component 映射 | 草案，基线 `7ee00c5e00` |
 | FMI-LS-WASM 规范 | <https://modelica.github.io/fmi-ls-wasm/main/> | WIT/world/manifest | 滚动草案 |
 | FMI-LS-BUS | <https://github.com/modelica/fmi-ls-bus> | 总线仿真 | 参考 |
 | SSP | <https://ssp-standard.org/> | 系统结构/SSD | 后续集成 |

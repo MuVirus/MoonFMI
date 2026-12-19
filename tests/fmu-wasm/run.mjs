@@ -100,6 +100,27 @@ const spikes = [
   },
 ];
 
+const LSWASM_SPIKE = {
+  name: 'lswasm',
+  wit: 'wit/lswasm.wit',
+  guest: [
+    {
+      from: 'guest/lswasm/common_impl.mbt',
+      to: 'gen/interface/fmi/fmi3/common/common_impl.mbt',
+    },
+    {
+      from: 'guest/lswasm/cs_impl.mbt',
+      to: 'gen/interface/fmi/fmi3/co-simulation/cs_impl.mbt',
+    },
+  ],
+  pkgImports: [
+    {
+      pkg: 'gen/interface/fmi/fmi3/co-simulation/moon.pkg',
+      line: '"fmi/fmi3/interface/fmi/fmi3/callbacks" @callbacks,',
+    },
+  ],
+};
+
 function log(message) {
   process.stdout.write(message + '\n');
 }
@@ -221,16 +242,17 @@ function buildOne(spike) {
     mkdirSync(dirname(destination), { recursive: true });
     cpSync(join(here, guest.from), destination);
   }
-  if (spike.pkgImport) {
-    const pkgPath = join(work, spike.pkgImport.pkg);
+  const imports = spike.pkgImports ?? (spike.pkgImport ? [spike.pkgImport] : []);
+  for (const item of imports) {
+    const pkgPath = join(work, item.pkg);
     let content = readFileSync(pkgPath, 'utf8');
-    if (!content.includes(spike.pkgImport.line)) {
+    if (!content.includes(item.line)) {
       content = content.replace(
         /^import \{\n/m,
-        `import {\n  ${spike.pkgImport.line}\n`,
+        `import {\n  ${item.line}\n`,
       );
       if (!content.includes('import {')) {
-        content = `import {\n  ${spike.pkgImport.line}\n}\n\n${content}`;
+        content = `import {\n  ${item.line}\n}\n\n${content}`;
       }
       writeFileSync(pkgPath, content);
     }
@@ -444,6 +466,11 @@ try {
     }
     run(requireTool('node'), [script], { cwd: dir });
     log('build-export done: ' + dir);
+    process.exit(0);
+  }
+  if (command === 'build-lswasm') {
+    const built = buildOne(LSWASM_SPIKE);
+    log('built: ' + built.component);
     process.exit(0);
   }
   const built = spikes.map(buildOne);

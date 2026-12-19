@@ -1,0 +1,143 @@
+// LS-WASM guest: minimal co-simulation instance (Adder: y = u1 + u2).
+//
+// Implements the trimmed LS-WASM subset from `wit/lswasm.wit`. Value
+// references match the Adder model description: u1 = 0, u2 = 1, y = 2.
+// Logging goes through the imported `callbacks.log-message`, never stdout.
+//
+// Canonical ABI: an exported constructor returns a resource handle, while
+// exported methods receive the resource *rep*. The guest therefore keys its
+// state table by the rep, and only the constructor ever sees the handle.
+
+///|
+priv struct CsState {
+  mut u1 : Double
+  mut u2 : Double
+  mut y : Double
+  mut time : Double
+  mut terminated : Bool
+}
+
+///|
+let states : Array[CsState] = []
+
+///|
+fn state_of(instance : CoSimulationInstance) -> CsState {
+  let CoSimulationInstance(rep) = instance
+  states[rep]
+}
+
+
+///|
+pub fn CoSimulationInstance::instantiate_co_simulation(
+  instance_name : String,
+  instantiation_token : String,
+  resource_path : String,
+  visible : Bool,
+  logging_on : Bool,
+  event_mode_used : Bool,
+  early_return_allowed : Bool,
+) -> CoSimulationInstance? {
+  ignore(instantiation_token)
+  ignore(resource_path)
+  ignore(visible)
+  ignore(event_mode_used)
+  ignore(early_return_allowed)
+  let rep = states.length()
+  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false })
+  if logging_on {
+    @callbacks.log_message(
+      instance_name, 1, "logEvents", "LS-WASM Adder: instantiated",
+    )
+  }
+  Some(CoSimulationInstance::new(rep))
+}
+
+///|
+pub fn CoSimulationInstance::enter_initialization_mode(
+  self : CoSimulationInstance,
+  tolerance : Double?,
+  start_time : Double,
+  stop_time : Double?,
+) -> @types.Status {
+  ignore(tolerance)
+  ignore(stop_time)
+  state_of(self).time = start_time
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::exit_initialization_mode(
+  self : CoSimulationInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::set_float64(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Double],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    let value = values[index]
+    match reference {
+      0 => state.u1 = value
+      1 => state.u2 = value
+      _ => return @types.Status::ERROR
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_float64(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Double], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Double] = FixedArray::make(
+    value_references.length(),
+    0.0,
+  )
+  for index, reference in value_references {
+    values[index] = match reference {
+      0 => state.u1
+      1 => state.u2
+      2 => state.y
+      _ => return Err(@types.Status::ERROR)
+    }
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::do_step(
+  self : CoSimulationInstance,
+  current_communication_point : Double,
+  communication_step_size : Double,
+  no_set_fmu_state_prior_to_current_point : Bool,
+) -> Result[Double, @types.Status] {
+  ignore(no_set_fmu_state_prior_to_current_point)
+  let state = state_of(self)
+  if state.terminated {
+    return Err(@types.Status::ERROR)
+  }
+  state.time = current_communication_point + communication_step_size
+  state.y = state.u1 + state.u2
+  Ok(state.time)
+}
+
+///|
+pub fn CoSimulationInstance::terminate(
+  self : CoSimulationInstance,
+) -> @types.Status {
+  state_of(self).terminated = true
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::dtor(self : CoSimulationInstance) -> Unit {
+  ignore(self)
+}

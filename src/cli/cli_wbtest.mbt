@@ -70,10 +70,11 @@ test "exit code matrix" {
 }
 
 ///|
-test "wasm backend is rejected as unsupported" {
-  // The gate fires before the file is read, so the reader is never called.
+test "wasm backend rejects a model without a component" {
+  // Not a ZIP and not a valid model description, so the wasm path reports
+  // "unsupported" (exit 4).
   let code = run(["simulate", "whatever.fmu", "--backend", "wasm"], _path => {
-    abort("reader must not be called")
+    b"<not-a-model/>"
   })
   assert_eq(code, 4)
 }

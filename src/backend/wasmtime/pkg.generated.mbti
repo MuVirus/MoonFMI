@@ -1,0 +1,40 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "MuVirus/fmi/src/backend/wasmtime"
+
+import {
+  "MuVirus/fmi/src/fmi",
+  "tonyfettes/c/pointer",
+}
+
+// Values
+
+// Errors
+pub suberror WasmtimeError {
+  WasmtimeError(message~ : String)
+}
+
+// Types and methods
+pub struct WasmComponent {
+  handle : @pointer.Pointer[Unit]
+  mut closed : Bool
+}
+pub fn WasmComponent::close(Self) -> Unit
+pub fn WasmComponent::do_step(Self, Double, Double) -> Unit raise WasmtimeError
+pub fn WasmComponent::enter_initialization(Self, Double, Double) -> Unit raise WasmtimeError
+pub fn WasmComponent::exit_initialization(Self) -> Unit raise WasmtimeError
+pub fn WasmComponent::get_real(Self, UInt32) -> Double raise WasmtimeError
+pub fn WasmComponent::open(path~ : String, common_name? : String, cs_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?) -> Self raise WasmtimeError
+pub fn WasmComponent::set_real(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmComponent::terminate(Self) -> Unit raise WasmtimeError
+
+pub struct WasmCsInstance {
+  component : WasmComponent
+  mut start : Double
+  mut stop : Double
+}
+pub fn WasmCsInstance::as_cs(Self) -> &@fmi.CsInstance
+pub fn WasmCsInstance::new(WasmComponent) -> Self
+
+// Type aliases
+
+// Traits

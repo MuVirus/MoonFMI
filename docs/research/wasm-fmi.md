@@ -388,6 +388,16 @@ LS-WASM 要求 `wasm32-wasip2` **component**。MoonBit 的直接产物是 core m
 - 回调正确；
 - 性能可接受（或明确记录差距）。
 
+### 宿主探针（2026-12-18）
+
+上游状态：`modelica/fmi-ls-wasm` 最新提交 `7ee00c5e00`（2026-10-07，仅 CI 触发），WIT 自 2026-07 的初版后未变。
+
+工具链：wasmtime C API `50.0.1`（与本地 CLI 同版本）的 `wasmtime/component.h` 提供 `wasmtime_component_new`、`component_linker`、`component_instance_get_export_index`、`component_func_call` 与完整的 `component_val_t` 值模型。
+
+探针结果：用 clang 链接 `wasmtime.dll.lib`，加载 `tests/fmu-wasm/.cache/build/adder/adder.component.wasm`，编译、实例化并调用导出接口 `moonfmi:adder/cs@0.1.0` 的 `get-version`，返回 `3.0`。继续补齐宿主侧后，同一个探针跑通完整 CS 生命周期：定义 `host.log` 回调、调用 `[constructor]fmu` 取得 resource、`set-real` 写入 u1=10/u2=20、`do-step(0, 0.1)`、`get-real(2)` 得到 `y = 30`、`terminate`，guest 的三条日志都经回调到达宿主。
+
+结论：native 宿主加载 component 的路径可行。导出接口名带包版本后缀（`@0.1.0`），resource 方法在导出索引里是 `[constructor]fmu` 与 `[method]fmu.<name>`。这套调用序列已经落成 `src/backend/wasmtime` 包：C shim 在运行时解析 wasmtime（`MOONFMI_WASMTIME_DLL` 或加载器搜索路径上的 `wasmtime.dll`），MoonBit 侧提供 `WasmComponent::open/set_real/get_real/do_step/terminate/close`，端到端测试在缺运行时或组件时自动跳过。尚未接入 `Backend` 抽象与 CLI（`simulate --backend wasm` 仍报未实现）。
+
 ---
 
 ## 7. 风险与缓解

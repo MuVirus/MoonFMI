@@ -25,6 +25,7 @@ let allowed : Array[(String, Array[String])] = [
   ("src/fmi", ["src/schema", "src/xml", "src/zip"]),
   ("src/backend/native", ["src/fmi", "src/schema", "src/zip"]),
   ("src/backend/wasm", ["src/fmi"]),
+  ("src/backend/wasmtime", ["src/fmi"]),
   ("src/sim", ["src/fmi"]),
   ("src/export", ["src/schema", "src/zip"]),
   (
@@ -36,6 +37,7 @@ let allowed : Array[(String, Array[String])] = [
       "src/fmi",
       "src/backend/native",
       "src/backend/wasm",
+      "src/backend/wasmtime",
       "src/sim",
       "src/export",
     ],
@@ -46,6 +48,7 @@ let allowed : Array[(String, Array[String])] = [
 let target_rules : Array[(String, String)] = [
   ("src/backend/native", "native"),
   ("src/backend/wasm", "wasm"),
+  ("src/backend/wasmtime", "native"),
   ("src/cli", "native"),
 ]
 

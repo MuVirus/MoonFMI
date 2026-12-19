@@ -68,11 +68,11 @@ FMI 3 的基础类型映射到 WIT 的定宽整数与浮点，`fmi3String` 映�
 
 ## 导入与校验
 
-`Fmu::open` 先解析模型描述；用户指定 wasm 后端时要求对应 component 存在；自动选择时优先 native，回退 wasm；两者都没有则报错并列出可用后端。不能只凭扩展名判断，必须校验 component 结构与 manifest。校验包括 `wasm-tools validate`、`component wit` 对照 LS-WASM world、manifest XSD、`modelIdentifier` 与文件名一致、FMI 版本为 3.0.x，以及组件导入的 WASI 接口是否在宿主能力范围内。实现见 [`src/fmi/wasm_manifest.mbt`](../../src/fmi/wasm_manifest.mbt) 与 [`src/backend/wasm/wasm.mbt`](../../src/backend/wasm/wasm.mbt)。
+`Fmu::open` 先解析模型描述；用户指定 wasm 后端时要求对应 component 存在；自动选择时优先 native，回退 wasm；两者都没有则报错并列出可用后端。不能只凭扩展名判断，必须校验 component 结构与 manifest。校验包括 `wasm-tools validate`、`component wit` 对照 LS-WASM world、manifest XSD、`modelIdentifier` 与文件名一致、FMI 版本为 3.0.x，以及组件导入的 WASI 接口是否在宿主能力范围内。实现见 [`src/fmi/wasm_manifest.mbt`](../../src/fmi/wasm_manifest.mbt)、[`src/backend/wasm/wasm.mbt`](../../src/backend/wasm/wasm.mbt) 与 [`src/backend/wasmtime/`](../../src/backend/wasmtime/wasmtime.mbt)（运行时解析 wasmtime C API 的宿主驱动）。
 
 ## 宿主实现
 
-native 宿主走 wasmtime component API，注册回调 host function，处理资源生命周期，把 trap 转成 `FmiError`，并限制内存与执行时间。浏览器宿主走 `jco` 转译成 JS 加 core wasm，配合 WASI shim；纯浏览器没有文件系统，`resourcePath` 按规范传空，`resources/` 由预打开目录或虚拟文件系统提供。
+native 宿主走 wasmtime component API，注册回调 host function，处理资源生命周期，把 trap 转成 `FmiError`，并限制内存与执行时间。当前实现见 [`src/backend/wasmtime/`](../../src/backend/wasmtime/wasmtime.mbt)：运行时解析 wasmtime（`MOONFMI_WASMTIME_DLL`），驱动 LS-WASM CS 子集（common / co-simulation / callbacks），并通过 `WasmCsInstance` 接入主算法与 `simulate --backend wasm`；缺运行时时按加载失败退出 1。浏览器宿主走 `jco` 转译成 JS 加 core wasm，配合 WASI shim；纯浏览器没有文件系统，`resourcePath` 按规范传空，`resources/` 由预打开目录或虚拟文件系统提供。
 
 大数组避免频繁跨边界复制，重计算放进 Web Worker，不支持同步阻塞文件 I/O。`sim` 只依赖 `fmi` 的 `Instance`，因此 native CS 主算法可直接驱动 wasm CS 实例，结果记录、输入源与事件循环无需重写。
 

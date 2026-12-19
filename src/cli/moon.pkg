@@ -7,6 +7,7 @@ import {
   "moonbitlang/x/fs",
   "MuVirus/fmi/src/fmi",
   "MuVirus/fmi/src/backend/native",
+  "MuVirus/fmi/src/backend/wasmtime",
   "MuVirus/fmi/src/schema",
   "MuVirus/fmi/src/sim",
   "MuVirus/fmi/src/zip",

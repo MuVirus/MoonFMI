@@ -1,0 +1,86 @@
+///|
+/// Adapts an LS-WASM component to the `CsInstance` surface the master
+/// algorithm drives (`src/sim/cs.mbt`).
+pub struct WasmCsInstance {
+  component : WasmComponent
+  mut start : Double
+  mut stop : Double
+}
+
+///|
+pub fn WasmCsInstance::new(component : WasmComponent) -> WasmCsInstance {
+  { component, start: 0.0, stop: 1.0, }
+}
+
+///|
+fn WasmCsInstance::sim_error(
+  operation : String,
+  error : WasmtimeError,
+) -> @fmi.SimulationError {
+  match error {
+    WasmtimeError(message~) =>
+      @fmi.SimulationError::FmiCall(operation~, detail=message)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn setup_experiment(
+  self,
+  start~,
+  stop~,
+) raise @fmi.SimulationError {
+  self.start = start
+  match stop {
+    Some(value) => self.stop = value
+    None => ()
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn initialize(self) raise @fmi.SimulationError {
+  self.component.enter_initialization(self.start, self.stop) catch {
+    error => raise WasmCsInstance::sim_error("enter-initialization-mode", error)
+  }
+  self.component.exit_initialization() catch {
+    error => raise WasmCsInstance::sim_error("exit-initialization-mode", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn step(self, t, h) raise @fmi.SimulationError {
+  self.component.do_step(t, h) catch {
+    error => raise WasmCsInstance::sim_error("do-step", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn read_real(self, value_reference) raise @fmi.SimulationError {
+  self.component.get_real(value_reference) catch {
+    error => raise WasmCsInstance::sim_error("get-float64", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn write_real(
+  self,
+  value_reference,
+  value,
+) raise @fmi.SimulationError {
+  self.component.set_real(value_reference, value) catch {
+    error => raise WasmCsInstance::sim_error("set-float64", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn finish(self) raise @fmi.SimulationError {
+  self.component.terminate() catch {
+    error => raise WasmCsInstance::sim_error("terminate", error)
+  }
+  self.component.close()
+}
+
+///|
+/// Upcast for callers that only need the trait object.
+pub fn WasmCsInstance::as_cs(self : WasmCsInstance) -> &@fmi.CsInstance {
+  self
+}

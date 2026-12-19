@@ -1,0 +1,11 @@
+import {
+  "MuVirus/fmi/src/fmi",
+  "moonbitlang/core/encoding/utf8",
+  "tonyfettes/c",
+}
+
+options(
+  "native-stub": [ "wasmtime_shim.c" ],
+)
+
+supported_targets = "native"

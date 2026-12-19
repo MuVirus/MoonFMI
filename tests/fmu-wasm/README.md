@@ -11,8 +11,24 @@ component,宿主能不能驱动完整生命周期,日志能不能走回调。
 | F-07 | LS-WASM 布局打包 + manifest | ✅ `MoonfmiAdder.fmu`,modelDescription 通过 MoonFMI 校验 |
 | F-06 | 浏览器宿主 | ✅ Chromium 内核自动化实测(见 `docs/reports/browser-poc.md`) |
 | F-08 | WASM 导出器 | ✅ `src/export/export_wasm_fmu`(Float64 标量子集),e2e 构建通过 |
+| LS-WASM 宿主 | ✅ `fmi:fmi3@3.0.0` 子集 component,经 wasmtime C API 完成 CS 生命周期(`src/backend/wasmtime`) |
 
 产物和生成的绑定都在 `.cache/`,已被 Git 忽略。
+
+## 0. LS-WASM 子集组件
+
+`lswasm` 组件使用上游 `modelica/fmi-ls-wasm` 的包名与接口,而不是 adder
+私有 world:
+
+```bash
+node tests/fmu-wasm/run.mjs build-lswasm
+```
+
+产物是 `.cache/build/lswasm/lswasm.component.wasm`,导出
+`fmi:fmi3/common@3.0.0` 与 `fmi:fmi3/co-simulation@3.0.0`,导入
+`fmi:fmi3/callbacks@3.0.0`。MoonBit 宿主的端到端用例在
+`src/backend/wasmtime/wasmtime_wbtest.mbt`;设置 `MOONFMI_WASMTIME_DLL`
+指向 wasmtime 运行时才会执行,否则跳过。
 
 ---
 

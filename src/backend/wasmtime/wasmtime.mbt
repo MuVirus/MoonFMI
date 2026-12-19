@@ -1,0 +1,194 @@
+///|
+/// A WebAssembly component FMU driven through the wasmtime C API.
+///
+/// The shim resolves wasmtime at run time (`MOONFMI_WASMTIME_DLL` or a
+/// `wasmtime.dll` on the loader search path), so building this package needs
+/// no wasmtime headers or import library.
+pub struct WasmComponent {
+  handle : @c.Pointer[Unit]
+  mut closed : Bool
+}
+
+///|
+pub suberror WasmtimeError {
+  WasmtimeError(message~ : String)
+}
+
+///|
+#borrow(path, common_name, cs_name, callbacks_name)
+extern "C" fn wasmtime_open(
+  path : Bytes,
+  common_name : Bytes,
+  cs_name : Bytes,
+  callbacks_name : Bytes,
+  log_sink : (Int32, Bytes) -> Unit,
+  log_deliver : FuncRef[((Int32, Bytes) -> Unit, Int32, Bytes) -> Unit],
+) -> @c.Pointer[Unit] = "moonfmi_wasmtime_open"
+
+///|
+extern "C" fn wasmtime_enter_initialization(
+  handle : @c.Pointer[Unit],
+  start : Double,
+  stop : Double,
+) -> Int32 = "moonfmi_wasmtime_enter_initialization"
+
+///|
+extern "C" fn wasmtime_exit_initialization(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_exit_initialization"
+
+///|
+extern "C" fn wasmtime_set_real(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Double,
+) -> Int32 = "moonfmi_wasmtime_set_real"
+
+///|
+extern "C" fn wasmtime_get_real(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Double = "moonfmi_wasmtime_get_real"
+
+///|
+extern "C" fn wasmtime_do_step(
+  handle : @c.Pointer[Unit],
+  current : Double,
+  step : Double,
+) -> Int32 = "moonfmi_wasmtime_do_step"
+
+///|
+extern "C" fn wasmtime_terminate(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_terminate"
+
+///|
+extern "C" fn wasmtime_close(handle : @c.Pointer[Unit]) -> Unit = "moonfmi_wasmtime_close"
+
+///|
+extern "C" fn wasmtime_last_error() -> Bytes = "moonfmi_wasmtime_last_error"
+
+///|
+fn wasmtime_error_text() -> String {
+  @utf8.decode_lossy(wasmtime_last_error().exact_view())
+}
+
+///|
+fn wasmtime_check(status : Int32, what : String) -> Unit raise WasmtimeError {
+  if status != 0 {
+    raise WasmtimeError(message=what + ": " + wasmtime_error_text())
+  }
+}
+
+///|
+/// Opens an LS-WASM co-simulation component and instantiates one instance.
+///
+/// The interface names default to the LS-WASM package
+/// (`fmi:fmi3@3.0.0`); pass explicit names for fixtures that use another
+/// package version.
+pub fn WasmComponent::open(
+  path~ : String,
+  common_name~ : String = "fmi:fmi3/common@3.0.0",
+  cs_name~ : String = "fmi:fmi3/co-simulation@3.0.0",
+  callbacks_name~ : String = "fmi:fmi3/callbacks@3.0.0",
+  on_log~ : ((Int32, String) -> Unit)? = None,
+) -> WasmComponent raise WasmtimeError {
+  let sink : (Int32, Bytes) -> Unit = fn(level, message) {
+    match on_log {
+      Some(callback) =>
+        callback(level, @utf8.decode_lossy(message.exact_view()))
+      None => ()
+    }
+  }
+  let handle = wasmtime_open(
+    @utf8.encode(path),
+    @utf8.encode(common_name),
+    @utf8.encode(cs_name),
+    @utf8.encode(callbacks_name),
+    sink,
+    fn(deliver, level, message) { deliver(level, message) },
+  )
+  if handle.is_null() {
+    raise WasmtimeError(message=wasmtime_error_text())
+  }
+  { handle, closed: false, }
+}
+
+///|
+fn WasmComponent::require_open(
+  self : WasmComponent,
+) -> Unit raise WasmtimeError {
+  if self.closed {
+    raise WasmtimeError(message="component handle is already closed")
+  }
+}
+
+///|
+pub fn WasmComponent::enter_initialization(
+  self : WasmComponent,
+  start : Double,
+  stop : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_enter_initialization(self.handle, start, stop),
+    "enter-initialization-mode",
+  )
+}
+
+///|
+pub fn WasmComponent::exit_initialization(
+  self : WasmComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_exit_initialization(self.handle),
+    "exit-initialization-mode",
+  )
+}
+
+///|
+pub fn WasmComponent::set_real(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_set_real(self.handle, reference, value), "set-real")
+}
+
+///|
+pub fn WasmComponent::get_real(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  let value = wasmtime_get_real(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-real: " + message)
+  }
+  value
+}
+
+///|
+pub fn WasmComponent::do_step(
+  self : WasmComponent,
+  current : Double,
+  step : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_do_step(self.handle, current, step), "do-step")
+}
+
+///|
+pub fn WasmComponent::terminate(
+  self : WasmComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_terminate(self.handle), "terminate")
+}
+
+///|
+pub fn WasmComponent::close(self : WasmComponent) -> Unit {
+  if !self.closed {
+    wasmtime_close(self.handle)
+    self.closed = true
+  }
+}
