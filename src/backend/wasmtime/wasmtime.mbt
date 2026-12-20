@@ -82,6 +82,19 @@ extern "C" fn wasmtime_set_int32(
 ) -> Int32 = "moonfmi_wasmtime_set_int32"
 
 ///|
+extern "C" fn wasmtime_set_float32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Float,
+) -> Int32 = "moonfmi_wasmtime_set_float32"
+
+///|
+extern "C" fn wasmtime_get_float32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Float = "moonfmi_wasmtime_get_float32"
+
+///|
 extern "C" fn wasmtime_get_int32(
   handle : @c.Pointer[Unit],
   reference : UInt32,
@@ -326,6 +339,34 @@ pub fn WasmComponent::get_integer(
   let message = wasmtime_error_text()
   if message.length() > 0 {
     raise WasmtimeError(message="get-int32: " + message)
+  }
+  value
+}
+
+///|
+pub fn WasmComponent::set_float32(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Float,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_float32(self.handle, reference, value),
+    "set-float32",
+  )
+}
+
+///|
+pub fn WasmComponent::get_float32(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Float raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_float32(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-float32: " + message)
   }
   value
 }

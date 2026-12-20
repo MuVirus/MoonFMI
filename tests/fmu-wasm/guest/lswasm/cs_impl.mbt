@@ -19,6 +19,7 @@ priv struct CsState {
   mut boolv : Bool
   mut stringv : String
   mut binaryv : FixedArray[Byte]
+  mut f32v : Float
 }
 
 ///|
@@ -47,7 +48,7 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   ignore(event_mode_used)
   ignore(early_return_allowed)
   let rep = states.length()
-  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [] })
+  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0 })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Adder: instantiated",
@@ -367,3 +368,38 @@ pub fn CoSimulationInstance::set_debug_logging(
   @types.Status::OK
 }
 
+
+///|
+pub fn CoSimulationInstance::set_float32(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Float],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 7 {
+      return @types.Status::ERROR
+    }
+    state.f32v = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_float32(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Float], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Float] = FixedArray::make(
+    value_references.length(),
+    0.0,
+  )
+  for index, reference in value_references {
+    if reference != 7 {
+      return Err(@types.Status::ERROR)
+    }
+    values[index] = state.f32v
+  }
+  Ok(values)
+}

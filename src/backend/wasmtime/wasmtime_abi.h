@@ -28,6 +28,7 @@ typedef struct mw_name {
 #define MW_VAL_U8 2
 #define MW_VAL_S32 5
 #define MW_VAL_U32 6
+#define MW_VAL_F32 9
 #define MW_VAL_F64 10
 #define MW_VAL_STRING 12
 #define MW_VAL_LIST 13

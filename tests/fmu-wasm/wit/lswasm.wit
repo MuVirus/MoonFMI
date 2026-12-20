@@ -106,6 +106,10 @@ interface co-simulation {
 
     set-debug-logging: func(logging-on: bool, categories: list<string>) -> status;
 
+    set-float32: func(value-references: list<value-reference>, values: list<f32>) -> status;
+
+    get-float32: func(value-references: list<value-reference>) -> result<list<f32>, status>;
+
     set-int32: func(value-references: list<value-reference>, values: list<s32>) -> status;
 
     get-int32: func(value-references: list<value-reference>) -> result<list<s32>, status>;
