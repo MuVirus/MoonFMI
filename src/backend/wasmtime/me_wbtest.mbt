@@ -62,6 +62,8 @@ test "wasmtime drives the LS-WASM Dahlquist ME component" {
   assert_eq(component.state_count(), 1UL)
   assert_eq(component.indicator_count(), 0UL)
   assert_eq(component.output_derivative(2, 0), 0.5)
+  component.set_shift_decimal(31, 0.1)
+  assert_eq(component.shift_decimal(31), 0.1)
   let snapshot = component.save_state()
   component.set_time(0.5)
   component.restore_state(snapshot)

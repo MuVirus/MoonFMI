@@ -15,6 +15,17 @@ interface types {
     fatal,
   }
 
+  enum interval-qualifier {
+    interval-not-yet-known,
+    interval-unchanged,
+    interval-changed,
+  }
+
+  record interval-fraction {
+    counter: u64,
+    resolution: u64,
+  }
+
   record discrete-states-info {
     new-discrete-states-needed: bool,
     terminate-simulation: bool,
@@ -45,7 +56,7 @@ interface callbacks {
 }
 
 interface model-exchange {
-  use types.{value-reference, status, discrete-states-info};
+  use types.{value-reference, status, discrete-states-info, interval-qualifier, interval-fraction};
 
   record completed-step-result {
     enter-event-mode: bool,
@@ -177,6 +188,10 @@ interface model-exchange {
     get-fmu-state: func() -> result<list<u8>, status>;
 
     set-fmu-state: func(state: list<u8>) -> status;
+
+    set-shift-decimal: func(value-references: list<value-reference>, shifts: list<f64>) -> status;
+
+    get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;
   }
 }
 

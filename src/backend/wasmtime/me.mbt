@@ -1025,3 +1025,44 @@ pub fn WasmMeComponent::restore_state(
     "set-fmu-state",
   )
 }
+
+///|
+extern "C" fn wasmtime_me_set_shift_decimal(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  shift : Double,
+) -> Int32 = "moonfmi_wasmtime_me_set_shift_decimal"
+
+///|
+extern "C" fn wasmtime_me_shift_decimal(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Double = "moonfmi_wasmtime_me_shift_decimal"
+
+///|
+pub fn WasmMeComponent::set_shift_decimal(
+  self : WasmMeComponent,
+  reference : UInt32,
+  shift : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_set_shift_decimal(self.handle, reference, shift),
+    "set-shift-decimal",
+  )
+}
+
+///|
+pub fn WasmMeComponent::shift_decimal(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_me_shift_decimal(self.handle, reference)
+  let message = me_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-shift-decimal: " + message)
+  }
+  value
+}

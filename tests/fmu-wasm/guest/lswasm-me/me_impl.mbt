@@ -19,6 +19,7 @@ priv struct MeState {
   mut u32v : UInt
   mut ui : UInt64
   mut f32v : Float
+  mut shiftv : Double
 }
 
 ///|
@@ -42,7 +43,7 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0 })
+  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0, shiftv: 0.0 })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
@@ -728,4 +729,33 @@ pub fn ModelExchangeInstance::set_fmu_state(
     _ => return @types.Status::ERROR
   }
   @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::set_shift_decimal(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  shifts : FixedArray[Double],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 31 {
+      return @types.Status::ERROR
+    }
+    state.shiftv = shifts[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_shift_decimal(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Double], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Double] = FixedArray::make(value_references.length(), 0.0)
+  for index, _reference in value_references {
+    values[index] = state.shiftv
+  }
+  Ok(values)
 }
