@@ -1112,6 +1112,12 @@ struct mw_me_handle {
   mw_func set_int32;
   mw_func get_int32;
   mw_func exit_initialization;
+  mw_func set_debug_logging;
+  mw_func reset;
+  mw_func enter_configuration;
+  mw_func exit_configuration;
+  mw_func enter_step;
+  mw_func evaluate_discrete;
   mw_func terminate;
   mw_val resource;
   double next_event_time;
@@ -1405,7 +1411,25 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->set_int32) != 0 ||
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.get-int32",
-                     &handle->get_int32) != 0;
+                     &handle->get_int32) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-debug-logging",
+                     &handle->set_debug_logging) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.reset",
+                     &handle->reset) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.enter-configuration-mode",
+                     &handle->enter_configuration) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.exit-configuration-mode",
+                     &handle->exit_configuration) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.enter-step-mode",
+                     &handle->enter_step) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.evaluate-discrete-states",
+                     &handle->evaluate_discrete) != 0;
   }
   free(common_iface);
   free(me_iface);
@@ -4046,5 +4070,59 @@ int32_t moonfmi_wasmtime_me_get_int32(void *raw, uint32_t reference) {
     return 0;
   }
   return (int32_t)value;
+}
+
+
+int32_t moonfmi_wasmtime_me_set_debug_logging(void *raw, int32_t logging_on) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_BOOL;
+  args[1].of.boolean = logging_on != 0;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 0;
+  args[2].of.list.data = NULL;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = h->api->func_call(&h->set_debug_logging, h->context, args,
+                                     3, &status, 1);
+  int32_t failed = mw_take_error(h->api, error, "set-debug-logging failed");
+  h->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(h->api, &status, "set-debug-logging failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_me_reset(void *raw) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_g_status(h->api, h->context, &h->resource, &h->reset, "reset failed");
+}
+
+int32_t moonfmi_wasmtime_me_enter_configuration(void *raw) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_g_status(h->api, h->context, &h->resource,
+                     &h->enter_configuration,
+                     "enter-configuration-mode failed");
+}
+
+int32_t moonfmi_wasmtime_me_exit_configuration(void *raw) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_g_status(h->api, h->context, &h->resource, &h->exit_configuration,
+                     "exit-configuration-mode failed");
+}
+
+int32_t moonfmi_wasmtime_me_enter_step(void *raw) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_g_status(h->api, h->context, &h->resource, &h->enter_step,
+                     "enter-step-mode failed");
+}
+
+int32_t moonfmi_wasmtime_me_evaluate_discrete(void *raw) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_g_status(h->api, h->context, &h->resource, &h->evaluate_discrete,
+                     "evaluate-discrete-states failed");
 }
 

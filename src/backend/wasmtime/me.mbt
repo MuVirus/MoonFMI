@@ -396,3 +396,89 @@ pub fn WasmMeComponent::get_integer32(
   }
   value
 }
+
+///|
+extern "C" fn wasmtime_me_set_debug_logging(
+  handle : @c.Pointer[Unit],
+  logging_on : Int32,
+) -> Int32 = "moonfmi_wasmtime_me_set_debug_logging"
+
+///|
+extern "C" fn wasmtime_me_reset(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_reset"
+
+///|
+extern "C" fn wasmtime_me_enter_configuration(
+  handle : @c.Pointer[Unit],
+) -> Int32 = "moonfmi_wasmtime_me_enter_configuration"
+
+///|
+extern "C" fn wasmtime_me_exit_configuration(
+  handle : @c.Pointer[Unit],
+) -> Int32 = "moonfmi_wasmtime_me_exit_configuration"
+
+///|
+extern "C" fn wasmtime_me_enter_step(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_enter_step"
+
+///|
+extern "C" fn wasmtime_me_evaluate_discrete(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_evaluate_discrete"
+
+///|
+pub fn WasmMeComponent::set_debug_logging(
+  self : WasmMeComponent,
+  logging_on : Bool,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_set_debug_logging(self.handle, if logging_on { 1 } else { 0 }),
+    "set-debug-logging",
+  )
+}
+
+///|
+pub fn WasmMeComponent::reset(
+  self : WasmMeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_reset(self.handle), "reset")
+}
+
+///|
+pub fn WasmMeComponent::enter_configuration(
+  self : WasmMeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_enter_configuration(self.handle),
+    "enter-configuration-mode",
+  )
+}
+
+///|
+pub fn WasmMeComponent::exit_configuration(
+  self : WasmMeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_exit_configuration(self.handle),
+    "exit-configuration-mode",
+  )
+}
+
+///|
+pub fn WasmMeComponent::enter_step_mode(
+  self : WasmMeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_enter_step(self.handle), "enter-step-mode")
+}
+
+///|
+pub fn WasmMeComponent::evaluate_discrete_states(
+  self : WasmMeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_evaluate_discrete(self.handle),
+    "evaluate-discrete-states",
+  )
+}

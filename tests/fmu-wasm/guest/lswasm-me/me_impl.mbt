@@ -239,3 +239,59 @@ pub fn ModelExchangeInstance::get_int32(
   Ok(values)
 }
 
+
+///|
+pub fn ModelExchangeInstance::set_debug_logging(
+  self : ModelExchangeInstance,
+  logging_on : Bool,
+  categories : Array[String],
+) -> @types.Status {
+  ignore(self)
+  ignore(logging_on)
+  ignore(categories)
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::reset(
+  self : ModelExchangeInstance,
+) -> @types.Status {
+  let state = state_of(self)
+  state.x = 1.0
+  state.time = 0.0
+  state.terminated = false
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::enter_configuration_mode(
+  self : ModelExchangeInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::exit_configuration_mode(
+  self : ModelExchangeInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::enter_step_mode(
+  self : ModelExchangeInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::evaluate_discrete_states(
+  self : ModelExchangeInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+

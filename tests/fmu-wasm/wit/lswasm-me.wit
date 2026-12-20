@@ -102,6 +102,18 @@ interface model-exchange {
 
     terminate: func() -> status;
 
+    set-debug-logging: func(logging-on: bool, categories: list<string>) -> status;
+
+    reset: func() -> status;
+
+    enter-configuration-mode: func() -> status;
+
+    exit-configuration-mode: func() -> status;
+
+    enter-step-mode: func() -> status;
+
+    evaluate-discrete-states: func() -> status;
+
     set-int32: func(value-references: list<value-reference>, values: list<s32>) -> status;
 
     get-int32: func(value-references: list<value-reference>) -> result<list<s32>, status>;
