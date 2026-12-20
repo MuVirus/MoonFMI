@@ -89,6 +89,8 @@ test "wasmtime drives the LS-WASM Adder component" {
   assert_eq(handle.interval_decimal(14), 0.25)
   handle.set_shift_decimal(14, 0.1)
   assert_eq(handle.shift_decimal(14), 0.1)
+  handle.set_shift_fraction(14, 3UL, 10UL)
+  assert_eq(handle.shift_fraction(14), 3UL)
   handle.set_interval_decimal(14, 0.5)
   assert_eq(handle.interval_decimal(14), 0.5)
   handle.reset()

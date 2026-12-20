@@ -1041,3 +1041,46 @@ pub fn WasmComponent::shift_decimal(
   }
   value
 }
+
+///|
+extern "C" fn wasmtime_shift_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> UInt64 = "moonfmi_wasmtime_shift_fraction"
+
+///|
+pub fn WasmComponent::shift_fraction(
+  self : WasmComponent,
+  reference : UInt32,
+) -> UInt64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let counter = wasmtime_shift_fraction(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-shift-fraction: " + message)
+  }
+  counter
+}
+
+///|
+extern "C" fn wasmtime_set_shift_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  counter : UInt64,
+  resolution : UInt64,
+) -> Int32 = "moonfmi_wasmtime_set_shift_fraction"
+
+///|
+pub fn WasmComponent::set_shift_fraction(
+  self : WasmComponent,
+  reference : UInt32,
+  counter : UInt64,
+  resolution : UInt64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_shift_fraction(self.handle, reference, counter, resolution),
+    "set-shift-fraction",
+  )
+}

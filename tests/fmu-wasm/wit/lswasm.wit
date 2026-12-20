@@ -17,6 +17,11 @@ interface types {
     fatal,
   }
 
+  record interval-fraction {
+    counter: u64,
+    resolution: u64,
+  }
+
   enum interval-qualifier {
     interval-not-yet-known,
     interval-unchanged,
@@ -83,7 +88,7 @@ interface intermediate-update-callbacks {
 }
 
 interface co-simulation {
-  use types.{value-reference, status, discrete-states-info, variable-dependency, interval-qualifier};
+  use types.{value-reference, status, discrete-states-info, variable-dependency, interval-qualifier, interval-fraction};
 
   resource co-simulation-instance {
     /// fmi3InstantiateCoSimulation (the environment callbacks are imports)
@@ -190,6 +195,10 @@ interface co-simulation {
     set-shift-decimal: func(value-references: list<value-reference>, shifts: list<f64>) -> status;
 
     get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;
+
+    set-shift-fraction: func(value-references: list<value-reference>, shifts: list<interval-fraction>) -> status;
+
+    get-shift-fraction: func(value-references: list<value-reference>) -> result<list<interval-fraction>, status>;
 
     get-fmu-state: func() -> result<list<u8>, status>;
 

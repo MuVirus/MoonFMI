@@ -114,6 +114,8 @@ typedef struct mw_component_handle {
   mw_func set_shift_decimal;
   mw_func get_shift_decimal;
   mw_func get_directional_derivative;
+  mw_func set_shift_fraction;
+  mw_func get_shift_fraction;
   mw_func get_adjoint_derivative;
   mw_func set_int32;
   mw_func get_int32;
@@ -808,6 +810,15 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
         mw_find_func(handle, cs,
                      "[method]co-simulation-instance.get-shift-decimal",
                      &handle->get_shift_decimal) != 0;
+  }
+  if (!failed) {
+    failed =
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.set-shift-fraction",
+                     &handle->set_shift_fraction) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.get-shift-fraction",
+                     &handle->get_shift_fraction) != 0;
   }
   /* `common.get-version` is optional for the driver; ignore failures here. */
   mw_export_index common = mw_lookup(handle, NULL, common_iface);
@@ -3549,4 +3560,85 @@ double moonfmi_wasmtime_shift_decimal(void *raw, uint32_t reference) {
   }
   handle->api->val_delete(&result);
   return value;
+}
+
+uint64_t moonfmi_wasmtime_shift_fraction(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_shift_fraction,
+                                          handle->context, args, 2, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-shift-fraction failed");
+  handle->api->resource_delete(args[0].of.resource);
+  uint64_t counter = 0;
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_RECORD && entries[0].of.record.size >= 2) {
+      mw_record_entry *fields = (mw_record_entry *)entries[0].of.record.data;
+      if (fields[0].val.kind == MW_VAL_U64) {
+        counter = fields[0].val.of.u64;
+      }
+    }
+  }
+  handle->api->val_delete(&result);
+  return counter;
+}
+
+int32_t moonfmi_wasmtime_set_shift_fraction(void *raw, uint32_t reference,
+                                            uint64_t counter,
+                                            uint64_t resolution) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_record_entry fields[2];
+  memset(fields, 0, sizeof(fields));
+  fields[0].name.size = 7;
+  fields[0].name.data = (uint8_t *)"counter";
+  fields[0].val.kind = MW_VAL_U64;
+  fields[0].val.of.u64 = counter;
+  fields[1].name.size = 10;
+  fields[1].name.data = (uint8_t *)"resolution";
+  fields[1].val.kind = MW_VAL_U64;
+  fields[1].val.of.u64 = resolution;
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  values[0].kind = MW_VAL_RECORD;
+  values[0].of.record.size = 2;
+  values[0].of.record.data = fields;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_shift_fraction,
+                                          handle->context, args, 3, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-shift-fraction failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-shift-fraction failed");
+  }
+  return failed;
 }
