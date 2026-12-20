@@ -3842,3 +3842,183 @@ double moonfmi_wasmtime_output_derivative(void *raw, uint32_t reference,
   handle->api->val_delete(&result);
   return value;
 }
+
+/* ---- Handle-agnostic helpers ------------------------------------------ */
+
+static int32_t mw_g_status(mw_api *api, mw_context context, mw_val *resource,
+                           mw_func *func, const char *what) {
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = api->resource_clone(resource->of.resource);
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = api->func_call(func, context, &arg, 1, &status, 1);
+  int32_t failed = mw_take_error(api, error, what);
+  api->resource_delete(arg.of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(api, &status, what);
+  }
+  return failed;
+}
+
+static int32_t mw_g_int(mw_api *api, mw_context context, mw_val *resource,
+                        mw_func *func, uint32_t reference, uint8_t kind,
+                        int64_t value, int64_t *out) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  if (out == NULL) {
+    mw_val values[1];
+    memset(values, 0, sizeof(values));
+    mw_int_assign(&values[0], kind, value);
+    mw_val args3[3];
+    args3[0] = args[0];
+    args3[1] = args[1];
+    args3[2].kind = MW_VAL_LIST;
+    args3[2].of.list.size = 1;
+    args3[2].of.list.data = values;
+    mw_val status;
+    memset(&status, 0, sizeof(status));
+    mw_error error = api->func_call(func, context, args3, 3, &status, 1);
+    int32_t failed = mw_take_error(api, error, "int set failed");
+    api->resource_delete(args3[0].of.resource);
+    if (failed == 0) {
+      failed = mw_status_ok(api, &status, "int set failed");
+    }
+    return failed;
+  }
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = api->func_call(func, context, args, 2, &result, 1);
+  int32_t failed = mw_take_error(api, error, "int get failed");
+  api->resource_delete(args[0].of.resource);
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    *out = mw_int_read(&entries[0]);
+  }
+  api->val_delete(&result);
+  return failed;
+}
+
+static int32_t mw_g_str(mw_api *api, mw_context context, mw_val *resource,
+                        mw_func *func, uint32_t reference, uint8_t kind,
+                        moonbit_bytes_t text, moonbit_bytes_t *out) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  int32_t length = text == NULL ? 0 : Moonbit_array_length(text);
+  uint8_t *copy = (uint8_t *)malloc((size_t)(length > 0 ? length : 1));
+  if (copy == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  if (length > 0) {
+    memcpy(copy, text, (size_t)length);
+  }
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  if (out == NULL) {
+    mw_val value;
+    memset(&value, 0, sizeof(value));
+    value.kind = kind;
+    if (kind == MW_VAL_STRING) {
+      value.of.string.size = (size_t)length;
+      value.of.string.data = copy;
+      args[2].kind = MW_VAL_LIST;
+      args[2].of.list.size = 1;
+      args[2].of.list.data = &value;
+      mw_val status;
+      memset(&status, 0, sizeof(status));
+      mw_error error = api->func_call(func, context, args, 3, &status, 1);
+      int32_t failed = mw_take_error(api, error, "string set failed");
+      api->resource_delete(args[0].of.resource);
+      free(copy);
+      if (failed == 0) {
+        failed = mw_status_ok(api, &status, "string set failed");
+      }
+      return failed;
+    }
+    /* Binary: list of u8 inside a list. */
+    mw_val *bytes = (mw_val *)calloc((size_t)(length > 0 ? length : 1),
+                                     sizeof(mw_val));
+    if (bytes == NULL) {
+      free(copy);
+      api->resource_delete(args[0].of.resource);
+      mw_set_error("out of memory");
+      return -1;
+    }
+    for (int32_t i = 0; i < length; i++) {
+      bytes[i].kind = MW_VAL_U8;
+      bytes[i].of.u8 = copy[i];
+    }
+    mw_val inner;
+    memset(&inner, 0, sizeof(inner));
+    inner.kind = MW_VAL_LIST;
+    inner.of.list.size = (size_t)length;
+    inner.of.list.data = bytes;
+    args[2].kind = MW_VAL_LIST;
+    args[2].of.list.size = 1;
+    args[2].of.list.data = &inner;
+    mw_val status;
+    memset(&status, 0, sizeof(status));
+    mw_error error = api->func_call(func, context, args, 3, &status, 1);
+    int32_t failed = mw_take_error(api, error, "binary set failed");
+    api->resource_delete(args[0].of.resource);
+    free(bytes);
+    free(copy);
+    if (failed == 0) {
+      failed = mw_status_ok(api, &status, "binary set failed");
+    }
+    return failed;
+  }
+  free(copy);
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = api->func_call(func, context, args, 2, &result, 1);
+  int32_t failed = mw_take_error(api, error, "string get failed");
+  api->resource_delete(args[0].of.resource);
+  *out = moonbit_make_bytes(0, 0);
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (kind == MW_VAL_STRING && entries[0].kind == MW_VAL_STRING) {
+      moonbit_bytes_t bytes =
+          moonbit_make_bytes((int32_t)entries[0].of.string.size, 0);
+      if (entries[0].of.string.size > 0) {
+        memcpy(bytes, entries[0].of.string.data, entries[0].of.string.size);
+      }
+      *out = bytes;
+    } else if (kind == MW_VAL_LIST && entries[0].kind == MW_VAL_LIST) {
+      size_t size = entries[0].of.list.size;
+      mw_val *values = (mw_val *)entries[0].of.list.data;
+      moonbit_bytes_t bytes = moonbit_make_bytes((int32_t)size, 0);
+      uint8_t *target = (uint8_t *)bytes;
+      for (size_t i = 0; i < size; i++) {
+        target[i] = values[i].kind == MW_VAL_U8 ? values[i].of.u8 : 0;
+      }
+      *out = bytes;
+    }
+  }
+  api->val_delete(&result);
+  return failed;
+}
