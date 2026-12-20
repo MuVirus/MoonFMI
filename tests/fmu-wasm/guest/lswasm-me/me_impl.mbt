@@ -20,6 +20,7 @@ priv struct MeState {
   mut ui : UInt64
   mut f32v : Float
   mut shiftv : Double
+  mut intervalv : Double
 }
 
 ///|
@@ -43,7 +44,7 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0, shiftv: 0.0 })
+  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0, shiftv: 0.0, intervalv: 0.25 })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
@@ -756,6 +757,38 @@ pub fn ModelExchangeInstance::get_shift_decimal(
   let values : FixedArray[Double] = FixedArray::make(value_references.length(), 0.0)
   for index, _reference in value_references {
     values[index] = state.shiftv
+  }
+  Ok(values)
+}
+
+///|
+pub fn ModelExchangeInstance::set_interval_decimal(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  intervals : FixedArray[Double],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 31 {
+      return @types.Status::ERROR
+    }
+    state.intervalv = intervals[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_interval_decimal(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[Array[(Double, @types.IntervalQualifier)], @types.Status] {
+  let state = state_of(self)
+  let values : Array[(Double, @types.IntervalQualifier)] = []
+  for reference in value_references {
+    if reference != 31 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push((state.intervalv, @types.IntervalQualifier::INTERVAL_UNCHANGED))
   }
   Ok(values)
 }
