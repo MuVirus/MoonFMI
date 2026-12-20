@@ -54,6 +54,8 @@ test "wasmtime drives the LS-WASM Dahlquist ME component" {
   assert_eq(component.get_string(22), "me")
   component.set_binary(23, Bytes::from_array([1, 2]))
   assert_eq(component.get_binary(23).length(), 2)
+  component.set_int8(24, 12)
+  assert_eq(component.get_int8(24), 12)
   component.set_integer32(20, 7)
   assert_eq(component.get_integer32(20), 7)
   component.terminate()
