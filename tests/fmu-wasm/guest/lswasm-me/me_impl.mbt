@@ -15,6 +15,7 @@ priv struct MeState {
   mut smi : Int
   mut si : Int64
   mut u8v : Byte
+  mut umi : UInt
 }
 
 ///|
@@ -38,7 +39,7 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0 })
+  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
@@ -513,6 +514,35 @@ pub fn ModelExchangeInstance::get_uint8(
   let values : FixedArray[Byte] = FixedArray::make(value_references.length(), 0)
   for index, _reference in value_references {
     values[index] = state.u8v
+  }
+  Ok(values)
+}
+
+///|
+pub fn ModelExchangeInstance::set_uint16(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : Array[UInt],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 28 {
+      return @types.Status::ERROR
+    }
+    state.umi = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_uint16(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[Array[UInt], @types.Status] {
+  let state = state_of(self)
+  let values : Array[UInt] = []
+  for _reference in value_references {
+    values.push(state.umi)
   }
   Ok(values)
 }
