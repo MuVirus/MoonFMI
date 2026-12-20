@@ -187,6 +187,10 @@ interface co-simulation {
 
     get-interval-decimal: func(value-references: list<value-reference>) -> result<list<tuple<f64, interval-qualifier>>, status>;
 
+    set-shift-decimal: func(value-references: list<value-reference>, shifts: list<f64>) -> status;
+
+    get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;
+
     get-fmu-state: func() -> result<list<u8>, status>;
 
     set-fmu-state: func(state: list<u8>) -> status;

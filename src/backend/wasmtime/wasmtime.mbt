@@ -1000,3 +1000,44 @@ pub fn WasmComponent::interval_decimal(
   }
   value
 }
+
+///|
+extern "C" fn wasmtime_set_shift_decimal(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  shift : Double,
+) -> Int32 = "moonfmi_wasmtime_set_shift_decimal"
+
+///|
+extern "C" fn wasmtime_shift_decimal(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Double = "moonfmi_wasmtime_shift_decimal"
+
+///|
+pub fn WasmComponent::set_shift_decimal(
+  self : WasmComponent,
+  reference : UInt32,
+  shift : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_shift_decimal(self.handle, reference, shift),
+    "set-shift-decimal",
+  )
+}
+
+///|
+pub fn WasmComponent::shift_decimal(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_shift_decimal(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-shift-decimal: " + message)
+  }
+  value
+}

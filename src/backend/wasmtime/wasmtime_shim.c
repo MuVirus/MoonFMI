@@ -111,6 +111,8 @@ typedef struct mw_component_handle {
   mw_func set_interval_decimal;
   mw_func get_interval_decimal;
   mw_func get_variable_dependencies;
+  mw_func set_shift_decimal;
+  mw_func get_shift_decimal;
   mw_func get_directional_derivative;
   mw_func get_adjoint_derivative;
   mw_func set_int32;
@@ -797,6 +799,15 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
         mw_find_func(handle, cs,
                      "[method]co-simulation-instance.get-interval-decimal",
                      &handle->get_interval_decimal) != 0;
+  }
+  if (!failed) {
+    failed =
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.set-shift-decimal",
+                     &handle->set_shift_decimal) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.get-shift-decimal",
+                     &handle->get_shift_decimal) != 0;
   }
   /* `common.get-version` is optional for the driver; ignore failures here. */
   mw_export_index common = mw_lookup(handle, NULL, common_iface);
@@ -3472,4 +3483,70 @@ double moonfmi_wasmtime_get_interval_decimal(void *raw, uint32_t reference,
 
 double moonfmi_wasmtime_interval_decimal(void *raw, uint32_t reference) {
   return moonfmi_wasmtime_get_interval_decimal(raw, reference, NULL);
+}
+
+int32_t moonfmi_wasmtime_set_shift_decimal(void *raw, uint32_t reference,
+                                           double shift) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  values[0].kind = MW_VAL_F64;
+  values[0].of.f64 = shift;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_shift_decimal,
+                                          handle->context, args, 3, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-shift-decimal failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-shift-decimal failed");
+  }
+  return failed;
+}
+
+double moonfmi_wasmtime_shift_decimal(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_shift_decimal,
+                                          handle->context, args, 2, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-shift-decimal failed");
+  handle->api->resource_delete(args[0].of.resource);
+  double value = 0.0;
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_F64) {
+      value = entries[0].of.f64;
+    }
+  }
+  handle->api->val_delete(&result);
+  return value;
 }

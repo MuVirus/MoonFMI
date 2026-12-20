@@ -21,6 +21,7 @@ priv struct CsState {
   mut binaryv : FixedArray[Byte]
   mut f32v : Float
   mut clockv : Bool
+  mut shiftv : Double
   mut intervalv : Double
   mut smi : Int
   mut si : Int64
@@ -56,7 +57,7 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   ignore(event_mode_used)
   ignore(early_return_allowed)
   let rep = states.length()
-  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, clockv: false, intervalv: 0.25, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL })
+  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, clockv: false, intervalv: 0.25, shiftv: 0.0, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Adder: instantiated",
@@ -772,6 +773,41 @@ pub fn CoSimulationInstance::get_interval_decimal(
       return Err(@types.Status::ERROR)
     }
     values.push((state.intervalv, @types.IntervalQualifier::INTERVAL_UNCHANGED))
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_shift_decimal(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  shifts : FixedArray[Double],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 14 {
+      return @types.Status::ERROR
+    }
+    state.shiftv = shifts[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_shift_decimal(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Double], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Double] = FixedArray::make(
+    value_references.length(),
+    0.0,
+  )
+  for index, reference in value_references {
+    if reference != 14 {
+      return Err(@types.Status::ERROR)
+    }
+    values[index] = state.shiftv
   }
   Ok(values)
 }
