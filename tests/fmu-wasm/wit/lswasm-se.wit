@@ -15,6 +15,15 @@ interface types {
     fatal,
   }
 
+  record discrete-states-info {
+    new-discrete-states-needed: bool,
+    terminate-simulation: bool,
+    nominals-of-continuous-states-changed: bool,
+    values-of-continuous-states-changed: bool,
+    next-event-time-defined: bool,
+    next-event-time: f64,
+  }
+
   enum interval-qualifier {
     interval-not-yet-known,
     interval-unchanged,
@@ -42,7 +51,7 @@ interface callbacks {
 }
 
 interface scheduled-execution {
-  use types.{value-reference, status, interval-qualifier};
+  use types.{value-reference, status, interval-qualifier, discrete-states-info};
 
   resource scheduled-execution-instance {
     instantiate-scheduled-execution: static func(
@@ -89,6 +98,20 @@ interface scheduled-execution {
     ) -> result<list<f64>, status>;
 
     terminate: func() -> status;
+
+    set-debug-logging: func(logging-on: bool, categories: list<string>) -> status;
+
+    reset: func() -> status;
+
+    enter-event-mode: func() -> status;
+
+    update-discrete-states: func() -> result<discrete-states-info, status>;
+
+    evaluate-discrete-states: func() -> status;
+
+    enter-configuration-mode: func() -> status;
+
+    exit-configuration-mode: func() -> status;
   }
 }
 

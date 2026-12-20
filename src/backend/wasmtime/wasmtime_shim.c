@@ -105,6 +105,7 @@ typedef struct mw_component_handle {
   mw_func get_uint64;
   mw_func enter_configuration;
   mw_func exit_configuration;
+  double next_event_time;
   mw_func set_clock;
   mw_func get_clock;
   mw_func get_dependency_count;
@@ -2107,6 +2108,14 @@ struct mw_se_handle {
   mw_func get_interval;
   mw_func activate;
   mw_func set_float64;
+  mw_func set_debug_logging;
+  mw_func reset;
+  mw_func enter_event;
+  mw_func update_discrete;
+  mw_func evaluate_discrete;
+  mw_func enter_configuration;
+  mw_func exit_configuration;
+  double next_event_time;
   mw_func get_float64;
   mw_func enter_initialization;
   mw_func exit_initialization;
@@ -2376,7 +2385,28 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
             &handle->exit_initialization) != 0 ||
         mw_find_func((mw_component_handle *)handle, se,
                      "[method]scheduled-execution-instance.terminate",
-                     &handle->terminate) != 0;
+                     &handle->terminate) != 0 ||
+        mw_find_func((mw_component_handle *)handle, se,
+                     "[method]scheduled-execution-instance.set-debug-logging",
+                     &handle->set_debug_logging) != 0 ||
+        mw_find_func((mw_component_handle *)handle, se,
+                     "[method]scheduled-execution-instance.reset",
+                     &handle->reset) != 0 ||
+        mw_find_func((mw_component_handle *)handle, se,
+                     "[method]scheduled-execution-instance.enter-event-mode",
+                     &handle->enter_event) != 0 ||
+        mw_find_func((mw_component_handle *)handle, se,
+                     "[method]scheduled-execution-instance.update-discrete-states",
+                     &handle->update_discrete) != 0 ||
+        mw_find_func((mw_component_handle *)handle, se,
+                     "[method]scheduled-execution-instance.evaluate-discrete-states",
+                     &handle->evaluate_discrete) != 0 ||
+        mw_find_func((mw_component_handle *)handle, se,
+                     "[method]scheduled-execution-instance.enter-configuration-mode",
+                     &handle->enter_configuration) != 0 ||
+        mw_find_func((mw_component_handle *)handle, se,
+                     "[method]scheduled-execution-instance.exit-configuration-mode",
+                     &handle->exit_configuration) != 0;
   }
   free(common_iface);
   free(se_iface);
@@ -5104,4 +5134,167 @@ moonbit_bytes_t moonfmi_wasmtime_me_first_dependency(void *raw,
     memcpy(bytes, text, len);
   }
   return bytes;
+}
+
+int32_t moonfmi_wasmtime_se_set_debug_logging(void *raw, int32_t logging_on) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_BOOL;
+  args[1].of.boolean = logging_on != 0;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 0;
+  args[2].of.list.data = NULL;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  int32_t failed = mw_se_call(handle, &handle->set_debug_logging, args, 3,
+                              &status, 1, "set-debug-logging failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed =
+        mw_status_ok(handle->api, &status, "set-debug-logging failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_se_reset(void *raw) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  int32_t failed = mw_se_call(handle, &handle->reset, &arg, 1, &status, 1,
+                              "reset failed");
+  handle->api->resource_delete(arg.of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "reset failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_se_enter_event(void *raw) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  int32_t failed = mw_se_call(handle, &handle->enter_event, &arg, 1, &status,
+                              1, "enter-event-mode failed");
+  handle->api->resource_delete(arg.of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "enter-event-mode failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_se_update_discrete(void *raw) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  int32_t failed = mw_se_call(handle, &handle->update_discrete, &arg, 1,
+                              &result, 1, "update-discrete-states failed");
+  handle->api->resource_delete(arg.of.resource);
+  handle->next_event_time = 0.0;
+  if (failed != 0) {
+    return failed;
+  }
+  if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+      result.of.result.val == NULL ||
+      result.of.result.val->kind != MW_VAL_RECORD) {
+    mw_set_error("update-discrete-states returned no record");
+    handle->api->val_delete(&result);
+    return -1;
+  }
+  mw_record_entry *entries = (mw_record_entry *)result.of.result.val->of.record.data;
+  size_t count = result.of.result.val->of.record.size;
+  int32_t flags = 0;
+  if (count >= 6) {
+    if (entries[0].val.of.boolean) {
+      flags |= 1;
+    }
+    if (entries[1].val.of.boolean) {
+      flags |= 2;
+    }
+    if (entries[2].val.of.boolean) {
+      flags |= 4;
+    }
+    if (entries[3].val.of.boolean) {
+      flags |= 8;
+    }
+    if (entries[4].val.of.boolean) {
+      flags |= 16;
+    }
+    if (entries[5].val.kind == MW_VAL_F64) {
+      handle->next_event_time = entries[5].val.of.f64;
+    }
+  }
+  handle->api->val_delete(&result);
+  return flags;
+}
+
+double moonfmi_wasmtime_se_next_event_time(void *raw) {
+  return ((mw_se_handle *)raw)->next_event_time;
+}
+
+int32_t moonfmi_wasmtime_se_evaluate_discrete(void *raw) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  int32_t failed = mw_se_call(handle, &handle->evaluate_discrete, &arg, 1,
+                              &status, 1, "evaluate-discrete-states failed");
+  handle->api->resource_delete(arg.of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "evaluate-discrete-states failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_se_enter_configuration(void *raw) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  int32_t failed = mw_se_call(handle, &handle->enter_configuration, &arg, 1,
+                              &status, 1, "enter-configuration-mode failed");
+  handle->api->resource_delete(arg.of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status,
+                          "enter-configuration-mode failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_se_exit_configuration(void *raw) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  int32_t failed = mw_se_call(handle, &handle->exit_configuration, &arg, 1,
+                              &status, 1, "exit-configuration-mode failed");
+  handle->api->resource_delete(arg.of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status,
+                          "exit-configuration-mode failed");
+  }
+  return failed;
 }

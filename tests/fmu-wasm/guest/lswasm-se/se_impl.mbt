@@ -184,3 +184,74 @@ pub fn ScheduledExecutionInstance::dtor(
 ) -> Unit {
   ignore(self)
 }
+
+///|
+pub fn ScheduledExecutionInstance::set_debug_logging(
+  self : ScheduledExecutionInstance,
+  logging_on : Bool,
+  categories : Array[String],
+) -> @types.Status {
+  ignore(self)
+  ignore(logging_on)
+  ignore(categories)
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::reset(
+  self : ScheduledExecutionInstance,
+) -> @types.Status {
+  let state = state_of(self)
+  state.y = 0.0
+  state.time = 0.0
+  state.terminated = false
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::enter_event_mode(
+  self : ScheduledExecutionInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::update_discrete_states(
+  self : ScheduledExecutionInstance,
+) -> Result[@types.DiscreteStatesInfo, @types.Status] {
+  ignore(self)
+  Ok({
+    new_discrete_states_needed: false,
+    terminate_simulation: false,
+    nominals_of_continuous_states_changed: false,
+    values_of_continuous_states_changed: false,
+    next_event_time_defined: false,
+    next_event_time: 0.0,
+  })
+}
+
+///|
+pub fn ScheduledExecutionInstance::evaluate_discrete_states(
+  self : ScheduledExecutionInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::enter_configuration_mode(
+  self : ScheduledExecutionInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::exit_configuration_mode(
+  self : ScheduledExecutionInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+

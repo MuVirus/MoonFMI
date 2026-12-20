@@ -258,3 +258,115 @@ pub fn WasmSeComponent::close(self : WasmSeComponent) -> Unit {
     self.closed = true
   }
 }
+
+///|
+extern "C" fn wasmtime_se_set_debug_logging(
+  handle : @c.Pointer[Unit],
+  logging_on : Int32,
+) -> Int32 = "moonfmi_wasmtime_se_set_debug_logging"
+
+///|
+extern "C" fn wasmtime_se_reset(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_reset"
+
+///|
+extern "C" fn wasmtime_se_enter_event(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_enter_event"
+
+///|
+extern "C" fn wasmtime_se_update_discrete(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_update_discrete"
+
+///|
+extern "C" fn wasmtime_se_next_event_time(handle : @c.Pointer[Unit]) -> Double = "moonfmi_wasmtime_se_next_event_time"
+
+///|
+extern "C" fn wasmtime_se_evaluate_discrete(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_evaluate_discrete"
+
+///|
+extern "C" fn wasmtime_se_enter_configuration(
+  handle : @c.Pointer[Unit],
+) -> Int32 = "moonfmi_wasmtime_se_enter_configuration"
+
+///|
+extern "C" fn wasmtime_se_exit_configuration(
+  handle : @c.Pointer[Unit],
+) -> Int32 = "moonfmi_wasmtime_se_exit_configuration"
+
+///|
+pub fn WasmSeComponent::set_debug_logging(
+  self : WasmSeComponent,
+  logging_on : Bool,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_set_debug_logging(self.handle, if logging_on { 1 } else { 0 }),
+    "set-debug-logging",
+  )
+}
+
+///|
+pub fn WasmSeComponent::reset(
+  self : WasmSeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_reset(self.handle), "reset")
+}
+
+///|
+pub fn WasmSeComponent::enter_event_mode(
+  self : WasmSeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_enter_event(self.handle), "enter-event-mode")
+}
+
+///|
+pub fn WasmSeComponent::update_discrete_states(
+  self : WasmSeComponent,
+) -> @fmi.EventInfo raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let flags = wasmtime_se_update_discrete(self.handle)
+  if flags < 0 {
+    raise WasmtimeError(message="update-discrete-states: " + se_error_text())
+  }
+  {
+    new_discrete_states_needed: (flags & 1) != 0,
+    terminate_simulation: (flags & 2) != 0,
+    nominals_changed: (flags & 4) != 0,
+    states_changed: (flags & 8) != 0,
+    next_event_time_defined: (flags & 16) != 0,
+    next_event_time: wasmtime_se_next_event_time(self.handle),
+  }
+}
+
+///|
+pub fn WasmSeComponent::evaluate_discrete_states(
+  self : WasmSeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_evaluate_discrete(self.handle),
+    "evaluate-discrete-states",
+  )
+}
+
+///|
+pub fn WasmSeComponent::enter_configuration(
+  self : WasmSeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_enter_configuration(self.handle),
+    "enter-configuration-mode",
+  )
+}
+
+///|
+pub fn WasmSeComponent::exit_configuration(
+  self : WasmSeComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_exit_configuration(self.handle),
+    "exit-configuration-mode",
+  )
+}

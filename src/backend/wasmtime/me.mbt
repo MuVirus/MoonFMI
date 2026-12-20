@@ -730,7 +730,7 @@ pub fn WasmMeComponent::set_uint8(
 ) -> Unit raise WasmtimeError {
   self.require_open()
   me_check(
-    wasmtime_me_set_uint8(self.handle, reference, value.to_int()),
+    wasmtime_me_set_uint8(self.handle, reference, value.reinterpret_as_int()),
     "set-uint8",
   )
 }
@@ -747,7 +747,7 @@ pub fn WasmMeComponent::get_uint8(
   if message.length() > 0 {
     raise WasmtimeError(message="get-uint8: " + message)
   }
-  value.to_uint()
+  value.reinterpret_as_uint()
 }
 
 ///|
@@ -771,7 +771,7 @@ pub fn WasmMeComponent::set_uint16(
 ) -> Unit raise WasmtimeError {
   self.require_open()
   me_check(
-    wasmtime_me_set_uint16(self.handle, reference, value.to_int()),
+    wasmtime_me_set_uint16(self.handle, reference, value.reinterpret_as_int()),
     "set-uint16",
   )
 }
@@ -788,7 +788,7 @@ pub fn WasmMeComponent::get_uint16(
   if message.length() > 0 {
     raise WasmtimeError(message="get-uint16: " + message)
   }
-  value.to_uint()
+  value.reinterpret_as_uint()
 }
 
 ///|
@@ -838,7 +838,11 @@ pub fn WasmMeComponent::set_uint32(
 ) -> Unit raise WasmtimeError {
   self.require_open()
   me_check(
-    wasmtime_me_set_uint32(self.handle, reference, value.to_int().to_int64()),
+    wasmtime_me_set_uint32(
+      self.handle,
+      reference,
+      value.reinterpret_as_int().to_int64(),
+    ),
     "set-uint32",
   )
 }
@@ -855,7 +859,7 @@ pub fn WasmMeComponent::get_uint32(
   if message.length() > 0 {
     raise WasmtimeError(message="get-uint32: " + message)
   }
-  value.to_int().to_uint()
+  value.to_int().reinterpret_as_uint()
 }
 
 ///|
