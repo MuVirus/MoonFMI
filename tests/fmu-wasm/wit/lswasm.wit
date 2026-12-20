@@ -196,6 +196,14 @@ interface co-simulation {
 
     get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;
 
+    set-interval-fraction: func(value-references: list<value-reference>, intervals: list<interval-fraction>) -> status;
+
+    get-interval-fraction: func(value-references: list<value-reference>) -> result<list<tuple<interval-fraction, interval-qualifier>>, status>;
+
+    set-input-derivatives: func(requests: list<tuple<value-reference, u32>>, values: list<f64>) -> status;
+
+    get-output-derivatives: func(requests: list<tuple<value-reference, u32>>) -> result<list<f64>, status>;
+
     set-shift-fraction: func(value-references: list<value-reference>, shifts: list<interval-fraction>) -> status;
 
     get-shift-fraction: func(value-references: list<value-reference>) -> result<list<interval-fraction>, status>;

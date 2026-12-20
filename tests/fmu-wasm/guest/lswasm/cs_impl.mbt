@@ -24,6 +24,9 @@ priv struct CsState {
   mut shiftv : Double
   mut shift_counter : UInt64
   mut shift_resolution : UInt64
+  mut interval_counter : UInt64
+  mut interval_resolution : UInt64
+  mut last_derivative : Double
   mut intervalv : Double
   mut smi : Int
   mut si : Int64
@@ -59,7 +62,7 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   ignore(event_mode_used)
   ignore(early_return_allowed)
   let rep = states.length()
-  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, clockv: false, intervalv: 0.25, shift_counter: 0UL, shift_resolution: 1UL, shiftv: 0.0, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL })
+  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, clockv: false, intervalv: 0.25, shift_counter: 0UL, interval_counter: 0UL, interval_resolution: 1UL, last_derivative: 0.0, shift_resolution: 1UL, shiftv: 0.0, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Adder: instantiated",
@@ -847,4 +850,63 @@ pub fn CoSimulationInstance::set_shift_fraction(
     state.shift_resolution = shifts[index].resolution
   }
   @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::set_interval_fraction(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  intervals : Array[@types.IntervalFraction],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 14 {
+      return @types.Status::ERROR
+    }
+    state.interval_counter = intervals[index].counter
+    state.interval_resolution = intervals[index].resolution
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_interval_fraction(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[Array[(@types.IntervalFraction, @types.IntervalQualifier)], @types.Status] {
+  let state = state_of(self)
+  let values : Array[(@types.IntervalFraction, @types.IntervalQualifier)] = []
+  for reference in value_references {
+    if reference != 14 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(({ counter: state.interval_counter, resolution: state.interval_resolution }, @types.IntervalQualifier::INTERVAL_UNCHANGED))
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_input_derivatives(
+  self : CoSimulationInstance,
+  requests : Array[(UInt, UInt)],
+  values : FixedArray[Double],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, _request in requests {
+    state.last_derivative = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_output_derivatives(
+  self : CoSimulationInstance,
+  requests : Array[(UInt, UInt)],
+) -> Result[FixedArray[Double], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Double] = FixedArray::make(requests.length(), 0.0)
+  for index, _request in requests {
+    values[index] = state.last_derivative
+  }
+  Ok(values)
 }

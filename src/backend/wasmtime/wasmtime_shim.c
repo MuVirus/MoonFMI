@@ -114,6 +114,11 @@ typedef struct mw_component_handle {
   mw_func set_shift_decimal;
   mw_func get_shift_decimal;
   mw_func get_directional_derivative;
+  mw_func set_interval_fraction;
+  mw_func get_interval_fraction;
+  mw_func set_input_derivatives;
+  mw_func get_output_derivatives;
+  uint64_t cached_resolution;
   mw_func set_shift_fraction;
   mw_func get_shift_fraction;
   mw_func get_adjoint_derivative;
@@ -819,6 +824,21 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
         mw_find_func(handle, cs,
                      "[method]co-simulation-instance.get-shift-fraction",
                      &handle->get_shift_fraction) != 0;
+  }
+  if (!failed) {
+    failed =
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.set-interval-fraction",
+                     &handle->set_interval_fraction) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.get-interval-fraction",
+                     &handle->get_interval_fraction) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.set-input-derivatives",
+                     &handle->set_input_derivatives) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.get-output-derivatives",
+                     &handle->get_output_derivatives) != 0;
   }
   /* `common.get-version` is optional for the driver; ignore failures here. */
   mw_export_index common = mw_lookup(handle, NULL, common_iface);
@@ -3641,4 +3661,184 @@ int32_t moonfmi_wasmtime_set_shift_fraction(void *raw, uint32_t reference,
     failed = mw_status_ok(handle->api, &status, "set-shift-fraction failed");
   }
   return failed;
+}
+
+static int32_t mw_cs_set_fraction(mw_component_handle *handle, mw_func *func,
+                                  uint32_t reference, uint64_t counter,
+                                  uint64_t resolution) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_record_entry fields[2];
+  memset(fields, 0, sizeof(fields));
+  fields[0].name.size = 7;
+  fields[0].name.data = (uint8_t *)"counter";
+  fields[0].val.kind = MW_VAL_U64;
+  fields[0].val.of.u64 = counter;
+  fields[1].name.size = 10;
+  fields[1].name.data = (uint8_t *)"resolution";
+  fields[1].val.kind = MW_VAL_U64;
+  fields[1].val.of.u64 = resolution;
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  values[0].kind = MW_VAL_RECORD;
+  values[0].of.record.size = 2;
+  values[0].of.record.data = fields;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(func, handle->context, args, 3,
+                                          &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "fraction set failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "fraction set failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_set_interval_fraction(void *raw, uint32_t reference,
+                                               uint64_t counter,
+                                               uint64_t resolution) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_cs_set_fraction(handle, &handle->set_interval_fraction, reference,
+                            counter, resolution);
+}
+
+uint64_t moonfmi_wasmtime_interval_fraction(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_interval_fraction,
+                                          handle->context, args, 2, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-interval-fraction failed");
+  handle->api->resource_delete(args[0].of.resource);
+  uint64_t counter = 0;
+  handle->cached_resolution = 0;
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    mw_val *fields = NULL;
+    size_t count = 0;
+    if (entries[0].kind == MW_VAL_TUPLE) {
+      fields = (mw_val *)entries[0].of.list.data;
+      count = entries[0].of.list.size;
+    }
+    if (fields != NULL && count >= 1 && fields[0].kind == MW_VAL_RECORD &&
+        fields[0].of.record.size >= 2) {
+      mw_record_entry *record = (mw_record_entry *)fields[0].of.record.data;
+      if (record[0].val.kind == MW_VAL_U64) {
+        counter = record[0].val.of.u64;
+      }
+      if (record[1].val.kind == MW_VAL_U64) {
+        handle->cached_resolution = record[1].val.of.u64;
+      }
+    }
+  }
+  handle->api->val_delete(&result);
+  return counter;
+}
+
+int32_t moonfmi_wasmtime_set_input_derivative(void *raw, uint32_t reference,
+                                              uint32_t order, double value) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val tuple[2];
+  memset(tuple, 0, sizeof(tuple));
+  tuple[0].kind = MW_VAL_U32;
+  tuple[0].of.u32 = reference;
+  tuple[1].kind = MW_VAL_U32;
+  tuple[1].of.u32 = order;
+  mw_val requests[1];
+  memset(requests, 0, sizeof(requests));
+  requests[0].kind = MW_VAL_TUPLE;
+  requests[0].of.list.size = 2;
+  requests[0].of.list.data = tuple;
+  mw_val seeds[1];
+  memset(seeds, 0, sizeof(seeds));
+  seeds[0].kind = MW_VAL_F64;
+  seeds[0].of.f64 = value;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = requests;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = seeds;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_input_derivatives,
+                                          handle->context, args, 3, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-input-derivatives failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-input-derivatives failed");
+  }
+  return failed;
+}
+
+double moonfmi_wasmtime_output_derivative(void *raw, uint32_t reference,
+                                          uint32_t order) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val tuple[2];
+  memset(tuple, 0, sizeof(tuple));
+  tuple[0].kind = MW_VAL_U32;
+  tuple[0].of.u32 = reference;
+  tuple[1].kind = MW_VAL_U32;
+  tuple[1].of.u32 = order;
+  mw_val requests[1];
+  memset(requests, 0, sizeof(requests));
+  requests[0].kind = MW_VAL_TUPLE;
+  requests[0].of.list.size = 2;
+  requests[0].of.list.data = tuple;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = requests;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_output_derivatives,
+                                          handle->context, args, 2, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-output-derivatives failed");
+  handle->api->resource_delete(args[0].of.resource);
+  double value = 0.0;
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_F64) {
+      value = entries[0].of.f64;
+    }
+  }
+  handle->api->val_delete(&result);
+  return value;
 }

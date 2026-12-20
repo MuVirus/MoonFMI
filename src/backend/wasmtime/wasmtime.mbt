@@ -1084,3 +1084,91 @@ pub fn WasmComponent::set_shift_fraction(
     "set-shift-fraction",
   )
 }
+
+///|
+extern "C" fn wasmtime_set_interval_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  counter : UInt64,
+  resolution : UInt64,
+) -> Int32 = "moonfmi_wasmtime_set_interval_fraction"
+
+///|
+extern "C" fn wasmtime_interval_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> UInt64 = "moonfmi_wasmtime_interval_fraction"
+
+///|
+extern "C" fn wasmtime_set_input_derivative(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  order : UInt32,
+  value : Double,
+) -> Int32 = "moonfmi_wasmtime_set_input_derivative"
+
+///|
+extern "C" fn wasmtime_output_derivative(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  order : UInt32,
+) -> Double = "moonfmi_wasmtime_output_derivative"
+
+///|
+pub fn WasmComponent::set_interval_fraction(
+  self : WasmComponent,
+  reference : UInt32,
+  counter : UInt64,
+  resolution : UInt64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_interval_fraction(self.handle, reference, counter, resolution),
+    "set-interval-fraction",
+  )
+}
+
+///|
+pub fn WasmComponent::interval_fraction(
+  self : WasmComponent,
+  reference : UInt32,
+) -> UInt64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let counter = wasmtime_interval_fraction(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-interval-fraction: " + message)
+  }
+  counter
+}
+
+///|
+pub fn WasmComponent::set_input_derivative(
+  self : WasmComponent,
+  reference : UInt32,
+  order : UInt32,
+  value : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_input_derivative(self.handle, reference, order, value),
+    "set-input-derivatives",
+  )
+}
+
+///|
+pub fn WasmComponent::output_derivative(
+  self : WasmComponent,
+  reference : UInt32,
+  order : UInt32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_output_derivative(self.handle, reference, order)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-output-derivatives: " + message)
+  }
+  value
+}
