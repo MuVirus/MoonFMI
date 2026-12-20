@@ -1112,6 +1112,8 @@ struct mw_me_handle {
   mw_func set_int32;
   mw_func get_int32;
   mw_func exit_initialization;
+  mw_func set_boolean;
+  mw_func get_boolean;
   mw_func set_debug_logging;
   mw_func reset;
   mw_func enter_configuration;
@@ -1429,7 +1431,13 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->enter_step) != 0 ||
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.evaluate-discrete-states",
-                     &handle->evaluate_discrete) != 0;
+                     &handle->evaluate_discrete) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-boolean",
+                     &handle->set_boolean) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-boolean",
+                     &handle->get_boolean) != 0;
   }
   free(common_iface);
   free(me_iface);
@@ -4124,5 +4132,76 @@ int32_t moonfmi_wasmtime_me_evaluate_discrete(void *raw) {
   mw_me_handle *h = (mw_me_handle *)raw;
   return mw_g_status(h->api, h->context, &h->resource, &h->evaluate_discrete,
                      "evaluate-discrete-states failed");
+}
+
+
+/* Generic list-of-one call with a caller-built value, mirroring the CS path
+   that is known to work for booleans. */
+static int32_t mw_g_val_list(mw_api *api, mw_context context, mw_val *resource,
+                             mw_func *func, uint32_t reference, mw_val *input,
+                             mw_val *output) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  size_t nargs = 2;
+  if (input != NULL) {
+    args[2].kind = MW_VAL_LIST;
+    args[2].of.list.size = 1;
+    args[2].of.list.data = input;
+    nargs = 3;
+  }
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = api->func_call(func, context, args, nargs, &result, 1);
+  int32_t failed = mw_take_error(api, error, "list call failed");
+  api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    if (input != NULL) {
+      failed = mw_status_ok(api, &result, "list call failed");
+    } else if (result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+               result.of.result.val != NULL &&
+               result.of.result.val->kind == MW_VAL_LIST &&
+               result.of.result.val->of.list.size >= 1) {
+      mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+      *output = entries[0];
+    } else {
+      mw_set_error("list call returned no value");
+      failed = -1;
+    }
+  }
+  api->val_delete(&result);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_me_set_boolean(void *raw, uint32_t reference,
+                                        int32_t value) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_BOOL;
+  input.of.boolean = value != 0;
+  return mw_g_val_list(h->api, h->context, &h->resource, &h->set_boolean,
+                       reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_me_get_boolean(void *raw, uint32_t reference) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed = mw_g_val_list(h->api, h->context, &h->resource,
+                                 &h->get_boolean, reference, NULL, &output);
+  if (failed != 0 || output.kind != MW_VAL_BOOL) {
+    mw_set_error("get-boolean returned no value");
+    return -1;
+  }
+  return output.of.boolean ? 1 : 0;
 }
 

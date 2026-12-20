@@ -482,3 +482,44 @@ pub fn WasmMeComponent::evaluate_discrete_states(
     "evaluate-discrete-states",
   )
 }
+
+///|
+extern "C" fn wasmtime_me_set_boolean(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int32,
+) -> Int32 = "moonfmi_wasmtime_me_set_boolean"
+
+///|
+extern "C" fn wasmtime_me_get_boolean(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_me_get_boolean"
+
+///|
+pub fn WasmMeComponent::set_boolean(
+  self : WasmMeComponent,
+  reference : UInt32,
+  value : Bool,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_set_boolean(self.handle, reference, if value { 1 } else { 0 }),
+    "set-boolean",
+  )
+}
+
+///|
+pub fn WasmMeComponent::get_boolean(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> Bool raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_me_get_boolean(self.handle, reference)
+  let message = me_error_text()
+  if value < 0 || message.length() > 0 {
+    raise WasmtimeError(message="get-boolean: " + message)
+  }
+  value == 1
+}

@@ -48,6 +48,8 @@ test "wasmtime drives the LS-WASM Dahlquist ME component" {
   component.enter_step_mode()
   component.evaluate_discrete_states()
   component.reset()
+  component.set_boolean(21, true)
+  assert_true(component.get_boolean(21))
   component.set_integer32(20, 7)
   assert_eq(component.get_integer32(20), 7)
   component.terminate()

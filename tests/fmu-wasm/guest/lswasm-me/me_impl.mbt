@@ -9,6 +9,7 @@ priv struct MeState {
   mut time : Double
   mut i32v : Int
   mut terminated : Bool
+  mut boolv : Bool
 }
 
 ///|
@@ -32,7 +33,7 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0 })
+  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
@@ -293,5 +294,38 @@ pub fn ModelExchangeInstance::evaluate_discrete_states(
 ) -> @types.Status {
   ignore(self)
   @types.Status::OK
+}
+
+
+///|
+pub fn ModelExchangeInstance::set_boolean(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : Array[Bool],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 21 {
+      return @types.Status::ERROR
+    }
+    state.boolv = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_boolean(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Bool], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Bool] = []
+  for reference in value_references {
+    if reference != 21 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(state.boolv)
+  }
+  Ok(values)
 }
 
