@@ -73,6 +73,27 @@ impl @fmi.CsInstance for WasmCsInstance with fn write_real(
 }
 
 ///|
+impl @fmi.CsInstance for WasmCsInstance with fn read_integer(
+  self,
+  value_reference,
+) raise @fmi.SimulationError {
+  self.component.get_integer(value_reference) catch {
+    error => raise WasmCsInstance::sim_error("get-int32", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn write_integer(
+  self,
+  value_reference,
+  value,
+) raise @fmi.SimulationError {
+  self.component.set_integer(value_reference, value) catch {
+    error => raise WasmCsInstance::sim_error("set-int32", error)
+  }
+}
+
+///|
 impl @fmi.CsInstance for WasmCsInstance with fn supports_state_capture(self) -> Bool {
   let _ = self
   true

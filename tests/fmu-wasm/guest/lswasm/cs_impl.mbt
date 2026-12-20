@@ -15,6 +15,7 @@ priv struct CsState {
   mut y : Double
   mut time : Double
   mut terminated : Bool
+  mut i32v : Int
 }
 
 ///|
@@ -43,7 +44,7 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   ignore(event_mode_used)
   ignore(early_return_allowed)
   let rep = states.length()
-  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false })
+  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0 })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Adder: instantiated",
@@ -169,4 +170,38 @@ pub fn CoSimulationInstance::set_fmu_state(
   target.y = @string.parse_double(parts[2].to_owned()) catch { _ => return @types.Status::ERROR }
   target.time = @string.parse_double(parts[3].to_owned()) catch { _ => return @types.Status::ERROR }
   @types.Status::OK
+}
+///|
+pub fn CoSimulationInstance::set_int32(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Int],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 3 {
+      return @types.Status::ERROR
+    }
+    state.i32v = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_int32(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Int], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Int] = FixedArray::make(
+    value_references.length(),
+    0,
+  )
+  for index, reference in value_references {
+    if reference != 3 {
+      return Err(@types.Status::ERROR)
+    }
+    values[index] = state.i32v
+  }
+  Ok(values)
 }

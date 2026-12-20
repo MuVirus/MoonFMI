@@ -81,6 +81,8 @@ typedef struct mw_component_handle {
   mw_func terminate;
   mw_func get_fmu_state;
   mw_func set_fmu_state;
+  mw_func set_int32;
+  mw_func get_int32;
   mw_val resource;
   int32_t intermediate_updates;
   void *log_closure;
@@ -583,6 +585,13 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
         mw_find_func(handle, cs,
                      "[method]co-simulation-instance.set-fmu-state",
                      &handle->set_fmu_state) != 0;
+  }
+  if (!failed) {
+    failed =
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-int32",
+                     &handle->set_int32) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-int32",
+                     &handle->get_int32) != 0;
   }
   /* `common.get-version` is optional for the driver; ignore failures here. */
   mw_export_index common = mw_lookup(handle, NULL, common_iface);
@@ -2315,4 +2324,75 @@ int32_t moonfmi_wasmtime_restore_state(void *raw, moonbit_bytes_t data,
   }
   free(values);
   return failed;
+}
+
+int32_t moonfmi_wasmtime_set_int32(void *raw, uint32_t reference, int32_t value) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  values[0].kind = MW_VAL_S32;
+  values[0].of.s32 = value;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_int32, handle->context,
+                                          args, 3, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-int32 failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-int32 failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_get_int32(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_int32, handle->context,
+                                          args, 2, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-int32 failed");
+  handle->api->resource_delete(args[0].of.resource);
+  int32_t value = 0;
+  if (failed == 0) {
+    if (result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+        result.of.result.val != NULL &&
+        result.of.result.val->kind == MW_VAL_LIST &&
+        result.of.result.val->of.list.size >= 1) {
+      mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+      if (entries[0].kind == MW_VAL_S32) {
+        value = entries[0].of.s32;
+      } else {
+        mw_set_error("get-int32 returned a non-s32 value");
+      }
+    } else {
+      mw_set_error("get-int32 returned no value");
+    }
+  }
+  handle->api->val_delete(&result);
+  return value;
 }

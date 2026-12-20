@@ -85,6 +85,10 @@ interface co-simulation {
 
     terminate: func() -> status;
 
+    set-int32: func(value-references: list<value-reference>, values: list<s32>) -> status;
+
+    get-int32: func(value-references: list<value-reference>) -> result<list<s32>, status>;
+
     get-fmu-state: func() -> result<list<u8>, status>;
 
     set-fmu-state: func(state: list<u8>) -> status;

@@ -75,6 +75,19 @@ extern "C" fn wasmtime_restore_state(
 ) -> Int32 = "moonfmi_wasmtime_restore_state"
 
 ///|
+extern "C" fn wasmtime_set_int32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int32,
+) -> Int32 = "moonfmi_wasmtime_set_int32"
+
+///|
+extern "C" fn wasmtime_get_int32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_get_int32"
+
+///|
 extern "C" fn wasmtime_terminate(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_terminate"
 
 ///|
@@ -224,6 +237,31 @@ pub fn WasmComponent::restore_state(
     wasmtime_restore_state(self.handle, state, state.length()),
     "set-fmu-state",
   )
+}
+
+///|
+pub fn WasmComponent::set_integer(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Int32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_set_int32(self.handle, reference, value), "set-int32")
+}
+
+///|
+pub fn WasmComponent::get_integer(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Int32 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_int32(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-int32: " + message)
+  }
+  value
 }
 
 ///|
