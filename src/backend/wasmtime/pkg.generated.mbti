@@ -20,17 +20,29 @@ pub struct WasmComponent {
 }
 pub fn WasmComponent::close(Self) -> Unit
 pub fn WasmComponent::do_step(Self, Double, Double) -> Unit raise WasmtimeError
+pub fn WasmComponent::enter_event_mode(Self) -> Unit raise WasmtimeError
 pub fn WasmComponent::enter_initialization(Self, Double, Double) -> Unit raise WasmtimeError
+pub fn WasmComponent::enter_step_mode(Self) -> Unit raise WasmtimeError
+pub fn WasmComponent::evaluate_discrete_states(Self) -> Unit raise WasmtimeError
 pub fn WasmComponent::exit_initialization(Self) -> Unit raise WasmtimeError
+pub fn WasmComponent::get_binary(Self, UInt32) -> Bytes raise WasmtimeError
+pub fn WasmComponent::get_boolean(Self, UInt32) -> Bool raise WasmtimeError
 pub fn WasmComponent::get_integer(Self, UInt32) -> Int32 raise WasmtimeError
 pub fn WasmComponent::get_real(Self, UInt32) -> Double raise WasmtimeError
+pub fn WasmComponent::get_string(Self, UInt32) -> String raise WasmtimeError
 pub fn WasmComponent::intermediate_update_count(Self) -> Int64
 pub fn WasmComponent::open(path~ : String, common_name? : String, cs_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?) -> Self raise WasmtimeError
+pub fn WasmComponent::reset(Self) -> Unit raise WasmtimeError
 pub fn WasmComponent::restore_state(Self, Bytes) -> Unit raise WasmtimeError
 pub fn WasmComponent::save_state(Self) -> Bytes raise WasmtimeError
+pub fn WasmComponent::set_binary(Self, UInt32, Bytes) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_boolean(Self, UInt32, Bool) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_debug_logging(Self, Bool) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_integer(Self, UInt32, Int32) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_real(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_string(Self, UInt32, String) -> Unit raise WasmtimeError
 pub fn WasmComponent::terminate(Self) -> Unit raise WasmtimeError
+pub fn WasmComponent::update_discrete_states(Self) -> @fmi.EventInfo raise WasmtimeError
 
 pub struct WasmCsInstance {
   component : WasmComponent

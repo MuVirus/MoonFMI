@@ -16,6 +16,15 @@ interface types {
     error,
     fatal,
   }
+
+  record discrete-states-info {
+    new-discrete-states-needed: bool,
+    terminate-simulation: bool,
+    nominals-of-continuous-states-changed: bool,
+    values-of-continuous-states-changed: bool,
+    next-event-time-defined: bool,
+    next-event-time: f64,
+  }
 }
 
 interface common {
@@ -46,7 +55,7 @@ interface intermediate-update-callbacks {
 }
 
 interface co-simulation {
-  use types.{value-reference, status};
+  use types.{value-reference, status, discrete-states-info};
 
   resource co-simulation-instance {
     /// fmi3InstantiateCoSimulation (the environment callbacks are imports)
@@ -84,6 +93,18 @@ interface co-simulation {
     ) -> result<f64, status>;
 
     terminate: func() -> status;
+
+    enter-event-mode: func() -> status;
+
+    enter-step-mode: func() -> status;
+
+    update-discrete-states: func() -> result<discrete-states-info, status>;
+
+    evaluate-discrete-states: func() -> status;
+
+    reset: func() -> status;
+
+    set-debug-logging: func(logging-on: bool, categories: list<string>) -> status;
 
     set-int32: func(value-references: list<value-reference>, values: list<s32>) -> status;
 

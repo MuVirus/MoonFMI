@@ -304,3 +304,66 @@ pub fn CoSimulationInstance::get_binary(
   Ok(values)
 }
 
+
+///|
+pub fn CoSimulationInstance::enter_event_mode(
+  self : CoSimulationInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::enter_step_mode(
+  self : CoSimulationInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::update_discrete_states(
+  self : CoSimulationInstance,
+) -> Result[@types.DiscreteStatesInfo, @types.Status] {
+  ignore(self)
+  Ok({
+    new_discrete_states_needed: false,
+    terminate_simulation: false,
+    nominals_of_continuous_states_changed: false,
+    values_of_continuous_states_changed: false,
+    next_event_time_defined: false,
+    next_event_time: 0.0,
+  })
+}
+
+///|
+pub fn CoSimulationInstance::evaluate_discrete_states(
+  self : CoSimulationInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::reset(self : CoSimulationInstance) -> @types.Status {
+  let state = state_of(self)
+  state.u1 = 0.0
+  state.u2 = 0.0
+  state.y = 0.0
+  state.time = 0.0
+  state.terminated = false
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::set_debug_logging(
+  self : CoSimulationInstance,
+  logging_on : Bool,
+  categories : Array[String],
+) -> @types.Status {
+  ignore(self)
+  ignore(logging_on)
+  ignore(categories)
+  @types.Status::OK
+}
+

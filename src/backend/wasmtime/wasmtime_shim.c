@@ -95,6 +95,12 @@ typedef struct mw_component_handle {
   mw_func get_string;
   mw_func set_binary;
   mw_func get_binary;
+  mw_func enter_event_mode;
+  mw_func enter_step_mode;
+  mw_func update_discrete_states;
+  mw_func evaluate_discrete_states;
+  mw_func reset;
+  mw_func set_debug_logging;
   mw_val resource;
   int32_t intermediate_updates;
   void *log_closure;
@@ -624,6 +630,26 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
                      &handle->set_binary) != 0 ||
         mw_find_func(handle, cs, "[method]co-simulation-instance.get-binary",
                      &handle->get_binary) != 0;
+  }
+  if (!failed) {
+    failed =
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.enter-event-mode",
+                     &handle->enter_event_mode) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.enter-step-mode",
+                     &handle->enter_step_mode) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.update-discrete-states",
+                     &handle->update_discrete_states) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.evaluate-discrete-states",
+                     &handle->evaluate_discrete_states) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.reset",
+                     &handle->reset) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.set-debug-logging",
+                     &handle->set_debug_logging) != 0;
   }
   /* `common.get-version` is optional for the driver; ignore failures here. */
   mw_export_index common = mw_lookup(handle, NULL, common_iface);
@@ -2649,5 +2675,115 @@ moonbit_bytes_t moonfmi_wasmtime_get_binary(void *raw, uint32_t reference) {
   }
   handle->api->val_delete(&result);
   return bytes;
+}
+
+
+static int32_t mw_cs_status0(mw_component_handle *handle, mw_func *func,
+                             const char *what) {
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error =
+      handle->api->func_call(func, handle->context, &arg, 1, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, what);
+  handle->api->resource_delete(arg.of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, what);
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_enter_event_mode(void *raw) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_cs_status0(handle, &handle->enter_event_mode,
+                       "enter-event-mode failed");
+}
+
+int32_t moonfmi_wasmtime_enter_step_mode(void *raw) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_cs_status0(handle, &handle->enter_step_mode,
+                       "enter-step-mode failed");
+}
+
+int32_t moonfmi_wasmtime_evaluate_discrete_states(void *raw) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_cs_status0(handle, &handle->evaluate_discrete_states,
+                       "evaluate-discrete-states failed");
+}
+
+int32_t moonfmi_wasmtime_reset(void *raw) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_cs_status0(handle, &handle->reset, "reset failed");
+}
+
+int32_t moonfmi_wasmtime_set_debug_logging(void *raw, int32_t logging_on) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_BOOL;
+  args[1].of.boolean = logging_on != 0;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 0;
+  args[2].of.list.data = NULL;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_debug_logging,
+                                          handle->context, args, 3, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-debug-logging failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-debug-logging failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_update_discrete_states(void *raw) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->update_discrete_states,
+                                          handle->context, &arg, 1, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error,
+                                 "update-discrete-states failed");
+  handle->api->resource_delete(arg.of.resource);
+  int32_t flags = -1;
+  if (failed == 0) {
+    if (result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+        result.of.result.val != NULL &&
+        result.of.result.val->kind == MW_VAL_RECORD &&
+        result.of.result.val->of.record.size >= 6) {
+      mw_record_entry *entries =
+          (mw_record_entry *)result.of.result.val->of.record.data;
+      flags = 0;
+      if (entries[0].val.of.boolean) {
+        flags |= 1;
+      }
+      if (entries[1].val.of.boolean) {
+        flags |= 2;
+      }
+      if (entries[2].val.of.boolean) {
+        flags |= 4;
+      }
+      if (entries[3].val.of.boolean) {
+        flags |= 8;
+      }
+      if (entries[4].val.of.boolean) {
+        flags |= 16;
+      }
+    } else {
+      mw_set_error("update-discrete-states returned no record");
+    }
+  }
+  handle->api->val_delete(&result);
+  return flags;
 }
 

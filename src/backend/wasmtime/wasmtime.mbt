@@ -129,6 +129,31 @@ extern "C" fn wasmtime_get_binary(
 ) -> Bytes = "moonfmi_wasmtime_get_binary"
 
 ///|
+extern "C" fn wasmtime_enter_event_mode(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_enter_event_mode"
+
+///|
+extern "C" fn wasmtime_enter_step_mode(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_enter_step_mode"
+
+///|
+extern "C" fn wasmtime_evaluate_discrete_states(
+  handle : @c.Pointer[Unit],
+) -> Int32 = "moonfmi_wasmtime_evaluate_discrete_states"
+
+///|
+extern "C" fn wasmtime_reset(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_reset"
+
+///|
+extern "C" fn wasmtime_set_debug_logging(
+  handle : @c.Pointer[Unit],
+  logging_on : Int32,
+) -> Int32 = "moonfmi_wasmtime_set_debug_logging"
+
+///|
+extern "C" fn wasmtime_update_discrete_states(
+  handle : @c.Pointer[Unit],
+) -> Int32 = "moonfmi_wasmtime_update_discrete_states"
+
+///|
 extern "C" fn wasmtime_terminate(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_terminate"
 
 ///|
@@ -387,6 +412,73 @@ pub fn WasmComponent::get_binary(
     raise WasmtimeError(message="get-binary: " + message)
   }
   bytes
+}
+
+///|
+pub fn WasmComponent::enter_event_mode(
+  self : WasmComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_enter_event_mode(self.handle), "enter-event-mode")
+}
+
+///|
+pub fn WasmComponent::enter_step_mode(
+  self : WasmComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_enter_step_mode(self.handle), "enter-step-mode")
+}
+
+///|
+pub fn WasmComponent::evaluate_discrete_states(
+  self : WasmComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_evaluate_discrete_states(self.handle),
+    "evaluate-discrete-states",
+  )
+}
+
+///|
+pub fn WasmComponent::reset(self : WasmComponent) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_reset(self.handle), "reset")
+}
+
+///|
+pub fn WasmComponent::set_debug_logging(
+  self : WasmComponent,
+  logging_on : Bool,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_debug_logging(self.handle, if logging_on { 1 } else { 0 }),
+    "set-debug-logging",
+  )
+}
+
+///|
+pub fn WasmComponent::update_discrete_states(
+  self : WasmComponent,
+) -> @fmi.EventInfo raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let flags = wasmtime_update_discrete_states(self.handle)
+  if flags < 0 {
+    raise WasmtimeError(
+      message="update-discrete-states: " + wasmtime_error_text(),
+    )
+  }
+  {
+    new_discrete_states_needed: (flags & 1) != 0,
+    terminate_simulation: (flags & 2) != 0,
+    nominals_changed: (flags & 4) != 0,
+    states_changed: (flags & 8) != 0,
+    next_event_time_defined: (flags & 16) != 0,
+    next_event_time: 0.0,
+  }
 }
 
 ///|
