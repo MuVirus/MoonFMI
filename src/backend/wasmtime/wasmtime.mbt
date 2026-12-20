@@ -88,6 +88,47 @@ extern "C" fn wasmtime_get_int32(
 ) -> Int32 = "moonfmi_wasmtime_get_int32"
 
 ///|
+extern "C" fn wasmtime_set_boolean(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int32,
+) -> Int32 = "moonfmi_wasmtime_set_boolean"
+
+///|
+extern "C" fn wasmtime_get_boolean(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_get_boolean"
+
+///|
+#borrow(text)
+extern "C" fn wasmtime_set_string(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  text : Bytes,
+) -> Int32 = "moonfmi_wasmtime_set_string"
+
+///|
+extern "C" fn wasmtime_get_string(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Bytes = "moonfmi_wasmtime_get_string"
+
+///|
+#borrow(data)
+extern "C" fn wasmtime_set_binary(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  data : Bytes,
+) -> Int32 = "moonfmi_wasmtime_set_binary"
+
+///|
+extern "C" fn wasmtime_get_binary(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Bytes = "moonfmi_wasmtime_get_binary"
+
+///|
 extern "C" fn wasmtime_terminate(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_terminate"
 
 ///|
@@ -262,6 +303,90 @@ pub fn WasmComponent::get_integer(
     raise WasmtimeError(message="get-int32: " + message)
   }
   value
+}
+
+///|
+pub fn WasmComponent::set_boolean(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Bool,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_boolean(self.handle, reference, if value { 1 } else { 0 }),
+    "set-boolean",
+  )
+}
+
+///|
+pub fn WasmComponent::get_boolean(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Bool raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_boolean(self.handle, reference)
+  let message = wasmtime_error_text()
+  if value < 0 || message.length() > 0 {
+    raise WasmtimeError(message="get-boolean: " + message)
+  }
+  value == 1
+}
+
+///|
+pub fn WasmComponent::set_string(
+  self : WasmComponent,
+  reference : UInt32,
+  value : String,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_string(self.handle, reference, @utf8.encode(value)),
+    "set-string",
+  )
+}
+
+///|
+pub fn WasmComponent::get_string(
+  self : WasmComponent,
+  reference : UInt32,
+) -> String raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let bytes = wasmtime_get_string(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-string: " + message)
+  }
+  @utf8.decode_lossy(bytes.exact_view())
+}
+
+///|
+pub fn WasmComponent::set_binary(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Bytes,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_binary(self.handle, reference, value),
+    "set-binary",
+  )
+}
+
+///|
+pub fn WasmComponent::get_binary(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Bytes raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let bytes = wasmtime_get_binary(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-binary: " + message)
+  }
+  bytes
 }
 
 ///|

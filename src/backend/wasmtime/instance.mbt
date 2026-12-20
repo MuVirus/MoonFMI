@@ -94,6 +94,69 @@ impl @fmi.CsInstance for WasmCsInstance with fn write_integer(
 }
 
 ///|
+impl @fmi.CsInstance for WasmCsInstance with fn read_boolean(
+  self,
+  value_reference,
+) raise @fmi.SimulationError {
+  self.component.get_boolean(value_reference) catch {
+    error => raise WasmCsInstance::sim_error("get-boolean", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn write_boolean(
+  self,
+  value_reference,
+  value,
+) raise @fmi.SimulationError {
+  self.component.set_boolean(value_reference, value) catch {
+    error => raise WasmCsInstance::sim_error("set-boolean", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn read_string(
+  self,
+  value_reference,
+) raise @fmi.SimulationError {
+  self.component.get_string(value_reference) catch {
+    error => raise WasmCsInstance::sim_error("get-string", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn write_string(
+  self,
+  value_reference,
+  value,
+) raise @fmi.SimulationError {
+  self.component.set_string(value_reference, value) catch {
+    error => raise WasmCsInstance::sim_error("set-string", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn read_binary(
+  self,
+  value_reference,
+) raise @fmi.SimulationError {
+  self.component.get_binary(value_reference) catch {
+    error => raise WasmCsInstance::sim_error("get-binary", error)
+  }
+}
+
+///|
+impl @fmi.CsInstance for WasmCsInstance with fn write_binary(
+  self,
+  value_reference,
+  value,
+) raise @fmi.SimulationError {
+  self.component.set_binary(value_reference, value) catch {
+    error => raise WasmCsInstance::sim_error("set-binary", error)
+  }
+}
+
+///|
 impl @fmi.CsInstance for WasmCsInstance with fn supports_state_capture(self) -> Bool {
   let _ = self
   true

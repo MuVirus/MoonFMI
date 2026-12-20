@@ -16,6 +16,9 @@ priv struct CsState {
   mut time : Double
   mut terminated : Bool
   mut i32v : Int
+  mut boolv : Bool
+  mut stringv : String
+  mut binaryv : FixedArray[Byte]
 }
 
 ///|
@@ -44,7 +47,7 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   ignore(event_mode_used)
   ignore(early_return_allowed)
   let rep = states.length()
-  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0 })
+  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [] })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Adder: instantiated",
@@ -205,3 +208,99 @@ pub fn CoSimulationInstance::get_int32(
   }
   Ok(values)
 }
+///|
+pub fn CoSimulationInstance::set_boolean(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : Array[Bool],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 4 {
+      return @types.Status::ERROR
+    }
+    state.boolv = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_boolean(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Bool], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Bool] = []
+  for reference in value_references {
+    if reference != 4 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(state.boolv)
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_string(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : Array[String],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 5 {
+      return @types.Status::ERROR
+    }
+    state.stringv = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_string(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[Array[String], @types.Status] {
+  let state = state_of(self)
+  let values : Array[String] = []
+  for reference in value_references {
+    if reference != 5 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(state.stringv)
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_binary(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : Array[FixedArray[Byte]],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 6 {
+      return @types.Status::ERROR
+    }
+    state.binaryv = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_binary(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[Array[FixedArray[Byte]], @types.Status] {
+  let state = state_of(self)
+  let values : Array[FixedArray[Byte]] = []
+  for reference in value_references {
+    if reference != 6 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(state.binaryv)
+  }
+  Ok(values)
+}
+

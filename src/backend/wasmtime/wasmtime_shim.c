@@ -89,6 +89,12 @@ typedef struct mw_component_handle {
   mw_func set_fmu_state;
   mw_func set_int32;
   mw_func get_int32;
+  mw_func set_boolean;
+  mw_func get_boolean;
+  mw_func set_string;
+  mw_func get_string;
+  mw_func set_binary;
+  mw_func get_binary;
   mw_val resource;
   int32_t intermediate_updates;
   void *log_closure;
@@ -603,6 +609,21 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
                      &handle->set_int32) != 0 ||
         mw_find_func(handle, cs, "[method]co-simulation-instance.get-int32",
                      &handle->get_int32) != 0;
+  }
+  if (!failed) {
+    failed =
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-boolean",
+                     &handle->set_boolean) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-boolean",
+                     &handle->get_boolean) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-string",
+                     &handle->set_string) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-string",
+                     &handle->get_string) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-binary",
+                     &handle->set_binary) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-binary",
+                     &handle->get_binary) != 0;
   }
   /* `common.get-version` is optional for the driver; ignore failures here. */
   mw_export_index common = mw_lookup(handle, NULL, common_iface);
@@ -2425,3 +2446,208 @@ int32_t moonfmi_wasmtime_get_int32(void *raw, uint32_t reference) {
   handle->api->val_delete(&result);
   return value;
 }
+
+static int32_t mw_cs_list_op(mw_component_handle *handle, mw_func *func,
+                             uint32_t reference, mw_val *input,
+                             mw_val *output) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[3];
+  size_t nargs = 2;
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  if (input != NULL) {
+    args[2].kind = MW_VAL_LIST;
+    args[2].of.list.size = 1;
+    args[2].of.list.data = input;
+    nargs = 3;
+  }
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(func, handle->context, args, nargs,
+                                          &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "typed call failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    if (input != NULL) {
+      failed = mw_status_ok(handle->api, &result, "typed call failed");
+    } else if (result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+               result.of.result.val != NULL &&
+               result.of.result.val->kind == MW_VAL_LIST &&
+               result.of.result.val->of.list.size >= 1) {
+      mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+      *output = entries[0];
+    } else {
+      mw_set_error("typed call returned no value");
+      failed = -1;
+    }
+  }
+  if (input == NULL) {
+    /* Keep the payload alive by copying it before deleting the result. */
+    handle->api->val_delete(&result);
+  } else {
+    handle->api->val_delete(&result);
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_set_boolean(void *raw, uint32_t reference,
+                                     int32_t value) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_BOOL;
+  input.of.boolean = value != 0;
+  return mw_cs_list_op(handle, &handle->set_boolean, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_get_boolean(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_cs_list_op(handle, &handle->get_boolean, reference, NULL, &output);
+  if (failed != 0 || output.kind != MW_VAL_BOOL) {
+    mw_set_error("get-boolean returned no value");
+    return -1;
+  }
+  return output.of.boolean ? 1 : 0;
+}
+
+int32_t moonfmi_wasmtime_set_string(void *raw, uint32_t reference,
+                                    moonbit_bytes_t text) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  int32_t length = Moonbit_array_length(text);
+  uint8_t *copy = (uint8_t *)malloc((size_t)(length > 0 ? length : 1));
+  if (copy == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  if (length > 0) {
+    memcpy(copy, text, (size_t)length);
+  }
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_STRING;
+  input.of.string.size = (size_t)length;
+  input.of.string.data = copy;
+  int32_t failed =
+      mw_cs_list_op(handle, &handle->set_string, reference, &input, NULL);
+  free(copy);
+  return failed;
+}
+
+moonbit_bytes_t moonfmi_wasmtime_get_string(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_string, handle->context,
+                                          args, 2, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-string failed");
+  handle->api->resource_delete(args[0].of.resource);
+  moonbit_bytes_t bytes = moonbit_make_bytes(0, 0);
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_STRING) {
+      bytes = moonbit_make_bytes((int32_t)entries[0].of.string.size, 0);
+      if (entries[0].of.string.size > 0) {
+        memcpy(bytes, entries[0].of.string.data, entries[0].of.string.size);
+      }
+    } else {
+      mw_set_error("get-string returned a non-string value");
+    }
+  } else if (failed == 0) {
+    mw_set_error("get-string returned no value");
+  }
+  handle->api->val_delete(&result);
+  return bytes;
+}
+int32_t moonfmi_wasmtime_set_binary(void *raw, uint32_t reference,
+                                    moonbit_bytes_t data) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  int32_t length = Moonbit_array_length(data);
+  mw_val *bytes = (mw_val *)calloc((size_t)(length > 0 ? length : 1),
+                                   sizeof(mw_val));
+  if (bytes == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  const uint8_t *source = (const uint8_t *)data;
+  for (int32_t i = 0; i < length; i++) {
+    bytes[i].kind = MW_VAL_U8;
+    bytes[i].of.u8 = source[i];
+  }
+  mw_val inner;
+  memset(&inner, 0, sizeof(inner));
+  inner.kind = MW_VAL_LIST;
+  inner.of.list.size = (size_t)length;
+  inner.of.list.data = bytes;
+  int32_t failed =
+      mw_cs_list_op(handle, &handle->set_binary, reference, &inner, NULL);
+  free(bytes);
+  return failed;
+}
+
+moonbit_bytes_t moonfmi_wasmtime_get_binary(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_binary, handle->context,
+                                          args, 2, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-binary failed");
+  handle->api->resource_delete(args[0].of.resource);
+  moonbit_bytes_t bytes = moonbit_make_bytes(0, 0);
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_LIST) {
+      size_t size = entries[0].of.list.size;
+      mw_val *values = (mw_val *)entries[0].of.list.data;
+      bytes = moonbit_make_bytes((int32_t)size, 0);
+      uint8_t *target = (uint8_t *)bytes;
+      for (size_t i = 0; i < size; i++) {
+        target[i] = values[i].kind == MW_VAL_U8 ? values[i].of.u8 : 0;
+      }
+    } else {
+      mw_set_error("get-binary returned a non-list value");
+    }
+  } else if (failed == 0) {
+    mw_set_error("get-binary returned no value");
+  }
+  handle->api->val_delete(&result);
+  return bytes;
+}
+
