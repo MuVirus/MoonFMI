@@ -10,6 +10,8 @@ priv struct MeState {
   mut i32v : Int
   mut terminated : Bool
   mut boolv : Bool
+  mut stringv : String
+  mut binaryv : FixedArray[Byte]
 }
 
 ///|
@@ -33,7 +35,7 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false })
+  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [] })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
@@ -325,6 +327,71 @@ pub fn ModelExchangeInstance::get_boolean(
       return Err(@types.Status::ERROR)
     }
     values.push(state.boolv)
+  }
+  Ok(values)
+}
+
+
+///|
+pub fn ModelExchangeInstance::set_string(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : Array[String],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 22 {
+      return @types.Status::ERROR
+    }
+    state.stringv = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_string(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[Array[String], @types.Status] {
+  let state = state_of(self)
+  let values : Array[String] = []
+  for reference in value_references {
+    if reference != 22 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(state.stringv)
+  }
+  Ok(values)
+}
+
+///|
+pub fn ModelExchangeInstance::set_binary(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : Array[FixedArray[Byte]],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 23 {
+      return @types.Status::ERROR
+    }
+    state.binaryv = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_binary(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[Array[FixedArray[Byte]], @types.Status] {
+  let state = state_of(self)
+  let values : Array[FixedArray[Byte]] = []
+  for reference in value_references {
+    if reference != 23 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(state.binaryv)
   }
   Ok(values)
 }

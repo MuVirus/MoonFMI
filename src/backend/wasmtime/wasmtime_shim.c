@@ -1115,6 +1115,10 @@ struct mw_me_handle {
   mw_func set_boolean;
   mw_func get_boolean;
   mw_func set_debug_logging;
+  mw_func set_string;
+  mw_func get_string;
+  mw_func set_binary;
+  mw_func get_binary;
   mw_func reset;
   mw_func enter_configuration;
   mw_func exit_configuration;
@@ -1437,7 +1441,19 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->set_boolean) != 0 ||
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.get-boolean",
-                     &handle->get_boolean) != 0;
+                     &handle->get_boolean) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-string",
+                     &handle->set_string) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-string",
+                     &handle->get_string) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-binary",
+                     &handle->set_binary) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-binary",
+                     &handle->get_binary) != 0;
   }
   free(common_iface);
   free(me_iface);
@@ -4203,5 +4219,36 @@ int32_t moonfmi_wasmtime_me_get_boolean(void *raw, uint32_t reference) {
     return -1;
   }
   return output.of.boolean ? 1 : 0;
+}
+
+
+int32_t moonfmi_wasmtime_me_set_string(void *raw, uint32_t reference,
+                                       moonbit_bytes_t text) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_g_str(h->api, h->context, &h->resource, &h->set_string, reference,
+                  MW_VAL_STRING, text, NULL);
+}
+
+moonbit_bytes_t moonfmi_wasmtime_me_get_string(void *raw, uint32_t reference) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  moonbit_bytes_t out = moonbit_make_bytes(0, 0);
+  mw_g_str(h->api, h->context, &h->resource, &h->get_string, reference,
+           MW_VAL_STRING, NULL, &out);
+  return out;
+}
+
+int32_t moonfmi_wasmtime_me_set_binary(void *raw, uint32_t reference,
+                                       moonbit_bytes_t data) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_g_str(h->api, h->context, &h->resource, &h->set_binary, reference,
+                  MW_VAL_LIST, data, NULL);
+}
+
+moonbit_bytes_t moonfmi_wasmtime_me_get_binary(void *raw, uint32_t reference) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  moonbit_bytes_t out = moonbit_make_bytes(0, 0);
+  mw_g_str(h->api, h->context, &h->resource, &h->get_binary, reference,
+           MW_VAL_LIST, NULL, &out);
+  return out;
 }
 
