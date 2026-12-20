@@ -7,6 +7,7 @@
 priv struct MeState {
   mut x : Double
   mut time : Double
+  mut i32v : Int
   mut terminated : Bool
 }
 
@@ -31,7 +32,7 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ x: 1.0, time: 0.0, terminated: false })
+  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0 })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
@@ -205,3 +206,36 @@ pub fn ModelExchangeInstance::terminate(
 pub fn ModelExchangeInstance::dtor(self : ModelExchangeInstance) -> Unit {
   ignore(self)
 }
+
+///|
+pub fn ModelExchangeInstance::set_int32(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Int],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 20 {
+      return @types.Status::ERROR
+    }
+    state.i32v = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_int32(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Int], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Int] = FixedArray::make(value_references.length(), 0)
+  for index, reference in value_references {
+    if reference != 20 {
+      return Err(@types.Status::ERROR)
+    }
+    values[index] = state.i32v
+  }
+  Ok(values)
+}
+

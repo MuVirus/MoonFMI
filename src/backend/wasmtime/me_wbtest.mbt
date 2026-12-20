@@ -42,5 +42,7 @@ test "wasmtime drives the LS-WASM Dahlquist ME component" {
   assert_true(clock_updates >= 1)
   assert_true(locks >= 1)
   assert_true(unlocks >= 1)
+  component.set_integer32(20, 7)
+  assert_eq(component.get_integer32(20), 7)
   component.terminate()
 }
