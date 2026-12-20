@@ -103,6 +103,9 @@ typedef struct mw_component_handle {
   mw_func get_uint32;
   mw_func set_uint64;
   mw_func get_uint64;
+  mw_func get_dependency_count;
+  mw_func get_directional_derivative;
+  mw_func get_adjoint_derivative;
   mw_func set_int32;
   mw_func get_int32;
   mw_func set_boolean;
@@ -698,6 +701,18 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
         mw_find_func(handle, cs,
                      "[method]co-simulation-instance.set-debug-logging",
                      &handle->set_debug_logging) != 0;
+  }
+  if (!failed) {
+    failed =
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.get-number-of-variable-dependencies",
+                     &handle->get_dependency_count) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.get-directional-derivative",
+                     &handle->get_directional_derivative) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.get-adjoint-derivative",
+                     &handle->get_adjoint_derivative) != 0;
   }
   /* `common.get-version` is optional for the driver; ignore failures here. */
   mw_export_index common = mw_lookup(handle, NULL, common_iface);
@@ -3022,3 +3037,81 @@ MW_INT_FUNCS(uint8, MW_VAL_U8)
 MW_INT_FUNCS(uint16, MW_VAL_U16)
 MW_INT_FUNCS(uint32, MW_VAL_U32)
 MW_INT_FUNCS(uint64, MW_VAL_U64)
+
+uint64_t moonfmi_wasmtime_dependency_count(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_U32;
+  args[1].of.u32 = reference;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_dependency_count,
+                                          handle->context, args, 2, &result, 1);
+  uint64_t value = 0;
+  if (mw_take_error(handle->api, error, "dependency count failed") == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL && result.of.result.val->kind == MW_VAL_U64) {
+    value = result.of.result.val->of.u64;
+  } else if (result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+             result.of.result.val != NULL) {
+    /* u64 may be lifted as U64; keep a defensive read. */
+    value = (uint64_t)result.of.result.val->of.u64;
+  }
+  handle->api->resource_delete(args[0].of.resource);
+  handle->api->val_delete(&result);
+  return value;
+}
+
+static double mw_derivative_first(mw_component_handle *handle, mw_func *func,
+                                  double seed) {
+  mw_val unknowns[1];
+  memset(unknowns, 0, sizeof(unknowns));
+  unknowns[0].kind = MW_VAL_U32;
+  unknowns[0].of.u32 = 2;
+  mw_val knowns[1];
+  memset(knowns, 0, sizeof(knowns));
+  knowns[0].kind = MW_VAL_U32;
+  knowns[0].of.u32 = 0;
+  mw_val seeds[1];
+  memset(seeds, 0, sizeof(seeds));
+  seeds[0].kind = MW_VAL_F64;
+  seeds[0].of.f64 = seed;
+  mw_val args[4];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST; args[1].of.list.size = 1; args[1].of.list.data = unknowns;
+  args[2].kind = MW_VAL_LIST; args[2].of.list.size = 1; args[2].of.list.data = knowns;
+  args[3].kind = MW_VAL_LIST; args[3].of.list.size = 1; args[3].of.list.data = seeds;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(func, handle->context, args, 4,
+                                          &result, 1);
+  double value = 0.0;
+  if (mw_take_error(handle->api, error, "derivative failed") == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_F64) {
+      value = entries[0].of.f64;
+    }
+  }
+  handle->api->resource_delete(args[0].of.resource);
+  handle->api->val_delete(&result);
+  return value;
+}
+
+double moonfmi_wasmtime_directional_derivative(void *raw, double seed) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_derivative_first(handle, &handle->get_directional_derivative, seed);
+}
+
+double moonfmi_wasmtime_adjoint_derivative(void *raw, double seed) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_derivative_first(handle, &handle->get_adjoint_derivative, seed);
+}

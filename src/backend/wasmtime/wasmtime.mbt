@@ -812,3 +812,45 @@ pub fn WasmComponent::get_uint64(
   }
   value
 }
+
+///|
+extern "C" fn wasmtime_dependency_count(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> UInt64 = "moonfmi_wasmtime_dependency_count"
+
+///|
+extern "C" fn wasmtime_directional_derivative(
+  handle : @c.Pointer[Unit],
+  seed : Double,
+) -> Double = "moonfmi_wasmtime_directional_derivative"
+
+///|
+extern "C" fn wasmtime_adjoint_derivative(
+  handle : @c.Pointer[Unit],
+  seed : Double,
+) -> Double = "moonfmi_wasmtime_adjoint_derivative"
+
+///|
+pub fn WasmComponent::dependency_count(
+  self : WasmComponent,
+  reference : UInt32,
+) -> UInt64 {
+  wasmtime_dependency_count(self.handle, reference)
+}
+
+///|
+pub fn WasmComponent::directional_derivative(
+  self : WasmComponent,
+  seed : Double,
+) -> Double {
+  wasmtime_directional_derivative(self.handle, seed)
+}
+
+///|
+pub fn WasmComponent::adjoint_derivative(
+  self : WasmComponent,
+  seed : Double,
+) -> Double {
+  wasmtime_adjoint_derivative(self.handle, seed)
+}

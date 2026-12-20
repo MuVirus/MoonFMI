@@ -17,6 +17,22 @@ interface types {
     fatal,
   }
 
+  enum dependency-kind {
+    dependent,
+    constant,
+    fixed,
+    tunable,
+    discrete,
+  }
+
+  record variable-dependency {
+    dependent-value-reference: value-reference,
+    element-index-of-dependent: u32,
+    independent-value-reference: value-reference,
+    element-index-of-independent: u32,
+    kind: dependency-kind,
+  }
+
   record discrete-states-info {
     new-discrete-states-needed: bool,
     terminate-simulation: bool,
@@ -55,7 +71,7 @@ interface intermediate-update-callbacks {
 }
 
 interface co-simulation {
-  use types.{value-reference, status, discrete-states-info};
+  use types.{value-reference, status, discrete-states-info, variable-dependency};
 
   resource co-simulation-instance {
     /// fmi3InstantiateCoSimulation (the environment callbacks are imports)
@@ -105,6 +121,14 @@ interface co-simulation {
     reset: func() -> status;
 
     set-debug-logging: func(logging-on: bool, categories: list<string>) -> status;
+
+    get-number-of-variable-dependencies: func(vr: value-reference) -> result<u64, status>;
+
+    get-variable-dependencies: func(dependent: value-reference) -> result<list<variable-dependency>, status>;
+
+    get-directional-derivative: func(unknowns: list<value-reference>, knowns: list<value-reference>, seed: list<f64>) -> result<list<f64>, status>;
+
+    get-adjoint-derivative: func(unknowns: list<value-reference>, knowns: list<value-reference>, seed: list<f64>) -> result<list<f64>, status>;
 
     set-float32: func(value-references: list<value-reference>, values: list<f32>) -> status;
 

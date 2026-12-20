@@ -638,3 +638,55 @@ pub fn CoSimulationInstance::get_uint64(
   }
   Ok(values)
 }
+
+///|
+pub fn CoSimulationInstance::get_number_of_variable_dependencies(
+  self : CoSimulationInstance,
+  vr : UInt,
+) -> Result[UInt64, @types.Status] {
+  ignore(self)
+  ignore(vr)
+  Ok(1UL)
+}
+
+///|
+pub fn CoSimulationInstance::get_variable_dependencies(
+  self : CoSimulationInstance,
+  dependent : UInt,
+) -> Result[Array[@types.VariableDependency], @types.Status] {
+  ignore(self)
+  let entry : @types.VariableDependency = {
+    dependent_value_reference: dependent,
+    element_index_of_dependent: 0U,
+    independent_value_reference: 1U,
+    element_index_of_independent: 0U,
+    kind: @types.DependencyKind::DEPENDENT,
+  }
+  Ok([entry])
+}
+
+///|
+pub fn CoSimulationInstance::get_directional_derivative(
+  self : CoSimulationInstance,
+  unknowns : Array[UInt],
+  knowns : Array[UInt],
+  seed : FixedArray[Double],
+) -> Result[FixedArray[Double], @types.Status] {
+  ignore(self)
+  ignore(unknowns)
+  ignore(knowns)
+  Ok(seed)
+}
+
+///|
+pub fn CoSimulationInstance::get_adjoint_derivative(
+  self : CoSimulationInstance,
+  unknowns : Array[UInt],
+  knowns : Array[UInt],
+  seed : FixedArray[Double],
+) -> Result[FixedArray[Double], @types.Status] {
+  ignore(self)
+  ignore(unknowns)
+  ignore(knowns)
+  Ok(seed)
+}
