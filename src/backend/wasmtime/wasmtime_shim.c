@@ -104,6 +104,7 @@ typedef struct mw_component_handle {
   mw_func set_uint64;
   mw_func get_uint64;
   mw_func get_dependency_count;
+  mw_func get_variable_dependencies;
   mw_func get_directional_derivative;
   mw_func get_adjoint_derivative;
   mw_func set_int32;
@@ -707,6 +708,9 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
         mw_find_func(handle, cs,
                      "[method]co-simulation-instance.get-number-of-variable-dependencies",
                      &handle->get_dependency_count) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.get-variable-dependencies",
+                     &handle->get_variable_dependencies) != 0 ||
         mw_find_func(handle, cs,
                      "[method]co-simulation-instance.get-directional-derivative",
                      &handle->get_directional_derivative) != 0 ||
@@ -3114,4 +3118,48 @@ double moonfmi_wasmtime_directional_derivative(void *raw, double seed) {
 double moonfmi_wasmtime_adjoint_derivative(void *raw, double seed) {
   mw_component_handle *handle = (mw_component_handle *)raw;
   return mw_derivative_first(handle, &handle->get_adjoint_derivative, seed);
+}
+
+moonbit_bytes_t moonfmi_wasmtime_first_dependency(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_U32;
+  args[1].of.u32 = reference;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_variable_dependencies,
+                                          handle->context, args, 2, &result, 1);
+  char text[192];
+  text[0] = '\0';
+  if (mw_take_error(handle->api, error, "get-variable-dependencies failed") == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_RECORD &&
+        entries[0].of.record.size >= 5) {
+      mw_record_entry *fields = (mw_record_entry *)entries[0].of.record.data;
+      uint32_t dependent = fields[0].val.of.u32;
+      uint32_t dep_index = fields[1].val.of.u32;
+      uint32_t independent = fields[2].val.of.u32;
+      uint32_t indep_index = fields[3].val.of.u32;
+      const char *kind =
+          (const char *)fields[4].val.of.enumeration.data;
+      int kind_len = (int)fields[4].val.of.enumeration.size;
+      snprintf(text, sizeof(text), "%u,%u,%u,%u,%.*s", dependent, dep_index,
+               independent, indep_index, kind_len, kind);
+    }
+  }
+  handle->api->resource_delete(args[0].of.resource);
+  handle->api->val_delete(&result);
+  size_t len = strlen(text);
+  moonbit_bytes_t bytes = moonbit_make_bytes((int32_t)len, 0);
+  if (len > 0) {
+    memcpy(bytes, text, len);
+  }
+  return bytes;
 }

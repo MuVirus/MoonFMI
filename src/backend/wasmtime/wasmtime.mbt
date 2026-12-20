@@ -854,3 +854,19 @@ pub fn WasmComponent::adjoint_derivative(
 ) -> Double {
   wasmtime_adjoint_derivative(self.handle, seed)
 }
+
+///|
+extern "C" fn wasmtime_first_dependency(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Bytes = "moonfmi_wasmtime_first_dependency"
+
+///|
+pub fn WasmComponent::first_dependency(
+  self : WasmComponent,
+  reference : UInt32,
+) -> String {
+  @utf8.decode_lossy(
+    wasmtime_first_dependency(self.handle, reference).exact_view(),
+  )
+}

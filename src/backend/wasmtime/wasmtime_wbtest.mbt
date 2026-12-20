@@ -61,6 +61,7 @@ test "wasmtime drives the LS-WASM Adder component" {
   handle.set_uint64(13, 456L)
   assert_eq(handle.get_uint64(13), 456L)
   assert_eq(handle.dependency_count(2), 1UL)
+  assert_true(handle.first_dependency(2).contains("dependent"))
   assert_eq(handle.directional_derivative(3.0), 3.0)
   assert_eq(handle.adjoint_derivative(2.0), 2.0)
   handle.set_integer(3, 42)
