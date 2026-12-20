@@ -1201,3 +1201,19 @@ pub fn WasmMeComponent::interval_fraction(
   }
   counter
 }
+
+///|
+extern "C" fn wasmtime_me_first_dependency(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Bytes = "moonfmi_wasmtime_me_first_dependency"
+
+///|
+pub fn WasmMeComponent::first_dependency(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> String {
+  @utf8.decode_lossy(
+    wasmtime_me_first_dependency(self.handle, reference).exact_view(),
+  )
+}

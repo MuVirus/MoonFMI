@@ -1149,6 +1149,7 @@ struct mw_me_handle {
   mw_func count_states;
   mw_func count_indicators;
   mw_func set_shift_fraction;
+  mw_func get_variable_dependencies;
   mw_func get_shift_fraction;
   mw_func set_interval_fraction;
   mw_func get_interval_fraction;
@@ -1582,7 +1583,10 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->set_interval_fraction) != 0 ||
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.get-interval-fraction",
-                     &handle->get_interval_fraction) != 0;
+                     &handle->get_interval_fraction) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-variable-dependencies",
+                     &handle->get_variable_dependencies) != 0;
   }
   free(common_iface);
   free(me_iface);
@@ -5061,4 +5065,43 @@ uint64_t moonfmi_wasmtime_me_interval_fraction(void *raw, uint32_t reference) {
   h->api->resource_delete(args[0].of.resource);
   h->api->val_delete(&result);
   return counter;
+}
+
+moonbit_bytes_t moonfmi_wasmtime_me_first_dependency(void *raw,
+                                                    uint32_t reference) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_U32;
+  args[1].of.u32 = reference;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = h->api->func_call(&h->get_variable_dependencies, h->context,
+                                     args, 2, &result, 1);
+  char text[192];
+  text[0] = '\0';
+  if (mw_take_error(h->api, error, "get-variable-dependencies failed") == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_RECORD && entries[0].of.record.size >= 5) {
+      mw_record_entry *fields = (mw_record_entry *)entries[0].of.record.data;
+      snprintf(text, sizeof(text), "%u,%u,%u,%u,%.*s",
+               fields[0].val.of.u32, fields[1].val.of.u32, fields[2].val.of.u32,
+               fields[3].val.of.u32, (int)fields[4].val.of.enumeration.size,
+               (const char *)fields[4].val.of.enumeration.data);
+    }
+  }
+  h->api->resource_delete(args[0].of.resource);
+  h->api->val_delete(&result);
+  size_t len = strlen(text);
+  moonbit_bytes_t bytes = moonbit_make_bytes((int32_t)len, 0);
+  if (len > 0) {
+    memcpy(bytes, text, len);
+  }
+  return bytes;
 }

@@ -863,3 +863,19 @@ pub fn ModelExchangeInstance::get_interval_fraction(
   Ok(values)
 }
 
+
+///|
+pub fn ModelExchangeInstance::get_variable_dependencies(
+  self : ModelExchangeInstance,
+  dependent : UInt,
+) -> Result[Array[@types.VariableDependency], @types.Status] {
+  ignore(self)
+  let entry : @types.VariableDependency = {
+    dependent_value_reference: dependent,
+    element_index_of_dependent: 0U,
+    independent_value_reference: 1U,
+    element_index_of_independent: 0U,
+    kind: @types.DependencyKind::DEPENDENT,
+  }
+  Ok([entry])
+}

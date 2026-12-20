@@ -57,6 +57,7 @@ test "wasmtime drives the LS-WASM Dahlquist ME component" {
   component.set_uint16(28, 90U)
   assert_eq(component.get_uint16(28), 90U)
   assert_eq(component.dependency_count(2), 1UL)
+  assert_true(component.first_dependency(2).contains("dependent"))
   assert_eq(component.directional_derivative(2.5), 2.5)
   assert_eq(component.adjoint_derivative(1.5), 1.5)
   assert_eq(component.state_count(), 1UL)
