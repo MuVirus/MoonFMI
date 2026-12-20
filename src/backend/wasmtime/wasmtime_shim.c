@@ -28,6 +28,11 @@
 typedef void (*mw_log_thunk)(void *closure, int32_t level,
                              moonbit_bytes_t message);
 
+typedef struct mw_log_sink {
+  void *log_closure;
+  mw_log_thunk log_thunk;
+} mw_log_sink;
+
 typedef struct mw_api {
   mw_config (*config_new)(void);
   void (*config_component_model)(mw_config, bool);
@@ -67,6 +72,7 @@ typedef struct mw_api {
 
 typedef struct mw_component_handle {
   mw_api *api;
+  mw_log_sink *log_sink;
   mw_engine engine;
   mw_store store;
   mw_context context;
@@ -303,9 +309,9 @@ static mw_error mw_log_callback(void *data, mw_context context, const void *type
   (void)type;
   (void)results;
   (void)nresults;
-  mw_component_handle *handle = (mw_component_handle *)data;
+  mw_log_sink *sink = (mw_log_sink *)data;
   /* LS-WASM: fmi3LogMessageCallback(instanceName, status, category, message) */
-  if (handle != NULL && handle->log_thunk != NULL && nargs >= 4 &&
+  if (sink != NULL && sink->log_thunk != NULL && nargs >= 4 &&
       args[3].kind == MW_VAL_STRING) {
     moonbit_bytes_t message =
         moonbit_make_bytes((int32_t)args[3].of.string.size, 0);
@@ -314,7 +320,7 @@ static mw_error mw_log_callback(void *data, mw_context context, const void *type
     }
     int32_t status =
         nargs >= 2 && args[1].kind == MW_VAL_U32 ? (int32_t)args[1].of.u32 : 0;
-    handle->log_thunk(handle->log_closure, status, message);
+    sink->log_thunk(sink->log_closure, status, message);
   }
   return NULL;
 }
@@ -424,6 +430,11 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
     return NULL;
   }
   handle->api = api;
+  handle->log_sink = (mw_log_sink *)calloc(1, sizeof(mw_log_sink));
+  if (handle->log_sink != NULL) {
+    handle->log_sink->log_closure = log_closure;
+    handle->log_sink->log_thunk = log_thunk;
+  }
   handle->log_thunk = log_thunk;
   handle->log_closure = log_closure;
 
@@ -474,7 +485,7 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
       failed = 1;
     } else {
       error = api->linker_add_func(callbacks, "log-message", 11, mw_log_callback,
-                                   handle, NULL);
+                                   handle->log_sink, NULL);
       failed = mw_take_error(api, error,
                              "log-message callback could not be defined") != 0;
     }
@@ -626,7 +637,8 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
     if (handle->engine != NULL) {
       api->engine_delete(handle->engine);
     }
-    free(handle);
+    free(handle->log_sink);
+  free(handle);
     return NULL;
   }
   return handle;
@@ -823,6 +835,7 @@ void moonfmi_wasmtime_close(void *raw) {
   if (handle->engine != NULL) {
     api->engine_delete(handle->engine);
   }
+  free(handle->log_sink);
   free(handle);
 }
 
@@ -840,6 +853,7 @@ typedef struct mw_me_handle mw_me_handle;
 
 struct mw_me_handle {
   mw_api *api;
+  mw_log_sink *log_sink;
   mw_engine engine;
   mw_store store;
   mw_context context;
@@ -939,6 +953,11 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
     return NULL;
   }
   handle->api = api;
+  handle->log_sink = (mw_log_sink *)calloc(1, sizeof(mw_log_sink));
+  if (handle->log_sink != NULL) {
+    handle->log_sink->log_closure = log_closure;
+    handle->log_sink->log_thunk = log_thunk;
+  }
   handle->log_thunk = log_thunk;
   handle->log_closure = log_closure;
 
@@ -988,7 +1007,7 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
       failed = 1;
     } else {
       error = api->linker_add_func(callbacks, "log-message", 11, mw_log_callback,
-                                   handle, NULL);
+                                   handle->log_sink, NULL);
       failed = mw_take_error(api, error,
                              "log-message callback could not be defined") != 0;
     }
@@ -1118,7 +1137,8 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
     if (handle->engine != NULL) {
       api->engine_delete(handle->engine);
     }
-    free(handle);
+    free(handle->log_sink);
+  free(handle);
     return NULL;
   }
   return handle;
@@ -1500,6 +1520,7 @@ void moonfmi_wasmtime_me_close(void *raw) {
   if (handle->engine != NULL) {
     api->engine_delete(handle->engine);
   }
+  free(handle->log_sink);
   free(handle);
 }
 
@@ -1607,6 +1628,7 @@ typedef struct mw_se_handle mw_se_handle;
 
 struct mw_se_handle {
   mw_api *api;
+  mw_log_sink *log_sink;
   mw_engine engine;
   mw_store store;
   mw_context context;
@@ -1720,6 +1742,11 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
     return NULL;
   }
   handle->api = api;
+  handle->log_sink = (mw_log_sink *)calloc(1, sizeof(mw_log_sink));
+  if (handle->log_sink != NULL) {
+    handle->log_sink->log_closure = log_closure;
+    handle->log_sink->log_thunk = log_thunk;
+  }
   handle->log_thunk = log_thunk;
   handle->log_closure = log_closure;
 
@@ -1769,7 +1796,7 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
       failed = 1;
     } else {
       error = api->linker_add_func(callbacks, "log-message", 11, mw_log_callback,
-                                   handle, NULL);
+                                   handle->log_sink, NULL);
       failed = mw_take_error(api, error,
                              "log-message callback could not be defined") != 0;
       if (!failed) {
@@ -1899,7 +1926,8 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
     if (handle->engine != NULL) {
       api->engine_delete(handle->engine);
     }
-    free(handle);
+    free(handle->log_sink);
+  free(handle);
     return NULL;
   }
   return handle;
@@ -2228,6 +2256,7 @@ void moonfmi_wasmtime_se_close(void *raw) {
   if (handle->engine != NULL) {
     api->engine_delete(handle->engine);
   }
+  free(handle->log_sink);
   free(handle);
 }
 
