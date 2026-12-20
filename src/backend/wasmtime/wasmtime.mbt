@@ -959,3 +959,44 @@ pub fn WasmComponent::get_clock(
   }
   value == 1
 }
+
+///|
+extern "C" fn wasmtime_set_interval_decimal(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  interval : Double,
+) -> Int32 = "moonfmi_wasmtime_set_interval_decimal"
+
+///|
+extern "C" fn wasmtime_interval_decimal(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Double = "moonfmi_wasmtime_interval_decimal"
+
+///|
+pub fn WasmComponent::set_interval_decimal(
+  self : WasmComponent,
+  reference : UInt32,
+  interval : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_interval_decimal(self.handle, reference, interval),
+    "set-interval-decimal",
+  )
+}
+
+///|
+pub fn WasmComponent::interval_decimal(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_interval_decimal(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-interval-decimal: " + message)
+  }
+  value
+}
