@@ -984,3 +984,44 @@ pub fn WasmMeComponent::output_derivative(
 ) -> Double {
   wasmtime_me_output_derivative(self.handle, reference, order)
 }
+
+///|
+#borrow(out)
+extern "C" fn wasmtime_me_save_state(
+  handle : @c.Pointer[Unit],
+  out : Bytes,
+  capacity : Int32,
+) -> Int32 = "moonfmi_wasmtime_me_save_state"
+
+///|
+#borrow(data)
+extern "C" fn wasmtime_me_restore_state(
+  handle : @c.Pointer[Unit],
+  data : Bytes,
+  length : Int32,
+) -> Int32 = "moonfmi_wasmtime_me_restore_state"
+
+///|
+pub fn WasmMeComponent::save_state(
+  self : WasmMeComponent,
+) -> Bytes raise WasmtimeError {
+  self.require_open()
+  let buffer = Bytes::make(1024, (0).to_byte())
+  let length = wasmtime_me_save_state(self.handle, buffer, buffer.length())
+  if length < 0 {
+    raise WasmtimeError(message="get-fmu-state: " + me_error_text())
+  }
+  Bytes::from_iter(buffer.iter().take(length.to_int()))
+}
+
+///|
+pub fn WasmMeComponent::restore_state(
+  self : WasmMeComponent,
+  state : Bytes,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_restore_state(self.handle, state, state.length()),
+    "set-fmu-state",
+  )
+}

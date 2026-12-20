@@ -699,3 +699,33 @@ pub fn ModelExchangeInstance::get_output_derivatives(
   let values : FixedArray[Double] = FixedArray::make(requests.length(), 0.5)
   Ok(values)
 }
+
+///|
+pub fn ModelExchangeInstance::get_fmu_state(
+  self : ModelExchangeInstance,
+) -> Result[FixedArray[Byte], @types.Status] {
+  let state = state_of(self)
+  let text = "\{state.x};\{state.time}"
+  let bytes = @utf8.encode(text)
+  Ok(FixedArray::from_iter(bytes.iter()))
+}
+
+///|
+pub fn ModelExchangeInstance::set_fmu_state(
+  self : ModelExchangeInstance,
+  state : FixedArray[Byte],
+) -> @types.Status {
+  let text = @utf8.decode_lossy(Bytes::from_iter(state.iter()).exact_view())
+  let parts = text.split(";").to_array()
+  if parts.length() != 2 {
+    return @types.Status::ERROR
+  }
+  let target = state_of(self)
+  target.x = @string.parse_double(parts[0].to_owned()) catch {
+    _ => return @types.Status::ERROR
+  }
+  target.time = @string.parse_double(parts[1].to_owned()) catch {
+    _ => return @types.Status::ERROR
+  }
+  @types.Status::OK
+}

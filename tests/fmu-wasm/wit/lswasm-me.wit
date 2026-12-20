@@ -173,6 +173,10 @@ interface model-exchange {
     get-number-of-event-indicators: func() -> result<u64, status>;
 
     get-output-derivatives: func(requests: list<tuple<value-reference, u32>>) -> result<list<f64>, status>;
+
+    get-fmu-state: func() -> result<list<u8>, status>;
+
+    set-fmu-state: func(state: list<u8>) -> status;
   }
 }
 

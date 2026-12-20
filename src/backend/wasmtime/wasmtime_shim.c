@@ -1150,6 +1150,8 @@ struct mw_me_handle {
   mw_func count_indicators;
   mw_func get_output_derivatives;
   int32_t clock_updates;
+  mw_func get_fmu_state;
+  mw_func set_fmu_state;
   int32_t lock_count;
   int32_t unlock_count;
   void *log_closure;
@@ -1541,7 +1543,13 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->count_indicators) != 0 ||
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.get-output-derivatives",
-                     &handle->get_output_derivatives) != 0;
+                     &handle->get_output_derivatives) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-fmu-state",
+                     &handle->get_fmu_state) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-fmu-state",
+                     &handle->set_fmu_state) != 0;
   }
   free(common_iface);
   free(me_iface);
@@ -4627,5 +4635,72 @@ double moonfmi_wasmtime_me_output_derivative(void *raw, uint32_t reference,
   h->api->resource_delete(args[0].of.resource);
   h->api->val_delete(&result);
   return value;
+}
+
+
+int32_t moonfmi_wasmtime_me_save_state(void *raw, moonbit_bytes_t out,
+                                       int32_t capacity) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = h->api->resource_clone(h->resource.of.resource);
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error =
+      h->api->func_call(&h->get_fmu_state, h->context, &arg, 1, &result, 1);
+  int32_t failed = mw_take_error(h->api, error, "get-fmu-state failed");
+  h->api->resource_delete(arg.of.resource);
+  int32_t length = -1;
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size <= (size_t)capacity) {
+    size_t size = result.of.result.val->of.list.size;
+    mw_val *values = (mw_val *)result.of.result.val->of.list.data;
+    uint8_t *target = (uint8_t *)out;
+    for (size_t i = 0; i < size; i++) {
+      target[i] = values[i].kind == MW_VAL_U8 ? values[i].of.u8 : 0;
+    }
+    length = (int32_t)size;
+  } else if (failed == 0) {
+    mw_set_error("get-fmu-state returned no bytes");
+  }
+  h->api->val_delete(&result);
+  return length;
+}
+
+int32_t moonfmi_wasmtime_me_restore_state(void *raw, moonbit_bytes_t data,
+                                          int32_t length) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val *values = (mw_val *)calloc((size_t)(length > 0 ? length : 1),
+                                    sizeof(mw_val));
+  if (values == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  const uint8_t *bytes = (const uint8_t *)data;
+  for (int32_t i = 0; i < length; i++) {
+    values[i].kind = MW_VAL_U8;
+    values[i].of.u8 = bytes[i];
+  }
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = (size_t)length;
+  args[1].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = h->api->func_call(&h->set_fmu_state, h->context, args, 2,
+                                     &status, 1);
+  int32_t failed = mw_take_error(h->api, error, "set-fmu-state failed");
+  h->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(h->api, &status, "set-fmu-state failed");
+  }
+  free(values);
+  return failed;
 }
 

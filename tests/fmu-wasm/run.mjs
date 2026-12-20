@@ -151,6 +151,14 @@ const LSWASM_ME_SPIKE = {
       pkg: 'gen/interface/fmi/fmi3/model-exchange/moon.pkg',
       line: '"fmi/fmi3/interface/fmi/fmi3/callbacks" @callbacks,',
     },
+    {
+      pkg: 'gen/interface/fmi/fmi3/model-exchange/moon.pkg',
+      line: '"moonbitlang/core/encoding/utf8" @utf8,',
+    },
+    {
+      pkg: 'gen/interface/fmi/fmi3/model-exchange/moon.pkg',
+      line: '"moonbitlang/core/string" @string,',
+    },
   ],
 };
 
