@@ -196,6 +196,14 @@ interface model-exchange {
     set-interval-decimal: func(value-references: list<value-reference>, intervals: list<f64>) -> status;
 
     get-interval-decimal: func(value-references: list<value-reference>) -> result<list<tuple<f64, interval-qualifier>>, status>;
+
+    set-shift-fraction: func(value-references: list<value-reference>, shifts: list<interval-fraction>) -> status;
+
+    get-shift-fraction: func(value-references: list<value-reference>) -> result<list<interval-fraction>, status>;
+
+    set-interval-fraction: func(value-references: list<value-reference>, intervals: list<interval-fraction>) -> status;
+
+    get-interval-fraction: func(value-references: list<value-reference>) -> result<list<tuple<interval-fraction, interval-qualifier>>, status>;
   }
 }
 

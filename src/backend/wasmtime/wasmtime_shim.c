@@ -1148,6 +1148,11 @@ struct mw_me_handle {
   double next_event_time;
   mw_func count_states;
   mw_func count_indicators;
+  mw_func set_shift_fraction;
+  mw_func get_shift_fraction;
+  mw_func set_interval_fraction;
+  mw_func get_interval_fraction;
+  uint64_t cached_resolution;
   mw_func get_output_derivatives;
   int32_t clock_updates;
   mw_func get_fmu_state;
@@ -1565,7 +1570,19 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->set_interval_decimal) != 0 ||
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.get-interval-decimal",
-                     &handle->get_interval_decimal) != 0;
+                     &handle->get_interval_decimal) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-shift-fraction",
+                     &handle->set_shift_fraction) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-shift-fraction",
+                     &handle->get_shift_fraction) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-interval-fraction",
+                     &handle->set_interval_fraction) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-interval-fraction",
+                     &handle->get_interval_fraction) != 0;
   }
   free(common_iface);
   free(me_iface);
@@ -4857,3 +4874,191 @@ double moonfmi_wasmtime_me_interval_decimal(void *raw, uint32_t reference) {
   return value;
 }
 
+
+int32_t moonfmi_wasmtime_me_set_shift_fraction(void *raw, uint32_t reference,
+                                               uint64_t counter,
+                                               uint64_t resolution) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_record_entry fields[2];
+  memset(fields, 0, sizeof(fields));
+  fields[0].name.size = 7;
+  fields[0].name.data = (uint8_t *)"counter";
+  fields[0].val.kind = MW_VAL_U64;
+  fields[0].val.of.u64 = counter;
+  fields[1].name.size = 10;
+  fields[1].name.data = (uint8_t *)"resolution";
+  fields[1].val.kind = MW_VAL_U64;
+  fields[1].val.of.u64 = resolution;
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  values[0].kind = MW_VAL_RECORD;
+  values[0].of.record.size = 2;
+  values[0].of.record.data = fields;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = h->api->func_call(&h->set_shift_fraction, h->context, args, 3,
+                                     &status, 1);
+  int32_t failed = mw_take_error(h->api, error, "set-shift-fraction failed");
+  h->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(h->api, &status, "set-shift-fraction failed");
+  }
+  return failed;
+}
+
+uint64_t moonfmi_wasmtime_me_shift_fraction(void *raw, uint32_t reference) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = h->api->func_call(&h->get_shift_fraction, h->context, args, 2,
+                                     &result, 1);
+  uint64_t counter = 0;
+  h->cached_resolution = 0;
+  if (mw_take_error(h->api, error, "get-shift-fraction failed") == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_RECORD && entries[0].of.record.size >= 2) {
+      mw_record_entry *fields = (mw_record_entry *)entries[0].of.record.data;
+      if (fields[0].val.kind == MW_VAL_U64) {
+        counter = fields[0].val.of.u64;
+      }
+      if (fields[1].val.kind == MW_VAL_U64) {
+        h->cached_resolution = fields[1].val.of.u64;
+      }
+    }
+  }
+  h->api->resource_delete(args[0].of.resource);
+  h->api->val_delete(&result);
+  return counter;
+}
+
+uint64_t moonfmi_wasmtime_me_shift_resolution(void *raw) {
+  return ((mw_me_handle *)raw)->cached_resolution;
+}
+
+static int32_t mw_me_set_interval_fraction_impl(mw_me_handle *h,
+                                                uint32_t reference,
+                                                uint64_t counter,
+                                                uint64_t resolution) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_record_entry fields[2];
+  memset(fields, 0, sizeof(fields));
+  fields[0].name.size = 7;
+  fields[0].name.data = (uint8_t *)"counter";
+  fields[0].val.kind = MW_VAL_U64;
+  fields[0].val.of.u64 = counter;
+  fields[1].name.size = 10;
+  fields[1].name.data = (uint8_t *)"resolution";
+  fields[1].val.kind = MW_VAL_U64;
+  fields[1].val.of.u64 = resolution;
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  values[0].kind = MW_VAL_RECORD;
+  values[0].of.record.size = 2;
+  values[0].of.record.data = fields;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = h->api->func_call(&h->set_interval_fraction, h->context,
+                                     args, 3, &status, 1);
+  int32_t failed = mw_take_error(h->api, error, "set-interval-fraction failed");
+  h->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(h->api, &status, "set-interval-fraction failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_me_set_interval_fraction(void *raw, uint32_t reference,
+                                                  uint64_t counter,
+                                                  uint64_t resolution) {
+  return mw_me_set_interval_fraction_impl((mw_me_handle *)raw, reference,
+                                          counter, resolution);
+}
+
+uint64_t moonfmi_wasmtime_me_interval_fraction(void *raw, uint32_t reference) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = h->api->func_call(&h->get_interval_fraction, h->context, args,
+                                     2, &result, 1);
+  uint64_t counter = 0;
+  h->cached_resolution = 0;
+  if (mw_take_error(h->api, error, "get-interval-fraction failed") == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    mw_val *fields = NULL;
+    size_t count = 0;
+    if (entries[0].kind == MW_VAL_TUPLE) {
+      fields = (mw_val *)entries[0].of.list.data;
+      count = entries[0].of.list.size;
+    }
+    if (fields != NULL && count >= 1 && fields[0].kind == MW_VAL_RECORD &&
+        fields[0].of.record.size >= 2) {
+      mw_record_entry *record = (mw_record_entry *)fields[0].of.record.data;
+      if (record[0].val.kind == MW_VAL_U64) {
+        counter = record[0].val.of.u64;
+      }
+      if (record[1].val.kind == MW_VAL_U64) {
+        h->cached_resolution = record[1].val.of.u64;
+      }
+    }
+  }
+  h->api->resource_delete(args[0].of.resource);
+  h->api->val_delete(&result);
+  return counter;
+}

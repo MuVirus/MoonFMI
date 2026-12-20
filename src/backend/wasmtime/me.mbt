@@ -1107,3 +1107,97 @@ pub fn WasmMeComponent::interval_decimal(
   }
   value
 }
+
+///|
+extern "C" fn wasmtime_me_set_shift_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  counter : UInt64,
+  resolution : UInt64,
+) -> Int32 = "moonfmi_wasmtime_me_set_shift_fraction"
+
+///|
+extern "C" fn wasmtime_me_shift_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> UInt64 = "moonfmi_wasmtime_me_shift_fraction"
+
+///|
+extern "C" fn wasmtime_me_shift_resolution(handle : @c.Pointer[Unit]) -> UInt64 = "moonfmi_wasmtime_me_shift_resolution"
+
+///|
+extern "C" fn wasmtime_me_set_interval_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  counter : UInt64,
+  resolution : UInt64,
+) -> Int32 = "moonfmi_wasmtime_me_set_interval_fraction"
+
+///|
+extern "C" fn wasmtime_me_interval_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> UInt64 = "moonfmi_wasmtime_me_interval_fraction"
+
+///|
+pub fn WasmMeComponent::set_shift_fraction(
+  self : WasmMeComponent,
+  reference : UInt32,
+  counter : UInt64,
+  resolution : UInt64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_set_shift_fraction(self.handle, reference, counter, resolution),
+    "set-shift-fraction",
+  )
+}
+
+///|
+pub fn WasmMeComponent::shift_fraction(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> (UInt64, UInt64) raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let counter = wasmtime_me_shift_fraction(self.handle, reference)
+  let message = me_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-shift-fraction: " + message)
+  }
+  (counter, wasmtime_me_shift_resolution(self.handle))
+}
+
+///|
+pub fn WasmMeComponent::set_interval_fraction(
+  self : WasmMeComponent,
+  reference : UInt32,
+  counter : UInt64,
+  resolution : UInt64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_set_interval_fraction(
+      self.handle,
+      reference,
+      counter,
+      resolution,
+    ),
+    "set-interval-fraction",
+  )
+}
+
+///|
+pub fn WasmMeComponent::interval_fraction(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> UInt64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let counter = wasmtime_me_interval_fraction(self.handle, reference)
+  let message = me_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-interval-fraction: " + message)
+  }
+  counter
+}

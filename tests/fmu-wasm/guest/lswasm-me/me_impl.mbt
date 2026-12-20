@@ -20,6 +20,10 @@ priv struct MeState {
   mut ui : UInt64
   mut f32v : Float
   mut shiftv : Double
+  mut shift_counter : UInt64
+  mut shift_resolution : UInt64
+  mut interval_counter : UInt64
+  mut interval_resolution : UInt64
   mut intervalv : Double
 }
 
@@ -44,7 +48,7 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0, shiftv: 0.0, intervalv: 0.25 })
+  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0, shiftv: 0.0, intervalv: 0.25, shift_counter: 0UL, shift_resolution: 1UL, interval_counter: 0UL, interval_resolution: 1UL })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
@@ -792,3 +796,70 @@ pub fn ModelExchangeInstance::get_interval_decimal(
   }
   Ok(values)
 }
+
+///|
+pub fn ModelExchangeInstance::set_shift_fraction(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  shifts : Array[@types.IntervalFraction],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 31 {
+      return @types.Status::ERROR
+    }
+    state.shift_counter = shifts[index].counter
+    state.shift_resolution = shifts[index].resolution
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_shift_fraction(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[Array[@types.IntervalFraction], @types.Status] {
+  let state = state_of(self)
+  let values : Array[@types.IntervalFraction] = []
+  for reference in value_references {
+    if reference != 31 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push({ counter: state.shift_counter, resolution: state.shift_resolution })
+  }
+  Ok(values)
+}
+
+///|
+pub fn ModelExchangeInstance::set_interval_fraction(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  intervals : Array[@types.IntervalFraction],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 31 {
+      return @types.Status::ERROR
+    }
+    state.interval_counter = intervals[index].counter
+    state.interval_resolution = intervals[index].resolution
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_interval_fraction(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[Array[(@types.IntervalFraction, @types.IntervalQualifier)], @types.Status] {
+  let state = state_of(self)
+  let values : Array[(@types.IntervalFraction, @types.IntervalQualifier)] = []
+  for reference in value_references {
+    if reference != 31 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(({ counter: state.interval_counter, resolution: state.interval_resolution }, @types.IntervalQualifier::INTERVAL_UNCHANGED))
+  }
+  Ok(values)
+}
+
