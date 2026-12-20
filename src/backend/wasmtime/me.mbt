@@ -790,3 +790,123 @@ pub fn WasmMeComponent::get_uint16(
   }
   value.to_uint()
 }
+
+///|
+extern "C" fn wasmtime_me_set_uint32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int64,
+) -> Int32 = "moonfmi_wasmtime_me_set_uint32"
+
+///|
+extern "C" fn wasmtime_me_get_uint32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int64 = "moonfmi_wasmtime_me_get_uint32"
+
+///|
+extern "C" fn wasmtime_me_set_uint64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : UInt64,
+) -> Int32 = "moonfmi_wasmtime_me_set_uint64"
+
+///|
+extern "C" fn wasmtime_me_get_uint64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> UInt64 = "moonfmi_wasmtime_me_get_uint64"
+
+///|
+extern "C" fn wasmtime_me_set_float32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Float,
+) -> Int32 = "moonfmi_wasmtime_me_set_float32"
+
+///|
+extern "C" fn wasmtime_me_get_float32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Float = "moonfmi_wasmtime_me_get_float32"
+
+///|
+pub fn WasmMeComponent::set_uint32(
+  self : WasmMeComponent,
+  reference : UInt32,
+  value : UInt32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_set_uint32(self.handle, reference, value.to_int().to_int64()),
+    "set-uint32",
+  )
+}
+
+///|
+pub fn WasmMeComponent::get_uint32(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> UInt32 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_me_get_uint32(self.handle, reference)
+  let message = me_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-uint32: " + message)
+  }
+  value.to_int().to_uint()
+}
+
+///|
+pub fn WasmMeComponent::set_uint64(
+  self : WasmMeComponent,
+  reference : UInt32,
+  value : UInt64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_set_uint64(self.handle, reference, value), "set-uint64")
+}
+
+///|
+pub fn WasmMeComponent::get_uint64(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> UInt64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_me_get_uint64(self.handle, reference)
+  let message = me_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-uint64: " + message)
+  }
+  value
+}
+
+///|
+pub fn WasmMeComponent::set_float32(
+  self : WasmMeComponent,
+  reference : UInt32,
+  value : Float,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(
+    wasmtime_me_set_float32(self.handle, reference, value),
+    "set-float32",
+  )
+}
+
+///|
+pub fn WasmMeComponent::get_float32(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> Float raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_me_get_float32(self.handle, reference)
+  let message = me_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-float32: " + message)
+  }
+  value
+}

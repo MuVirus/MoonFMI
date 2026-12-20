@@ -16,6 +16,9 @@ priv struct MeState {
   mut si : Int64
   mut u8v : Byte
   mut umi : UInt
+  mut u32v : UInt
+  mut ui : UInt64
+  mut f32v : Float
 }
 
 ///|
@@ -39,7 +42,7 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U })
+  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0 })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
@@ -546,3 +549,91 @@ pub fn ModelExchangeInstance::get_uint16(
   }
   Ok(values)
 }
+
+///|
+pub fn ModelExchangeInstance::set_uint32(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : FixedArray[UInt],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 29 {
+      return @types.Status::ERROR
+    }
+    state.u32v = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_uint32(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[UInt], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[UInt] = FixedArray::make(value_references.length(), 0U)
+  for index, _reference in value_references {
+    values[index] = state.u32v
+  }
+  Ok(values)
+}
+
+///|
+pub fn ModelExchangeInstance::set_uint64(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : FixedArray[UInt64],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 30 {
+      return @types.Status::ERROR
+    }
+    state.ui = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_uint64(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[UInt64], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[UInt64] = FixedArray::make(value_references.length(), 0UL)
+  for index, _reference in value_references {
+    values[index] = state.ui
+  }
+  Ok(values)
+}
+
+///|
+pub fn ModelExchangeInstance::set_float32(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Float],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 31 {
+      return @types.Status::ERROR
+    }
+    state.f32v = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_float32(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Float], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Float] = FixedArray::make(value_references.length(), 0.0)
+  for index, _reference in value_references {
+    values[index] = state.f32v
+  }
+  Ok(values)
+}
+

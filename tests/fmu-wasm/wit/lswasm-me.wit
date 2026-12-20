@@ -138,6 +138,18 @@ interface model-exchange {
 
     get-uint16: func(value-references: list<value-reference>) -> result<list<u16>, status>;
 
+    set-uint32: func(value-references: list<value-reference>, values: list<u32>) -> status;
+
+    get-uint32: func(value-references: list<value-reference>) -> result<list<u32>, status>;
+
+    set-uint64: func(value-references: list<value-reference>, values: list<u64>) -> status;
+
+    get-uint64: func(value-references: list<value-reference>) -> result<list<u64>, status>;
+
+    set-float32: func(value-references: list<value-reference>, values: list<f32>) -> status;
+
+    get-float32: func(value-references: list<value-reference>) -> result<list<f32>, status>;
+
     set-boolean: func(value-references: list<value-reference>, values: list<bool>) -> status;
 
     get-boolean: func(value-references: list<value-reference>) -> result<list<bool>, status>;
