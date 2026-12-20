@@ -1126,6 +1126,8 @@ struct mw_me_handle {
   mw_func set_int16;
   mw_func get_int16;
   mw_func exit_configuration;
+  mw_func set_int64;
+  mw_func get_int64;
   mw_func enter_step;
   mw_func evaluate_discrete;
   mw_func terminate;
@@ -1469,7 +1471,13 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->set_int16) != 0 ||
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.get-int16",
-                     &handle->get_int16) != 0;
+                     &handle->get_int16) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-int64",
+                     &handle->set_int64) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-int64",
+                     &handle->get_int64) != 0;
   }
   free(common_iface);
   free(me_iface);
@@ -4302,4 +4310,21 @@ int32_t moonfmi_wasmtime_me_get_int16(void *raw, uint32_t reference) {
     return 0;
   }
   return (int32_t)value;
+}
+
+int32_t moonfmi_wasmtime_me_set_int64(void *raw, uint32_t reference,
+                                      int64_t value) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_g_int(h->api, h->context, &h->resource, &h->set_int64, reference,
+                  MW_VAL_S64, value, NULL);
+}
+
+int64_t moonfmi_wasmtime_me_get_int64(void *raw, uint32_t reference) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  int64_t value = 0;
+  if (mw_g_int(h->api, h->context, &h->resource, &h->get_int64, reference,
+               MW_VAL_S64, 0, &value) != 0) {
+    return 0;
+  }
+  return value;
 }
