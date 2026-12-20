@@ -38,5 +38,9 @@ test "wasmtime drives the LS-WASM Dahlquist ME component" {
   let (enter_event, terminate) = component.completed_step(true)
   assert_false(enter_event)
   assert_false(terminate)
+  let (clock_updates, locks, unlocks) = component.callback_counts()
+  assert_true(clock_updates >= 1)
+  assert_true(locks >= 1)
+  assert_true(unlocks >= 1)
   component.terminate()
 }

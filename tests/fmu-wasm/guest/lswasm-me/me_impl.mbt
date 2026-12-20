@@ -150,6 +150,9 @@ pub fn ModelExchangeInstance::completed_integrator_step(
 ) -> Result[CompletedStepResult, @types.Status] {
   ignore(self)
   ignore(no_set_fmu_state_prior_to_current_point)
+  @callbacks.lock_preemption()
+  @callbacks.unlock_preemption()
+  @callbacks.clock_update()
   Ok({ enter_event_mode: false, terminate_simulation: false })
 }
 

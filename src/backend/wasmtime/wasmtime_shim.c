@@ -123,6 +123,9 @@ typedef struct mw_component_handle {
   mw_func set_debug_logging;
   mw_val resource;
   int32_t intermediate_updates;
+  int32_t clock_updates;
+  int32_t lock_count;
+  int32_t unlock_count;
   void *log_closure;
   mw_log_thunk log_thunk;
 } mw_component_handle;
@@ -401,6 +404,35 @@ static int32_t mw_status_ok(mw_api *api, mw_val *status, const char *what) {
 }
 
 /// Opens an LS-WASM component and instantiates a co-simulation instance.
+static mw_error mw_cs_clock_update_callback(void *data, mw_context context,
+                                            const void *type, mw_val *args,
+                                            size_t nargs, mw_val *results,
+                                            size_t nresults) {
+  (void)context; (void)type; (void)args; (void)nargs; (void)results;
+  (void)nresults;
+  ((mw_component_handle *)data)->clock_updates++;
+  return NULL;
+}
+
+static mw_error mw_cs_lock_callback(void *data, mw_context context,
+                                    const void *type, mw_val *args,
+                                    size_t nargs, mw_val *results,
+                                    size_t nresults) {
+  (void)context; (void)type; (void)args; (void)nargs; (void)results;
+  (void)nresults;
+  ((mw_component_handle *)data)->lock_count++;
+  return NULL;
+}
+
+static mw_error mw_cs_unlock_callback(void *data, mw_context context,
+                                      const void *type, mw_val *args,
+                                      size_t nargs, mw_val *results,
+                                      size_t nresults) {
+  (void)context; (void)type; (void)args; (void)nargs; (void)results;
+  (void)nresults;
+  ((mw_component_handle *)data)->unlock_count++;
+  return NULL;
+}
 void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
                             moonbit_bytes_t cs_name,
                             moonbit_bytes_t callbacks_name,
@@ -520,6 +552,26 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
                                    handle->log_sink, NULL);
       failed = mw_take_error(api, error,
                              "log-message callback could not be defined") != 0;
+      if (!failed) {
+        error = api->linker_add_func(callbacks, "clock-update", 12,
+                                     mw_cs_clock_update_callback, handle, NULL);
+        failed = mw_take_error(api, error,
+                               "clock-update callback could not be defined") != 0;
+      }
+      if (!failed) {
+        error = api->linker_add_func(callbacks, "lock-preemption", 15,
+                                     mw_cs_lock_callback, handle, NULL);
+        failed =
+            mw_take_error(api, error,
+                          "lock-preemption callback could not be defined") != 0;
+      }
+      if (!failed) {
+        error = api->linker_add_func(callbacks, "unlock-preemption", 17,
+                                     mw_cs_unlock_callback, handle, NULL);
+        failed =
+            mw_take_error(api, error,
+                          "unlock-preemption callback could not be defined") != 0;
+      }
     }
   }
   if (!failed) {
@@ -991,9 +1043,30 @@ struct mw_me_handle {
   mw_func terminate;
   mw_val resource;
   double next_event_time;
+  int32_t clock_updates;
+  int32_t lock_count;
+  int32_t unlock_count;
   void *log_closure;
   mw_log_thunk log_thunk;
 };
+
+static mw_error mw_me_clock_callback(void *data, mw_context context, const void *type, mw_val *args, size_t nargs, mw_val *results, size_t nresults) {
+  (void)context; (void)type; (void)args; (void)nargs; (void)results; (void)nresults;
+  ((mw_me_handle *)data)->clock_updates++;
+  return NULL;
+}
+
+static mw_error mw_me_lock_callback(void *data, mw_context context, const void *type, mw_val *args, size_t nargs, mw_val *results, size_t nresults) {
+  (void)context; (void)type; (void)args; (void)nargs; (void)results; (void)nresults;
+  ((mw_me_handle *)data)->lock_count++;
+  return NULL;
+}
+
+static mw_error mw_me_unlock_callback(void *data, mw_context context, const void *type, mw_val *args, size_t nargs, mw_val *results, size_t nresults) {
+  (void)context; (void)type; (void)args; (void)nargs; (void)results; (void)nresults;
+  ((mw_me_handle *)data)->unlock_count++;
+  return NULL;
+}
 
 static int32_t mw_call_status_1(mw_me_handle *handle, mw_func *func,
                                 mw_val *args, size_t nargs, const char *what) {
@@ -1124,6 +1197,27 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                                    handle->log_sink, NULL);
       failed = mw_take_error(api, error,
                              "log-message callback could not be defined") != 0;
+
+      if (!failed) {
+        error = api->linker_add_func(callbacks, "clock-update", 12,
+                                     mw_me_clock_callback, handle, NULL);
+        failed = mw_take_error(api, error,
+                               "clock-update callback could not be defined") != 0;
+      }
+      if (!failed) {
+        error = api->linker_add_func(callbacks, "lock-preemption", 15,
+                                     mw_me_lock_callback, handle, NULL);
+        failed =
+            mw_take_error(api, error,
+                          "lock-preemption callback could not be defined") != 0;
+      }
+      if (!failed) {
+        error = api->linker_add_func(callbacks, "unlock-preemption", 17,
+                                     mw_me_unlock_callback, handle, NULL);
+        failed =
+            mw_take_error(api, error,
+                          "unlock-preemption callback could not be defined") != 0;
+      }
     }
   }
   if (!failed) {
@@ -1913,6 +2007,7 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
                                    handle->log_sink, NULL);
       failed = mw_take_error(api, error,
                              "log-message callback could not be defined") != 0;
+
       if (!failed) {
         error = api->linker_add_func(callbacks, "clock-update", 12,
                                      mw_clock_update_callback, handle, NULL);
@@ -3162,4 +3257,28 @@ moonbit_bytes_t moonfmi_wasmtime_first_dependency(void *raw, uint32_t reference)
     memcpy(bytes, text, len);
   }
   return bytes;
+}
+
+int32_t moonfmi_wasmtime_cs_clock_updates(void *raw) {
+  return ((mw_component_handle *)raw)->clock_updates;
+}
+
+int32_t moonfmi_wasmtime_cs_lock_count(void *raw) {
+  return ((mw_component_handle *)raw)->lock_count;
+}
+
+int32_t moonfmi_wasmtime_cs_unlock_count(void *raw) {
+  return ((mw_component_handle *)raw)->unlock_count;
+}
+
+int32_t moonfmi_wasmtime_me_clock_updates(void *raw) {
+  return ((mw_me_handle *)raw)->clock_updates;
+}
+
+int32_t moonfmi_wasmtime_me_lock_count(void *raw) {
+  return ((mw_me_handle *)raw)->lock_count;
+}
+
+int32_t moonfmi_wasmtime_me_unlock_count(void *raw) {
+  return ((mw_me_handle *)raw)->unlock_count;
 }

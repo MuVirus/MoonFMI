@@ -338,3 +338,23 @@ pub fn WasmMeComponent::close(self : WasmMeComponent) -> Unit {
     self.closed = true
   }
 }
+
+///|
+extern "C" fn wasmtime_me_clock_updates(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_clock_updates"
+
+///|
+extern "C" fn wasmtime_me_lock_count(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_lock_count"
+
+///|
+extern "C" fn wasmtime_me_unlock_count(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_me_unlock_count"
+
+///|
+pub fn WasmMeComponent::callback_counts(
+  self : WasmMeComponent,
+) -> (Int32, Int32, Int32) {
+  (
+    wasmtime_me_clock_updates(self.handle),
+    wasmtime_me_lock_count(self.handle),
+    wasmtime_me_unlock_count(self.handle),
+  )
+}

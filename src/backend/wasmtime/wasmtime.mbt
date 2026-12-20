@@ -870,3 +870,23 @@ pub fn WasmComponent::first_dependency(
     wasmtime_first_dependency(self.handle, reference).exact_view(),
   )
 }
+
+///|
+extern "C" fn wasmtime_cs_clock_updates(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_cs_clock_updates"
+
+///|
+extern "C" fn wasmtime_cs_lock_count(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_cs_lock_count"
+
+///|
+extern "C" fn wasmtime_cs_unlock_count(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_cs_unlock_count"
+
+///|
+pub fn WasmComponent::callback_counts(
+  self : WasmComponent,
+) -> (Int32, Int32, Int32) {
+  (
+    wasmtime_cs_clock_updates(self.handle),
+    wasmtime_cs_lock_count(self.handle),
+    wasmtime_cs_unlock_count(self.handle),
+  )
+}
