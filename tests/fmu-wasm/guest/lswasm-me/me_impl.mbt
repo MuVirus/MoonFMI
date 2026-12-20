@@ -673,3 +673,29 @@ pub fn ModelExchangeInstance::get_adjoint_derivative(
   ignore(knowns)
   Ok(seed)
 }
+
+///|
+pub fn ModelExchangeInstance::get_number_of_continuous_states(
+  self : ModelExchangeInstance,
+) -> Result[UInt64, @types.Status] {
+  ignore(self)
+  Ok(1UL)
+}
+
+///|
+pub fn ModelExchangeInstance::get_number_of_event_indicators(
+  self : ModelExchangeInstance,
+) -> Result[UInt64, @types.Status] {
+  ignore(self)
+  Ok(0UL)
+}
+
+///|
+pub fn ModelExchangeInstance::get_output_derivatives(
+  self : ModelExchangeInstance,
+  requests : Array[(UInt, UInt)],
+) -> Result[FixedArray[Double], @types.Status] {
+  ignore(self)
+  let values : FixedArray[Double] = FixedArray::make(requests.length(), 0.5)
+  Ok(values)
+}

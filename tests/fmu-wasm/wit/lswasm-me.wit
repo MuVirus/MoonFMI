@@ -167,6 +167,12 @@ interface model-exchange {
     get-directional-derivative: func(unknowns: list<value-reference>, knowns: list<value-reference>, seed: list<f64>) -> result<list<f64>, status>;
 
     get-adjoint-derivative: func(unknowns: list<value-reference>, knowns: list<value-reference>, seed: list<f64>) -> result<list<f64>, status>;
+
+    get-number-of-continuous-states: func() -> result<u64, status>;
+
+    get-number-of-event-indicators: func() -> result<u64, status>;
+
+    get-output-derivatives: func(requests: list<tuple<value-reference, u32>>) -> result<list<f64>, status>;
   }
 }
 

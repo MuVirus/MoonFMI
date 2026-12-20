@@ -1146,6 +1146,9 @@ struct mw_me_handle {
   mw_func get_directional_derivative;
   mw_func get_adjoint_derivative;
   double next_event_time;
+  mw_func count_states;
+  mw_func count_indicators;
+  mw_func get_output_derivatives;
   int32_t clock_updates;
   int32_t lock_count;
   int32_t unlock_count;
@@ -1529,7 +1532,16 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->get_directional_derivative) != 0 ||
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.get-adjoint-derivative",
-                     &handle->get_adjoint_derivative) != 0;
+                     &handle->get_adjoint_derivative) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-number-of-continuous-states",
+                     &handle->count_states) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-number-of-event-indicators",
+                     &handle->count_indicators) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-output-derivatives",
+                     &handle->get_output_derivatives) != 0;
   }
   free(common_iface);
   free(me_iface);
@@ -4545,3 +4557,75 @@ double moonfmi_wasmtime_me_adjoint_derivative(void *raw, double seed) {
   mw_me_handle *h = (mw_me_handle *)raw;
   return mw_me_derivative(h, &h->get_adjoint_derivative, seed);
 }
+
+static uint64_t mw_me_count(mw_me_handle *h, mw_func *func, const char *what) {
+  mw_val arg;
+  memset(&arg, 0, sizeof(arg));
+  arg.kind = MW_VAL_RESOURCE;
+  arg.of.resource = h->api->resource_clone(h->resource.of.resource);
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = h->api->func_call(func, h->context, &arg, 1, &result, 1);
+  uint64_t value = 0;
+  if (mw_take_error(h->api, error, what) == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_U64) {
+    value = result.of.result.val->of.u64;
+  }
+  h->api->resource_delete(arg.of.resource);
+  h->api->val_delete(&result);
+  return value;
+}
+
+uint64_t moonfmi_wasmtime_me_count_states(void *raw) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_me_count(h, &h->count_states, "get-number-of-continuous-states failed");
+}
+
+uint64_t moonfmi_wasmtime_me_count_indicators(void *raw) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_me_count(h, &h->count_indicators, "get-number-of-event-indicators failed");
+}
+
+double moonfmi_wasmtime_me_output_derivative(void *raw, uint32_t reference,
+                                             uint32_t order) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val tuple[2];
+  memset(tuple, 0, sizeof(tuple));
+  tuple[0].kind = MW_VAL_U32;
+  tuple[0].of.u32 = reference;
+  tuple[1].kind = MW_VAL_U32;
+  tuple[1].of.u32 = order;
+  mw_val requests[1];
+  memset(requests, 0, sizeof(requests));
+  requests[0].kind = MW_VAL_TUPLE;
+  requests[0].of.list.size = 2;
+  requests[0].of.list.data = tuple;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = requests;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = h->api->func_call(&h->get_output_derivatives, h->context, args,
+                                     2, &result, 1);
+  double value = 0.0;
+  if (mw_take_error(h->api, error, "get-output-derivatives failed") == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_F64) {
+      value = entries[0].of.f64;
+    }
+  }
+  h->api->resource_delete(args[0].of.resource);
+  h->api->val_delete(&result);
+  return value;
+}
+

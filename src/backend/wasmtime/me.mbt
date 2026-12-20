@@ -952,3 +952,35 @@ pub fn WasmMeComponent::adjoint_derivative(
 ) -> Double {
   wasmtime_me_adjoint_derivative(self.handle, seed)
 }
+
+///|
+extern "C" fn wasmtime_me_count_states(handle : @c.Pointer[Unit]) -> UInt64 = "moonfmi_wasmtime_me_count_states"
+
+///|
+extern "C" fn wasmtime_me_count_indicators(handle : @c.Pointer[Unit]) -> UInt64 = "moonfmi_wasmtime_me_count_indicators"
+
+///|
+extern "C" fn wasmtime_me_output_derivative(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  order : UInt32,
+) -> Double = "moonfmi_wasmtime_me_output_derivative"
+
+///|
+pub fn WasmMeComponent::state_count(self : WasmMeComponent) -> UInt64 {
+  wasmtime_me_count_states(self.handle)
+}
+
+///|
+pub fn WasmMeComponent::indicator_count(self : WasmMeComponent) -> UInt64 {
+  wasmtime_me_count_indicators(self.handle)
+}
+
+///|
+pub fn WasmMeComponent::output_derivative(
+  self : WasmMeComponent,
+  reference : UInt32,
+  order : UInt32,
+) -> Double {
+  wasmtime_me_output_derivative(self.handle, reference, order)
+}
