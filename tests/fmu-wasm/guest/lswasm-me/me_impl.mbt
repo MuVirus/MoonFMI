@@ -427,3 +427,32 @@ pub fn ModelExchangeInstance::get_int8(
   Ok(values)
 }
 
+
+///|
+pub fn ModelExchangeInstance::set_int16(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : Array[Int],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 25 {
+      return @types.Status::ERROR
+    }
+    state.smi = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_int16(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Int], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Int] = []
+  for _reference in value_references {
+    values.push(state.smi)
+  }
+  Ok(values)
+}

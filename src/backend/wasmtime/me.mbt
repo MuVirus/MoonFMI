@@ -632,3 +632,41 @@ pub fn WasmMeComponent::get_int8(
   }
   value
 }
+
+///|
+extern "C" fn wasmtime_me_set_int16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int32,
+) -> Int32 = "moonfmi_wasmtime_me_set_int16"
+
+///|
+extern "C" fn wasmtime_me_get_int16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_me_get_int16"
+
+///|
+pub fn WasmMeComponent::set_int16(
+  self : WasmMeComponent,
+  reference : UInt32,
+  value : Int32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  me_check(wasmtime_me_set_int16(self.handle, reference, value), "set-int16")
+}
+
+///|
+pub fn WasmMeComponent::get_int16(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> Int32 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_me_get_int16(self.handle, reference)
+  let message = me_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-int16: " + message)
+  }
+  value
+}
