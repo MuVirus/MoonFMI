@@ -890,3 +890,72 @@ pub fn WasmComponent::callback_counts(
     wasmtime_cs_unlock_count(self.handle),
   )
 }
+
+///|
+extern "C" fn wasmtime_enter_configuration(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_enter_configuration"
+
+///|
+extern "C" fn wasmtime_exit_configuration(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_exit_configuration"
+
+///|
+extern "C" fn wasmtime_set_clock(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  active : Int32,
+) -> Int32 = "moonfmi_wasmtime_set_clock"
+
+///|
+extern "C" fn wasmtime_get_clock(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_get_clock"
+
+///|
+pub fn WasmComponent::enter_configuration(
+  self : WasmComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_enter_configuration(self.handle),
+    "enter-configuration-mode",
+  )
+}
+
+///|
+pub fn WasmComponent::exit_configuration(
+  self : WasmComponent,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_exit_configuration(self.handle),
+    "exit-configuration-mode",
+  )
+}
+
+///|
+pub fn WasmComponent::set_clock(
+  self : WasmComponent,
+  reference : UInt32,
+  active : Bool,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_clock(self.handle, reference, if active { 1 } else { 0 }),
+    "set-clock",
+  )
+}
+
+///|
+pub fn WasmComponent::get_clock(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Bool raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_clock(self.handle, reference)
+  let message = wasmtime_error_text()
+  if value < 0 || message.length() > 0 {
+    raise WasmtimeError(message="get-clock: " + message)
+  }
+  value == 1
+}

@@ -20,6 +20,7 @@ priv struct CsState {
   mut stringv : String
   mut binaryv : FixedArray[Byte]
   mut f32v : Float
+  mut clockv : Bool
   mut smi : Int
   mut si : Int64
   mut u8v : Byte
@@ -54,7 +55,7 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   ignore(event_mode_used)
   ignore(early_return_allowed)
   let rep = states.length()
-  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL })
+  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, clockv: false, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Adder: instantiated",
@@ -692,4 +693,52 @@ pub fn CoSimulationInstance::get_adjoint_derivative(
   ignore(unknowns)
   ignore(knowns)
   Ok(seed)
+}
+
+///|
+pub fn CoSimulationInstance::enter_configuration_mode(
+  self : CoSimulationInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::exit_configuration_mode(
+  self : CoSimulationInstance,
+) -> @types.Status {
+  ignore(self)
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::set_clock(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : Array[Bool],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 14 {
+      return @types.Status::ERROR
+    }
+    state.clockv = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_clock(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Bool], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Bool] = []
+  for reference in value_references {
+    if reference != 14 {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(state.clockv)
+  }
+  Ok(values)
 }

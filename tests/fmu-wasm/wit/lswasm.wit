@@ -169,6 +169,14 @@ interface co-simulation {
 
     get-binary: func(value-references: list<value-reference>) -> result<list<list<u8>>, status>;
 
+    enter-configuration-mode: func() -> status;
+
+    exit-configuration-mode: func() -> status;
+
+    set-clock: func(value-references: list<value-reference>, values: list<bool>) -> status;
+
+    get-clock: func(value-references: list<value-reference>) -> result<list<bool>, status>;
+
     get-fmu-state: func() -> result<list<u8>, status>;
 
     set-fmu-state: func(state: list<u8>) -> status;

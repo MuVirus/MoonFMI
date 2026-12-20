@@ -103,6 +103,10 @@ typedef struct mw_component_handle {
   mw_func get_uint32;
   mw_func set_uint64;
   mw_func get_uint64;
+  mw_func enter_configuration;
+  mw_func exit_configuration;
+  mw_func set_clock;
+  mw_func get_clock;
   mw_func get_dependency_count;
   mw_func get_variable_dependencies;
   mw_func get_directional_derivative;
@@ -769,6 +773,19 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
         mw_find_func(handle, cs,
                      "[method]co-simulation-instance.get-adjoint-derivative",
                      &handle->get_adjoint_derivative) != 0;
+  }
+  if (!failed) {
+    failed =
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.enter-configuration-mode",
+                     &handle->enter_configuration) != 0 ||
+        mw_find_func(handle, cs,
+                     "[method]co-simulation-instance.exit-configuration-mode",
+                     &handle->exit_configuration) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-clock",
+                     &handle->set_clock) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-clock",
+                     &handle->get_clock) != 0;
   }
   /* `common.get-version` is optional for the driver; ignore failures here. */
   mw_export_index common = mw_lookup(handle, NULL, common_iface);
@@ -3281,4 +3298,79 @@ int32_t moonfmi_wasmtime_me_lock_count(void *raw) {
 
 int32_t moonfmi_wasmtime_me_unlock_count(void *raw) {
   return ((mw_me_handle *)raw)->unlock_count;
+}
+
+int32_t moonfmi_wasmtime_enter_configuration(void *raw) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_cs_status0(handle, &handle->enter_configuration,
+                       "enter-configuration-mode failed");
+}
+
+int32_t moonfmi_wasmtime_exit_configuration(void *raw) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_cs_status0(handle, &handle->exit_configuration,
+                       "exit-configuration-mode failed");
+}
+
+int32_t moonfmi_wasmtime_set_clock(void *raw, uint32_t reference, int32_t active) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  values[0].kind = MW_VAL_BOOL;
+  values[0].of.boolean = active != 0;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(&handle->set_clock, handle->context,
+                                          args, 3, &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "set-clock failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "set-clock failed");
+  }
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_get_clock(void *raw, uint32_t reference) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(&handle->get_clock, handle->context,
+                                          args, 2, &result, 1);
+  int32_t failed = mw_take_error(handle->api, error, "get-clock failed");
+  handle->api->resource_delete(args[0].of.resource);
+  int32_t value = -1;
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    value = entries[0].kind == MW_VAL_BOOL && entries[0].of.boolean ? 1 : 0;
+  }
+  handle->api->val_delete(&result);
+  return value;
 }
