@@ -161,6 +161,12 @@ interface model-exchange {
     set-binary: func(value-references: list<value-reference>, values: list<list<u8>>) -> status;
 
     get-binary: func(value-references: list<value-reference>) -> result<list<list<u8>>, status>;
+
+    get-number-of-variable-dependencies: func(vr: value-reference) -> result<u64, status>;
+
+    get-directional-derivative: func(unknowns: list<value-reference>, knowns: list<value-reference>, seed: list<f64>) -> result<list<f64>, status>;
+
+    get-adjoint-derivative: func(unknowns: list<value-reference>, knowns: list<value-reference>, seed: list<f64>) -> result<list<f64>, status>;
   }
 }
 

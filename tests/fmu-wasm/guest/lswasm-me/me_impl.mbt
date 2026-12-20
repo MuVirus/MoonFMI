@@ -637,3 +637,39 @@ pub fn ModelExchangeInstance::get_float32(
   Ok(values)
 }
 
+
+///|
+pub fn ModelExchangeInstance::get_number_of_variable_dependencies(
+  self : ModelExchangeInstance,
+  vr : UInt,
+) -> Result[UInt64, @types.Status] {
+  ignore(self)
+  ignore(vr)
+  Ok(1UL)
+}
+
+///|
+pub fn ModelExchangeInstance::get_directional_derivative(
+  self : ModelExchangeInstance,
+  unknowns : Array[UInt],
+  knowns : Array[UInt],
+  seed : FixedArray[Double],
+) -> Result[FixedArray[Double], @types.Status] {
+  ignore(self)
+  ignore(unknowns)
+  ignore(knowns)
+  Ok(seed)
+}
+
+///|
+pub fn ModelExchangeInstance::get_adjoint_derivative(
+  self : ModelExchangeInstance,
+  unknowns : Array[UInt],
+  knowns : Array[UInt],
+  seed : FixedArray[Double],
+) -> Result[FixedArray[Double], @types.Status] {
+  ignore(self)
+  ignore(unknowns)
+  ignore(knowns)
+  Ok(seed)
+}

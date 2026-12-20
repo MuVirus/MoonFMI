@@ -1142,6 +1142,9 @@ struct mw_me_handle {
   mw_func set_float32;
   mw_func get_float32;
   mw_val resource;
+  mw_func get_dependency_count;
+  mw_func get_directional_derivative;
+  mw_func get_adjoint_derivative;
   double next_event_time;
   int32_t clock_updates;
   int32_t lock_count;
@@ -1517,7 +1520,16 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->set_float32) != 0 ||
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.get-float32",
-                     &handle->get_float32) != 0;
+                     &handle->get_float32) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-number-of-variable-dependencies",
+                     &handle->get_dependency_count) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-directional-derivative",
+                     &handle->get_directional_derivative) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-adjoint-derivative",
+                     &handle->get_adjoint_derivative) != 0;
   }
   free(common_iface);
   free(me_iface);
@@ -4460,3 +4472,76 @@ float moonfmi_wasmtime_me_get_float32(void *raw, uint32_t reference) {
   return output.of.f32;
 }
 
+
+uint64_t moonfmi_wasmtime_me_dependency_count(void *raw, uint32_t reference) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_U32;
+  args[1].of.u32 = reference;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = h->api->func_call(&h->get_dependency_count, h->context, args,
+                                     2, &result, 1);
+  uint64_t value = 0;
+  if (mw_take_error(h->api, error, "dependency count failed") == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_U64) {
+    value = result.of.result.val->of.u64;
+  }
+  h->api->resource_delete(args[0].of.resource);
+  h->api->val_delete(&result);
+  return value;
+}
+
+static double mw_me_derivative(mw_me_handle *h, mw_func *func, double seed) {
+  mw_val unknowns[1];
+  memset(unknowns, 0, sizeof(unknowns));
+  unknowns[0].kind = MW_VAL_U32;
+  unknowns[0].of.u32 = 2;
+  mw_val knowns[1];
+  memset(knowns, 0, sizeof(knowns));
+  knowns[0].kind = MW_VAL_U32;
+  knowns[0].of.u32 = 0;
+  mw_val seeds[1];
+  memset(seeds, 0, sizeof(seeds));
+  seeds[0].kind = MW_VAL_F64;
+  seeds[0].of.f64 = seed;
+  mw_val args[4];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
+  args[1].kind = MW_VAL_LIST; args[1].of.list.size = 1; args[1].of.list.data = unknowns;
+  args[2].kind = MW_VAL_LIST; args[2].of.list.size = 1; args[2].of.list.data = knowns;
+  args[3].kind = MW_VAL_LIST; args[3].of.list.size = 1; args[3].of.list.data = seeds;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = h->api->func_call(func, h->context, args, 4, &result, 1);
+  double value = 0.0;
+  if (mw_take_error(h->api, error, "derivative failed") == 0 &&
+      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+    if (entries[0].kind == MW_VAL_F64) {
+      value = entries[0].of.f64;
+    }
+  }
+  h->api->resource_delete(args[0].of.resource);
+  h->api->val_delete(&result);
+  return value;
+}
+
+double moonfmi_wasmtime_me_directional_derivative(void *raw, double seed) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_me_derivative(h, &h->get_directional_derivative, seed);
+}
+
+double moonfmi_wasmtime_me_adjoint_derivative(void *raw, double seed) {
+  mw_me_handle *h = (mw_me_handle *)raw;
+  return mw_me_derivative(h, &h->get_adjoint_derivative, seed);
+}

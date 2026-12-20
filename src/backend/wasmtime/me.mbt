@@ -910,3 +910,45 @@ pub fn WasmMeComponent::get_float32(
   }
   value
 }
+
+///|
+extern "C" fn wasmtime_me_dependency_count(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> UInt64 = "moonfmi_wasmtime_me_dependency_count"
+
+///|
+extern "C" fn wasmtime_me_directional_derivative(
+  handle : @c.Pointer[Unit],
+  seed : Double,
+) -> Double = "moonfmi_wasmtime_me_directional_derivative"
+
+///|
+extern "C" fn wasmtime_me_adjoint_derivative(
+  handle : @c.Pointer[Unit],
+  seed : Double,
+) -> Double = "moonfmi_wasmtime_me_adjoint_derivative"
+
+///|
+pub fn WasmMeComponent::dependency_count(
+  self : WasmMeComponent,
+  reference : UInt32,
+) -> UInt64 {
+  wasmtime_me_dependency_count(self.handle, reference)
+}
+
+///|
+pub fn WasmMeComponent::directional_derivative(
+  self : WasmMeComponent,
+  seed : Double,
+) -> Double {
+  wasmtime_me_directional_derivative(self.handle, seed)
+}
+
+///|
+pub fn WasmMeComponent::adjoint_derivative(
+  self : WasmMeComponent,
+  seed : Double,
+) -> Double {
+  wasmtime_me_adjoint_derivative(self.handle, seed)
+}
