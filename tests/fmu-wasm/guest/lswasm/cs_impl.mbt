@@ -20,6 +20,12 @@ priv struct CsState {
   mut stringv : String
   mut binaryv : FixedArray[Byte]
   mut f32v : Float
+  mut smi : Int
+  mut si : Int64
+  mut u8v : Byte
+  mut umi : UInt
+  mut u32v : UInt
+  mut ui : UInt64
 }
 
 ///|
@@ -48,7 +54,7 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   ignore(event_mode_used)
   ignore(early_return_allowed)
   let rep = states.length()
-  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0 })
+  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Adder: instantiated",
@@ -400,6 +406,235 @@ pub fn CoSimulationInstance::get_float32(
       return Err(@types.Status::ERROR)
     }
     values[index] = state.f32v
+  }
+  Ok(values)
+}
+
+///|
+
+///|
+pub fn CoSimulationInstance::set_int8(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : Array[Int],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 3 {
+      return @types.Status::ERROR
+    }
+    state.smi = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_int8(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Int], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Int] = []
+  for index, reference in value_references {
+    if reference != 3 {
+      return Err(@types.Status::ERROR)
+    }
+    
+values.push(state.smi)
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_int16(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : Array[Int],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 8 {
+      return @types.Status::ERROR
+    }
+    state.smi = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_int16(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Int], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Int] = []
+  for index, reference in value_references {
+    if reference != 8 {
+      return Err(@types.Status::ERROR)
+    }
+    
+values.push(state.smi)
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_int64(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Int64],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 9 {
+      return @types.Status::ERROR
+    }
+    state.si = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_int64(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Int64], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Int64] = FixedArray::make(value_references.length(), 0L)
+  for index, reference in value_references {
+    if reference != 9 {
+      return Err(@types.Status::ERROR)
+    }
+    values[index] = state.si
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_uint8(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Byte],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 10 {
+      return @types.Status::ERROR
+    }
+    state.u8v = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_uint8(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Byte], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[Byte] = FixedArray::make(value_references.length(), 0)
+  for index, reference in value_references {
+    if reference != 10 {
+      return Err(@types.Status::ERROR)
+    }
+    values[index] = state.u8v
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_uint16(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : Array[UInt],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 11 {
+      return @types.Status::ERROR
+    }
+    state.umi = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_uint16(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[Array[UInt], @types.Status] {
+  let state = state_of(self)
+  let values : Array[UInt] = []
+  for index, reference in value_references {
+    if reference != 11 {
+      return Err(@types.Status::ERROR)
+    }
+    
+values.push(state.umi)
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_uint32(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : FixedArray[UInt],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 12 {
+      return @types.Status::ERROR
+    }
+    state.u32v = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_uint32(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[UInt], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[UInt] = FixedArray::make(value_references.length(), 0U)
+  for index, reference in value_references {
+    if reference != 12 {
+      return Err(@types.Status::ERROR)
+    }
+    values[index] = state.u32v
+  }
+  Ok(values)
+}
+
+///|
+pub fn CoSimulationInstance::set_uint64(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+  values : FixedArray[UInt64],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 13 {
+      return @types.Status::ERROR
+    }
+    state.ui = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn CoSimulationInstance::get_uint64(
+  self : CoSimulationInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[UInt64], @types.Status] {
+  let state = state_of(self)
+  let values : FixedArray[UInt64] = FixedArray::make(value_references.length(), 0UL)
+  for index, reference in value_references {
+    if reference != 13 {
+      return Err(@types.Status::ERROR)
+    }
+    values[index] = state.ui
   }
   Ok(values)
 }

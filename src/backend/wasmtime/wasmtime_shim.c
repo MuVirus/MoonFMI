@@ -89,6 +89,20 @@ typedef struct mw_component_handle {
   mw_func set_fmu_state;
   mw_func set_float32;
   mw_func get_float32;
+  mw_func set_int8;
+  mw_func get_int8;
+  mw_func set_int16;
+  mw_func get_int16;
+  mw_func set_int64;
+  mw_func get_int64;
+  mw_func set_uint8;
+  mw_func get_uint8;
+  mw_func set_uint16;
+  mw_func get_uint16;
+  mw_func set_uint32;
+  mw_func get_uint32;
+  mw_func set_uint64;
+  mw_func get_uint64;
   mw_func set_int32;
   mw_func get_int32;
   mw_func set_boolean;
@@ -613,6 +627,34 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
   }
   if (!failed) {
     failed =
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-int8",
+                     &handle->set_int8) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-int8",
+                     &handle->get_int8) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-int16",
+                     &handle->set_int16) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-int16",
+                     &handle->get_int16) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-int64",
+                     &handle->set_int64) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-int64",
+                     &handle->get_int64) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-uint8",
+                     &handle->set_uint8) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-uint8",
+                     &handle->get_uint8) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-uint16",
+                     &handle->set_uint16) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-uint16",
+                     &handle->get_uint16) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-uint32",
+                     &handle->set_uint32) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-uint32",
+                     &handle->get_uint32) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.set-uint64",
+                     &handle->set_uint64) != 0 ||
+        mw_find_func(handle, cs, "[method]co-simulation-instance.get-uint64",
+                     &handle->get_uint64) != 0;
         mw_find_func(handle, cs, "[method]co-simulation-instance.set-float32",
                      &handle->set_float32) != 0 ||
         mw_find_func(handle, cs, "[method]co-simulation-instance.get-float32",
@@ -2864,3 +2906,119 @@ float moonfmi_wasmtime_get_float32(void *raw, uint32_t reference) {
   handle->api->val_delete(&result);
   return value;
 }
+
+static void mw_int_assign(mw_val *val, uint8_t kind, int64_t value) {
+  val->kind = kind;
+  switch (kind) {
+    case MW_VAL_S8: val->of.s8 = (int8_t)value; break;
+    case MW_VAL_S16: val->of.s16 = (int16_t)value; break;
+    case MW_VAL_S32: val->of.s32 = (int32_t)value; break;
+    case MW_VAL_S64: val->of.s64 = (int64_t)value; break;
+    case MW_VAL_U8: val->of.u8 = (uint8_t)value; break;
+    case MW_VAL_U16: val->of.u16 = (uint16_t)value; break;
+    case MW_VAL_U32: val->of.u32 = (uint32_t)value; break;
+    case MW_VAL_U64: val->of.u64 = (uint64_t)value; break;
+    default: break;
+  }
+}
+
+static int64_t mw_int_read(const mw_val *val) {
+  switch (val->kind) {
+    case MW_VAL_S8: return val->of.s8;
+    case MW_VAL_S16: return val->of.s16;
+    case MW_VAL_S32: return val->of.s32;
+    case MW_VAL_S64: return val->of.s64;
+    case MW_VAL_U8: return val->of.u8;
+    case MW_VAL_U16: return val->of.u16;
+    case MW_VAL_U32: return val->of.u32;
+    case MW_VAL_U64: return (int64_t)val->of.u64;
+    default: return 0;
+  }
+}
+
+static int32_t mw_cs_int_set(mw_component_handle *handle, mw_func *func,
+                             uint32_t reference, uint8_t kind, int64_t value) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  mw_int_assign(&values[0], kind, value);
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = handle->api->func_call(func, handle->context, args, 3,
+                                          &status, 1);
+  int32_t failed = mw_take_error(handle->api, error, "integer set failed");
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, "integer set failed");
+  }
+  return failed;
+}
+
+static int64_t mw_cs_int_get(mw_component_handle *handle, mw_func *func,
+                             uint32_t reference, int32_t *failed) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = handle->api->func_call(func, handle->context, args, 2,
+                                          &result, 1);
+  *failed = mw_take_error(handle->api, error, "integer get failed");
+  handle->api->resource_delete(args[0].of.resource);
+  int64_t value = 0;
+  if (*failed == 0) {
+    if (result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+        result.of.result.val != NULL &&
+        result.of.result.val->kind == MW_VAL_LIST &&
+        result.of.result.val->of.list.size >= 1) {
+      mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+      value = mw_int_read(&entries[0]);
+    } else {
+      mw_set_error("integer get returned no value");
+      *failed = -1;
+    }
+  }
+  handle->api->val_delete(&result);
+  return value;
+}
+
+#define MW_INT_FUNCS(name, kind)                                               \
+  int32_t moonfmi_wasmtime_set_##name(void *raw, uint32_t reference,           \
+                                      int64_t value) {                          \
+    mw_component_handle *handle = (mw_component_handle *)raw;                   \
+    return mw_cs_int_set(handle, &handle->set_##name, reference, kind, value);  \
+  }                                                                             \
+  int64_t moonfmi_wasmtime_get_##name(void *raw, uint32_t reference) {          \
+    mw_component_handle *handle = (mw_component_handle *)raw;                   \
+    int32_t failed = 0;                                                         \
+    return mw_cs_int_get(handle, &handle->get_##name, reference, &failed);      \
+  }
+
+MW_INT_FUNCS(int8, MW_VAL_S8)
+MW_INT_FUNCS(int16, MW_VAL_S16)
+MW_INT_FUNCS(int64, MW_VAL_S64)
+MW_INT_FUNCS(uint8, MW_VAL_U8)
+MW_INT_FUNCS(uint16, MW_VAL_U16)
+MW_INT_FUNCS(uint32, MW_VAL_U32)
+MW_INT_FUNCS(uint64, MW_VAL_U64)

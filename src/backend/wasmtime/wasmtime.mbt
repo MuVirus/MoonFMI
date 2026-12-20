@@ -537,3 +537,278 @@ pub fn WasmComponent::close(self : WasmComponent) -> Unit {
     self.closed = true
   }
 }
+
+///|
+extern "C" fn wasmtime_set_int8(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int64,
+) -> Int32 = "moonfmi_wasmtime_set_int8"
+
+///|
+extern "C" fn wasmtime_get_int8(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int64 = "moonfmi_wasmtime_get_int8"
+
+///|
+pub fn WasmComponent::set_int8(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Int64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_set_int8(self.handle, reference, value), "set-int8")
+}
+
+///|
+pub fn WasmComponent::get_int8(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Int64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_int8(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-int8: " + message)
+  }
+  value
+}
+
+///|
+extern "C" fn wasmtime_set_int16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int64,
+) -> Int32 = "moonfmi_wasmtime_set_int16"
+
+///|
+extern "C" fn wasmtime_get_int16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int64 = "moonfmi_wasmtime_get_int16"
+
+///|
+pub fn WasmComponent::set_int16(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Int64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_set_int16(self.handle, reference, value), "set-int16")
+}
+
+///|
+pub fn WasmComponent::get_int16(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Int64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_int16(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-int16: " + message)
+  }
+  value
+}
+
+///|
+extern "C" fn wasmtime_set_int64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int64,
+) -> Int32 = "moonfmi_wasmtime_set_int64"
+
+///|
+extern "C" fn wasmtime_get_int64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int64 = "moonfmi_wasmtime_get_int64"
+
+///|
+pub fn WasmComponent::set_int64(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Int64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_set_int64(self.handle, reference, value), "set-int64")
+}
+
+///|
+pub fn WasmComponent::get_int64(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Int64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_int64(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-int64: " + message)
+  }
+  value
+}
+
+///|
+extern "C" fn wasmtime_set_uint8(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int64,
+) -> Int32 = "moonfmi_wasmtime_set_uint8"
+
+///|
+extern "C" fn wasmtime_get_uint8(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int64 = "moonfmi_wasmtime_get_uint8"
+
+///|
+pub fn WasmComponent::set_uint8(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Int64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(wasmtime_set_uint8(self.handle, reference, value), "set-uint8")
+}
+
+///|
+pub fn WasmComponent::get_uint8(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Int64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_uint8(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-uint8: " + message)
+  }
+  value
+}
+
+///|
+extern "C" fn wasmtime_set_uint16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int64,
+) -> Int32 = "moonfmi_wasmtime_set_uint16"
+
+///|
+extern "C" fn wasmtime_get_uint16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int64 = "moonfmi_wasmtime_get_uint16"
+
+///|
+pub fn WasmComponent::set_uint16(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Int64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_uint16(self.handle, reference, value),
+    "set-uint16",
+  )
+}
+
+///|
+pub fn WasmComponent::get_uint16(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Int64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_uint16(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-uint16: " + message)
+  }
+  value
+}
+
+///|
+extern "C" fn wasmtime_set_uint32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int64,
+) -> Int32 = "moonfmi_wasmtime_set_uint32"
+
+///|
+extern "C" fn wasmtime_get_uint32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int64 = "moonfmi_wasmtime_get_uint32"
+
+///|
+pub fn WasmComponent::set_uint32(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Int64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_uint32(self.handle, reference, value),
+    "set-uint32",
+  )
+}
+
+///|
+pub fn WasmComponent::get_uint32(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Int64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_uint32(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-uint32: " + message)
+  }
+  value
+}
+
+///|
+extern "C" fn wasmtime_set_uint64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int64,
+) -> Int32 = "moonfmi_wasmtime_set_uint64"
+
+///|
+extern "C" fn wasmtime_get_uint64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int64 = "moonfmi_wasmtime_get_uint64"
+
+///|
+pub fn WasmComponent::set_uint64(
+  self : WasmComponent,
+  reference : UInt32,
+  value : Int64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  wasmtime_check(
+    wasmtime_set_uint64(self.handle, reference, value),
+    "set-uint64",
+  )
+}
+
+///|
+pub fn WasmComponent::get_uint64(
+  self : WasmComponent,
+  reference : UInt32,
+) -> Int64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let value = wasmtime_get_uint64(self.handle, reference)
+  let message = wasmtime_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-uint64: " + message)
+  }
+  value
+}

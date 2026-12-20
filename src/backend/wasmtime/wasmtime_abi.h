@@ -25,7 +25,12 @@ typedef struct mw_name {
 
 /* wasmtime_component_valkind_t discriminants that matter here. */
 #define MW_VAL_BOOL 0
+#define MW_VAL_S8 1
 #define MW_VAL_U8 2
+#define MW_VAL_S16 3
+#define MW_VAL_U16 4
+#define MW_VAL_S64 7
+#define MW_VAL_U64 8
 #define MW_VAL_S32 5
 #define MW_VAL_U32 6
 #define MW_VAL_F32 9
