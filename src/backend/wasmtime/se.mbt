@@ -910,3 +910,84 @@ pub fn WasmSeComponent::get_uint16(
   }
   wasmtime_se_last_value(self.handle)
 }
+
+///|
+#borrow(text)
+extern "C" fn wasmtime_se_set_string(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  text : Bytes,
+) -> Int32 = "moonfmi_wasmtime_se_set_string"
+
+///|
+extern "C" fn wasmtime_se_get_string(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Bytes = "moonfmi_wasmtime_se_get_string"
+
+///|
+#borrow(data)
+extern "C" fn wasmtime_se_set_binary(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  data : Bytes,
+) -> Int32 = "moonfmi_wasmtime_se_set_binary"
+
+///|
+extern "C" fn wasmtime_se_get_binary(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Bytes = "moonfmi_wasmtime_se_get_binary"
+
+///|
+pub fn WasmSeComponent::set_string(
+  self : WasmSeComponent,
+  reference : UInt32,
+  text : String,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_set_string(self.handle, reference, @utf8.encode(text)),
+    "set-string",
+  )
+}
+
+///|
+pub fn WasmSeComponent::get_string(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> String raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let raw = wasmtime_se_get_string(self.handle, reference)
+  let message = se_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-string: " + message)
+  }
+  @utf8.decode_lossy(raw)
+}
+
+///|
+pub fn WasmSeComponent::set_binary(
+  self : WasmSeComponent,
+  reference : UInt32,
+  data : Bytes,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_binary(self.handle, reference, data), "set-binary")
+}
+
+///|
+pub fn WasmSeComponent::get_binary(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Bytes raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let raw = wasmtime_se_get_binary(self.handle, reference)
+  let message = se_error_text()
+  if message.length() > 0 {
+    raise WasmtimeError(message="get-binary: " + message)
+  }
+  raw
+}

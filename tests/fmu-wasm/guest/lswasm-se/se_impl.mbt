@@ -9,6 +9,8 @@ priv struct SeState {
   mut active : Bool
   mut interval_pending : Bool
   mut boolv : Bool
+  mut stringv : String
+  mut binaryv : FixedArray[Byte]
   mut i8v : Int
   mut i16v : Int
   mut u8v : Int
@@ -46,7 +48,7 @@ pub fn ScheduledExecutionInstance::instantiate_scheduled_execution(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, i8v: 0, i16v: 0, u8v: 0, u16v: 0, i32v: 0, i64v: 0L, u32v: 0, u64v: 0UL, f32v: 0.0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
+  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, stringv: "", binaryv: [], i8v: 0, i16v: 0, u8v: 0, u16v: 0, i32v: 0, i64v: 0L, u32v: 0, u64v: 0UL, f32v: 0.0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Counter SE: instantiated",
@@ -680,6 +682,62 @@ pub fn ScheduledExecutionInstance::get_uint16(
   let values : Array[UInt] = []
   for reference in value_references {
     values.push(if reference == 1 { state.u16v } else { 0 })
+  }
+  Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_string(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : Array[String],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.stringv = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_string(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[Array[String], @types.Status] {
+  let state = state_of(self)
+  let values : Array[String] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.stringv } else { "" })
+  }
+  Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_binary(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : Array[FixedArray[Byte]],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.binaryv = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_binary(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[Array[FixedArray[Byte]], @types.Status] {
+  let state = state_of(self)
+  let values : Array[FixedArray[Byte]] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.binaryv } else { [] })
   }
   Ok(values)
 }

@@ -144,6 +144,14 @@ interface scheduled-execution {
 
     get-uint16: func(value-references: list<value-reference>) -> result<list<u16>, status>;
 
+    set-string: func(value-references: list<value-reference>, values: list<string>) -> status;
+
+    get-string: func(value-references: list<value-reference>) -> result<list<string>, status>;
+
+    set-binary: func(value-references: list<value-reference>, values: list<list<u8>>) -> status;
+
+    get-binary: func(value-references: list<value-reference>) -> result<list<list<u8>>, status>;
+
     set-shift-decimal: func(value-references: list<value-reference>, shifts: list<f64>) -> status;
 
     get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;

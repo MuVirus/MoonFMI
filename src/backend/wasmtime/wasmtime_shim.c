@@ -2146,6 +2146,10 @@ struct mw_se_handle {
   mw_func get_int16;
   mw_func set_uint16;
   mw_func get_uint16;
+  mw_func set_string;
+  mw_func get_string;
+  mw_func set_binary;
+  mw_func get_binary;
   mw_func set_shift_fraction;
   mw_func get_shift_fraction;
   mw_func set_interval_fraction;
@@ -2532,6 +2536,22 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-uint16",
             &handle->get_uint16) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-string",
+            &handle->set_string) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-string",
+            &handle->get_string) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-binary",
+            &handle->set_binary) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-binary",
+            &handle->get_binary) != 0 ||
         mw_find_func(
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-shift-decimal",
@@ -5994,4 +6014,34 @@ int32_t moonfmi_wasmtime_se_get_uint16(void *raw, uint32_t reference) {
   handle->last_value = output.kind == MW_VAL_U16 ? output.of.u16 : 0;
   handle->api->val_delete(&output);
   return 0;
+}/* ---- SE string and binary channels ------------------------------------- */
+
+int32_t moonfmi_wasmtime_se_set_string(void *raw, uint32_t reference,
+                                       moonbit_bytes_t text) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_g_str(handle->api, handle->context, &handle->resource,
+                  &handle->set_string, reference, MW_VAL_STRING, text, NULL);
+}
+
+moonbit_bytes_t moonfmi_wasmtime_se_get_string(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  moonbit_bytes_t out = moonbit_make_bytes(0, 0);
+  mw_g_str(handle->api, handle->context, &handle->resource, &handle->get_string,
+           reference, MW_VAL_STRING, NULL, &out);
+  return out;
+}
+
+int32_t moonfmi_wasmtime_se_set_binary(void *raw, uint32_t reference,
+                                       moonbit_bytes_t data) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_g_str(handle->api, handle->context, &handle->resource,
+                  &handle->set_binary, reference, MW_VAL_LIST, data, NULL);
+}
+
+moonbit_bytes_t moonfmi_wasmtime_se_get_binary(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  moonbit_bytes_t out = moonbit_make_bytes(0, 0);
+  mw_g_str(handle->api, handle->context, &handle->resource, &handle->get_binary,
+           reference, MW_VAL_LIST, NULL, &out);
+  return out;
 }

@@ -178,6 +178,7 @@ pub fn WasmSeComponent::enter_configuration(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::enter_event_mode(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::evaluate_discrete_states(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::exit_configuration(Self) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::get_binary(Self, UInt32) -> Bytes raise WasmtimeError
 pub fn WasmSeComponent::get_boolean(Self, UInt32) -> Bool raise WasmtimeError
 pub fn WasmSeComponent::get_clock(Self, UInt32) -> Bool raise WasmtimeError
 pub fn WasmSeComponent::get_float32(Self, UInt32) -> Double raise WasmtimeError
@@ -189,6 +190,7 @@ pub fn WasmSeComponent::get_interval_fraction(Self, UInt32) -> (UInt32, UInt32, 
 pub fn WasmSeComponent::get_real(Self, UInt32) -> Double raise WasmtimeError
 pub fn WasmSeComponent::get_shift_decimal(Self, UInt32) -> Double raise WasmtimeError
 pub fn WasmSeComponent::get_shift_fraction(Self, UInt32) -> (UInt32, UInt32) raise WasmtimeError
+pub fn WasmSeComponent::get_string(Self, UInt32) -> String raise WasmtimeError
 pub fn WasmSeComponent::get_uint16(Self, UInt32) -> UInt32 raise WasmtimeError
 pub fn WasmSeComponent::get_uint32(Self, UInt32) -> UInt32 raise WasmtimeError
 pub fn WasmSeComponent::get_uint64(Self, UInt32) -> UInt64 raise WasmtimeError
@@ -197,6 +199,7 @@ pub fn WasmSeComponent::initialize(Self, Double, Double) -> Unit raise WasmtimeE
 pub fn WasmSeComponent::interval(Self, UInt32) -> (Double, @fmi.IntervalQualifier)? raise WasmtimeError
 pub fn WasmSeComponent::open(path~ : String, common_name? : String, se_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?) -> Self raise WasmtimeError
 pub fn WasmSeComponent::reset(Self) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_binary(Self, UInt32, Bytes) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_boolean(Self, UInt32, Bool) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_clock(Self, UInt32, Bool) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_debug_logging(Self, Bool) -> Unit raise WasmtimeError
@@ -210,6 +213,7 @@ pub fn WasmSeComponent::set_interval_fraction(Self, UInt32, UInt32, UInt32) -> U
 pub fn WasmSeComponent::set_real(Self, UInt32, Double) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_shift_decimal(Self, UInt32, Double) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_shift_fraction(Self, UInt32, UInt32, UInt32) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_string(Self, UInt32, String) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_uint16(Self, UInt32, UInt32) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_uint32(Self, UInt32, UInt32) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_uint64(Self, UInt32, UInt64) -> Unit raise WasmtimeError
