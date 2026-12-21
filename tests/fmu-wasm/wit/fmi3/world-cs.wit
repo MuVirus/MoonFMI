@@ -1,9 +1,0 @@
-package fmi:fmi3@3.0.0;
-
-// World built by `node tests/fmu-wasm/run.mjs build-lswasm`.
-world co-simulation-fmu {
-  import callbacks;
-  import intermediate-update-callbacks;
-  export common;
-  export co-simulation;
-}

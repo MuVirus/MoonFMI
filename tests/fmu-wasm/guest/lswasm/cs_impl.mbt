@@ -152,7 +152,7 @@ pub fn CoSimulationInstance::do_step(
   @callbacks.lock_preemption()
   let _ = @iuc.intermediate_update(state.time, false, true, true, true)
   @callbacks.unlock_preemption()
-  @callbacks.clock_update(0)
+  @callbacks.clock_update()
   Ok({
     last_successful_time: state.time,
     event_handling_needed: false,

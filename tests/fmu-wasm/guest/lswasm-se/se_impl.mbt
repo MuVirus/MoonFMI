@@ -150,7 +150,7 @@ pub fn ScheduledExecutionInstance::activate_model_partition(
   state.y = state.y + 1.0
   state.interval_pending = true
   @callbacks.unlock_preemption()
-  @callbacks.clock_update(0)
+  @callbacks.clock_update()
   @types.Status::OK
 }
 

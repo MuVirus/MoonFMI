@@ -172,7 +172,7 @@ pub fn ModelExchangeInstance::completed_integrator_step(
   ignore(no_set_fmu_state_prior_to_current_point)
   @callbacks.lock_preemption()
   @callbacks.unlock_preemption()
-  @callbacks.clock_update(0)
+  @callbacks.clock_update()
   Ok({ enter_event_mode: false, terminate_simulation: false })
 }
 
