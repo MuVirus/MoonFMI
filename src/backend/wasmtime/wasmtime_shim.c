@@ -117,6 +117,10 @@ typedef struct mw_component_handle {
   mw_func get_directional_derivative;
   mw_func set_interval_fraction;
   mw_func get_interval_fraction;
+  double last_f64;
+  uint32_t last_value;
+  uint32_t last_resolution;
+  int32_t last_qualifier;
   mw_func set_input_derivatives;
   mw_func get_output_derivatives;
   uint64_t cached_resolution;
@@ -1154,6 +1158,10 @@ struct mw_me_handle {
   mw_func get_shift_fraction;
   mw_func set_interval_fraction;
   mw_func get_interval_fraction;
+  double last_f64;
+  uint32_t last_value;
+  uint32_t last_resolution;
+  int32_t last_qualifier;
   uint64_t cached_resolution;
   mw_func get_output_derivatives;
   int32_t clock_updates;
@@ -2115,6 +2123,17 @@ struct mw_se_handle {
   mw_func evaluate_discrete;
   mw_func enter_configuration;
   mw_func exit_configuration;
+  mw_func set_shift_decimal;
+  mw_func get_shift_decimal;
+  mw_func set_interval_decimal;
+  mw_func set_shift_fraction;
+  mw_func get_shift_fraction;
+  mw_func set_interval_fraction;
+  mw_func get_interval_fraction;
+  double last_f64;
+  uint32_t last_value;
+  uint32_t last_resolution;
+  int32_t last_qualifier;
   double next_event_time;
   mw_func get_float64;
   mw_func enter_initialization;
@@ -2406,7 +2425,35 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
                      &handle->enter_configuration) != 0 ||
         mw_find_func((mw_component_handle *)handle, se,
                      "[method]scheduled-execution-instance.exit-configuration-mode",
-                     &handle->exit_configuration) != 0;
+                     &handle->exit_configuration) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-shift-decimal",
+            &handle->set_shift_decimal) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-shift-decimal",
+            &handle->get_shift_decimal) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-interval-decimal",
+            &handle->set_interval_decimal) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-shift-fraction",
+            &handle->set_shift_fraction) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-shift-fraction",
+            &handle->get_shift_fraction) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-interval-fraction",
+            &handle->set_interval_fraction) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-interval-fraction",
+            &handle->get_interval_fraction) != 0;
   }
   free(common_iface);
   free(se_iface);
@@ -5297,4 +5344,272 @@ int32_t moonfmi_wasmtime_se_exit_configuration(void *raw) {
                           "exit-configuration-mode failed");
   }
   return failed;
+}
+/* ---- SE clock intervals and shifts (decimal and fraction) -------------- */
+
+static int32_t mw_se_put_f64(mw_se_handle *handle, mw_func *func,
+                             uint32_t reference, double value,
+                             const char *message) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  values[0].kind = MW_VAL_F64;
+  values[0].of.f64 = value;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  int32_t failed = mw_se_call(handle, func, args, 3, &status, 1, message);
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, message);
+  }
+  return failed;
+}
+
+/* Single-reference read for a list<f64> result; stores into last_f64. */
+static int32_t mw_se_read_f64(mw_se_handle *handle, mw_func *func,
+                              uint32_t reference, const char *message) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  int32_t failed = mw_se_call(handle, func, args, 2, &result, 1, message);
+  handle->api->resource_delete(args[0].of.resource);
+  handle->last_f64 = 0.0;
+  if (failed == 0) {
+    if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+        result.of.result.val == NULL ||
+        result.of.result.val->kind != MW_VAL_LIST ||
+        result.of.result.val->of.list.size < 1) {
+      mw_set_error(message);
+      failed = -1;
+    } else {
+      mw_val *values = (mw_val *)result.of.result.val->of.list.data;
+      if (values[0].kind == MW_VAL_F64) {
+        handle->last_f64 = values[0].of.f64;
+      } else {
+        mw_set_error(message);
+        failed = -1;
+      }
+    }
+  }
+  handle->api->val_delete(&result);
+  return failed;
+}
+
+static void mw_se_fill_fraction(mw_record_entry *entries, uint32_t value,
+                                uint32_t resolution) {
+  memset(entries, 0, 2 * sizeof(mw_record_entry));
+  entries[0].name.data = "value";
+  entries[0].name.size = 5;
+  entries[0].val.kind = MW_VAL_U32;
+  entries[0].val.of.u32 = value;
+  entries[1].name.data = "resolution";
+  entries[1].name.size = 10;
+  entries[1].val.kind = MW_VAL_U32;
+  entries[1].val.of.u32 = resolution;
+}
+
+static int32_t mw_se_put_fraction(mw_se_handle *handle, mw_func *func,
+                                  uint32_t reference, uint32_t value,
+                                  uint32_t resolution, const char *message) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_record_entry entries[2];
+  mw_se_fill_fraction(entries, value, resolution);
+  mw_val values[1];
+  memset(values, 0, sizeof(values));
+  values[0].kind = MW_VAL_RECORD;
+  values[0].of.record.data = entries;
+  values[0].of.record.size = 2;
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = 1;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  int32_t failed = mw_se_call(handle, func, args, 3, &status, 1, message);
+  handle->api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(handle->api, &status, message);
+  }
+  return failed;
+}
+
+/* One record -> value/resolution, keyed by field-name length. */
+static int32_t mw_se_parse_fraction(mw_val *entry, uint32_t *value,
+                                    uint32_t *resolution) {
+  if (entry->kind != MW_VAL_RECORD) {
+    return -1;
+  }
+  mw_record_entry *fields = (mw_record_entry *)entry->of.record.data;
+  size_t count = entry->of.record.size;
+  int32_t found = 0;
+  for (size_t i = 0; i < count; i++) {
+    if (fields[i].val.kind != MW_VAL_U32) {
+      continue;
+    }
+    if (fields[i].name.size == 5) {
+      *value = fields[i].val.of.u32;
+      found |= 1;
+    } else if (fields[i].name.size == 10) {
+      *resolution = fields[i].val.of.u32;
+      found |= 2;
+    }
+  }
+  return found == 3 ? 0 : -1;
+}
+
+/* list<interval-fraction> or list<tuple<interval-fraction, qualifier>>. */
+static int32_t mw_se_read_fraction(mw_se_handle *handle, mw_func *func,
+                                   uint32_t reference, int32_t with_qualifier,
+                                   const char *message) {
+  mw_val vrs[1];
+  memset(vrs, 0, sizeof(vrs));
+  vrs[0].kind = MW_VAL_U32;
+  vrs[0].of.u32 = reference;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  int32_t failed = mw_se_call(handle, func, args, 2, &result, 1, message);
+  handle->api->resource_delete(args[0].of.resource);
+  handle->last_value = 0;
+  handle->last_resolution = 1;
+  handle->last_qualifier = 0;
+  if (failed == 0) {
+    if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+        result.of.result.val == NULL ||
+        result.of.result.val->kind != MW_VAL_LIST ||
+        result.of.result.val->of.list.size < 1) {
+      mw_set_error(message);
+      failed = -1;
+    } else {
+      mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+      mw_val *fraction = &entries[0];
+      mw_val *owner = NULL;
+      if (entries[0].kind == MW_VAL_TUPLE && entries[0].of.list.size >= 2) {
+        mw_val *tuple = (mw_val *)entries[0].of.list.data;
+        fraction = &tuple[0];
+        owner = &tuple[1];
+      }
+      if (mw_se_parse_fraction(fraction, &handle->last_value,
+                               &handle->last_resolution) != 0) {
+        mw_set_error(message);
+        failed = -1;
+      } else if (with_qualifier && owner != NULL &&
+                 owner->kind == MW_VAL_ENUM) {
+        const char *name = (const char *)owner->of.enumeration.data;
+        size_t len = owner->of.enumeration.size;
+        if (len == 17 && memcmp(name, "interval-changed", 16) == 0) {
+          handle->last_qualifier = 2;
+        } else if (len == 19) {
+          handle->last_qualifier = 1;
+        } else {
+          handle->last_qualifier = 0;
+        }
+      }
+    }
+  }
+  handle->api->val_delete(&result);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_se_set_shift_decimal(void *raw, uint32_t reference,
+                                              double shift) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_se_put_f64(handle, &handle->set_shift_decimal, reference, shift,
+                       "set-shift-decimal failed");
+}
+
+int32_t moonfmi_wasmtime_se_get_shift_decimal(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_se_read_f64(handle, &handle->get_shift_decimal, reference,
+                        "get-shift-decimal failed");
+}
+
+int32_t moonfmi_wasmtime_se_set_interval_decimal(void *raw, uint32_t reference,
+                                                 double interval) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_se_put_f64(handle, &handle->set_interval_decimal, reference,
+                       interval, "set-interval-decimal failed");
+}
+
+int32_t moonfmi_wasmtime_se_set_shift_fraction(void *raw, uint32_t reference,
+                                               uint32_t value,
+                                               uint32_t resolution) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_se_put_fraction(handle, &handle->set_shift_fraction, reference,
+                            value, resolution, "set-shift-fraction failed");
+}
+
+int32_t moonfmi_wasmtime_se_get_shift_fraction(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_se_read_fraction(handle, &handle->get_shift_fraction, reference, 0,
+                             "get-shift-fraction failed");
+}
+
+int32_t moonfmi_wasmtime_se_set_interval_fraction(void *raw, uint32_t reference,
+                                                  uint32_t value,
+                                                  uint32_t resolution) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_se_put_fraction(handle, &handle->set_interval_fraction, reference,
+                            value, resolution, "set-interval-fraction failed");
+}
+
+int32_t moonfmi_wasmtime_se_get_interval_fraction(void *raw,
+                                                  uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_se_read_fraction(handle, &handle->get_interval_fraction, reference,
+                             1, "get-interval-fraction failed");
+}
+
+double moonfmi_wasmtime_se_last_f64(void *raw) {
+  return ((mw_se_handle *)raw)->last_f64;
+}
+
+uint32_t moonfmi_wasmtime_se_last_value(void *raw) {
+  return ((mw_se_handle *)raw)->last_value;
+}
+
+uint32_t moonfmi_wasmtime_se_last_resolution(void *raw) {
+  return ((mw_se_handle *)raw)->last_resolution;
+}
+
+int32_t moonfmi_wasmtime_se_last_qualifier(void *raw) {
+  return ((mw_se_handle *)raw)->last_qualifier;
 }

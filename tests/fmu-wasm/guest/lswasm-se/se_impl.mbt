@@ -8,6 +8,10 @@ priv struct SeState {
   mut time : Double
   mut active : Bool
   mut interval_pending : Bool
+  mut interval : Double
+  mut shift : Double
+  mut interval_counter : Int
+  mut shift_counter : Int
   mut terminated : Bool
 }
 
@@ -32,7 +36,7 @@ pub fn ScheduledExecutionInstance::instantiate_scheduled_execution(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, terminated: false })
+  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Counter SE: instantiated",
@@ -111,7 +115,7 @@ pub fn ScheduledExecutionInstance::get_interval_decimal(
       @types.IntervalQualifier::INTERVAL_UNCHANGED
     }
     state.interval_pending = false
-    values.push((0.1, qualifier))
+    values.push((state.interval, qualifier))
   }
   Ok(values)
 }
@@ -253,5 +257,140 @@ pub fn ScheduledExecutionInstance::exit_configuration_mode(
 ) -> @types.Status {
   ignore(self)
   @types.Status::OK
+}
+
+
+
+///|
+pub fn ScheduledExecutionInstance::set_shift_decimal(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  shifts : FixedArray[Double],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 0 && index < shifts.length() {
+      state.shift = shifts[index]
+      state.shift_counter = state.shift_counter + 1
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_shift_decimal(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Double], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Double] = []
+  for reference in value_references {
+    values.push(if reference == 0 { state.shift } else { 0.0 })
+  }
+  Ok(FixedArray::from_array(values))
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_interval_decimal(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  intervals : FixedArray[Double],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 0 && index < intervals.length() {
+      state.interval = intervals[index]
+      state.interval_counter = state.interval_counter + 1
+      state.interval_pending = true
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_shift_fraction(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  shifts : Array[@types.IntervalFraction],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 0 && index < shifts.length() {
+      state.shift = shifts[index].value.to_double() / shifts[index].resolution.to_double()
+      state.shift_counter = state.shift_counter + 1
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_shift_fraction(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[Array[@types.IntervalFraction], @types.Status] {
+  let state = state_of(self)
+  let values : Array[@types.IntervalFraction] = []
+  for reference in value_references {
+    values.push(
+      if reference == 0 {
+        {
+          value: (state.shift * 1000.0).to_int().reinterpret_as_uint(),
+          resolution: 1000,
+        }
+      } else {
+        { value: 0, resolution: 1 }
+      },
+    )
+  }
+  Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_interval_fraction(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  intervals : Array[@types.IntervalFraction],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 0 && index < intervals.length() {
+      state.interval = intervals[index].value.to_double() /
+        intervals[index].resolution.to_double()
+      state.interval_counter = state.interval_counter + 1
+      state.interval_pending = true
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_interval_fraction(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[
+  Array[(@types.IntervalFraction, @types.IntervalQualifier)],
+  @types.Status,
+] {
+  let state = state_of(self)
+  let values : Array[(@types.IntervalFraction, @types.IntervalQualifier)] = []
+  let qualifier = if state.interval_pending {
+    @types.IntervalQualifier::INTERVAL_CHANGED
+  } else {
+    @types.IntervalQualifier::INTERVAL_UNCHANGED
+  }
+  for reference in value_references {
+    values.push(
+      if reference == 0 {
+        (
+          { value: (state.interval * 1000.0).to_int().reinterpret_as_uint(), resolution: 1000 },
+          qualifier,
+        )
+      } else {
+        ({ value: 0, resolution: 1 }, @types.IntervalQualifier::INTERVAL_NOT_YET_KNOWN)
+      },
+    )
+  }
+  state.interval_pending = false
+  Ok(values)
 }
 

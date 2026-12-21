@@ -15,6 +15,11 @@ interface types {
     fatal,
   }
 
+  record interval-fraction {
+    value: u32,
+    resolution: u32,
+  }
+
   record discrete-states-info {
     new-discrete-states-needed: bool,
     terminate-simulation: bool,
@@ -51,7 +56,7 @@ interface callbacks {
 }
 
 interface scheduled-execution {
-  use types.{value-reference, status, interval-qualifier, discrete-states-info};
+  use types.{value-reference, status, interval-qualifier, interval-fraction, discrete-states-info};
 
   resource scheduled-execution-instance {
     instantiate-scheduled-execution: static func(
@@ -98,6 +103,20 @@ interface scheduled-execution {
     ) -> result<list<f64>, status>;
 
     terminate: func() -> status;
+
+    set-shift-decimal: func(value-references: list<value-reference>, shifts: list<f64>) -> status;
+
+    get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;
+
+    set-interval-decimal: func(value-references: list<value-reference>, intervals: list<f64>) -> status;
+
+    set-shift-fraction: func(value-references: list<value-reference>, shifts: list<interval-fraction>) -> status;
+
+    get-shift-fraction: func(value-references: list<value-reference>) -> result<list<interval-fraction>, status>;
+
+    set-interval-fraction: func(value-references: list<value-reference>, intervals: list<interval-fraction>) -> status;
+
+    get-interval-fraction: func(value-references: list<value-reference>) -> result<list<tuple<interval-fraction, interval-qualifier>>, status>;
 
     set-debug-logging: func(logging-on: bool, categories: list<string>) -> status;
 

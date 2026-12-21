@@ -370,3 +370,166 @@ pub fn WasmSeComponent::exit_configuration(
     "exit-configuration-mode",
   )
 }
+
+///|
+extern "C" fn wasmtime_se_set_shift_decimal(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  shift : Double,
+) -> Int32 = "moonfmi_wasmtime_se_set_shift_decimal"
+
+///|
+extern "C" fn wasmtime_se_get_shift_decimal(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_shift_decimal"
+
+///|
+extern "C" fn wasmtime_se_set_interval_decimal(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  interval : Double,
+) -> Int32 = "moonfmi_wasmtime_se_set_interval_decimal"
+
+///|
+extern "C" fn wasmtime_se_set_shift_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : UInt32,
+  resolution : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_set_shift_fraction"
+
+///|
+extern "C" fn wasmtime_se_get_shift_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_shift_fraction"
+
+///|
+extern "C" fn wasmtime_se_set_interval_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : UInt32,
+  resolution : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_set_interval_fraction"
+
+///|
+extern "C" fn wasmtime_se_get_interval_fraction(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_interval_fraction"
+
+///|
+extern "C" fn wasmtime_se_last_f64(handle : @c.Pointer[Unit]) -> Double = "moonfmi_wasmtime_se_last_f64"
+
+///|
+extern "C" fn wasmtime_se_last_value(handle : @c.Pointer[Unit]) -> UInt32 = "moonfmi_wasmtime_se_last_value"
+
+///|
+extern "C" fn wasmtime_se_last_resolution(handle : @c.Pointer[Unit]) -> UInt32 = "moonfmi_wasmtime_se_last_resolution"
+
+///|
+extern "C" fn wasmtime_se_last_qualifier(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_last_qualifier"
+
+///|
+pub fn WasmSeComponent::set_shift_decimal(
+  self : WasmSeComponent,
+  reference : UInt32,
+  shift : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_set_shift_decimal(self.handle, reference, shift),
+    "set-shift-decimal",
+  )
+}
+
+///|
+pub fn WasmSeComponent::get_shift_decimal(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let status = wasmtime_se_get_shift_decimal(self.handle, reference)
+  if status != 0 {
+    raise WasmtimeError(message="get-shift-decimal: " + se_error_text())
+  }
+  wasmtime_se_last_f64(self.handle)
+}
+
+///|
+pub fn WasmSeComponent::set_interval_decimal(
+  self : WasmSeComponent,
+  reference : UInt32,
+  interval : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_set_interval_decimal(self.handle, reference, interval),
+    "set-interval-decimal",
+  )
+}
+
+///|
+pub fn WasmSeComponent::set_shift_fraction(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : UInt32,
+  resolution : UInt32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_set_shift_fraction(self.handle, reference, value, resolution),
+    "set-shift-fraction",
+  )
+}
+
+///|
+pub fn WasmSeComponent::get_shift_fraction(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> (UInt32, UInt32) raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let status = wasmtime_se_get_shift_fraction(self.handle, reference)
+  if status != 0 {
+    raise WasmtimeError(message="get-shift-fraction: " + se_error_text())
+  }
+  (
+    wasmtime_se_last_value(self.handle),
+    wasmtime_se_last_resolution(self.handle),
+  )
+}
+
+///|
+pub fn WasmSeComponent::set_interval_fraction(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : UInt32,
+  resolution : UInt32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_set_interval_fraction(self.handle, reference, value, resolution),
+    "set-interval-fraction",
+  )
+}
+
+///|
+pub fn WasmSeComponent::get_interval_fraction(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> (UInt32, UInt32, Int32) raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let status = wasmtime_se_get_interval_fraction(self.handle, reference)
+  if status != 0 {
+    raise WasmtimeError(message="get-interval-fraction: " + se_error_text())
+  }
+  (
+    wasmtime_se_last_value(self.handle),
+    wasmtime_se_last_resolution(self.handle),
+    wasmtime_se_last_qualifier(self.handle),
+  )
+}
