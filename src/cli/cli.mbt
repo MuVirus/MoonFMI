@@ -114,7 +114,8 @@ fn command_help(command : String) -> String {
       "                       values are hexadecimal, two digits per byte\n" +
       "  --sandbox            Run in a crash-isolated child process with a hard watchdog\n" +
       "                       (not a permission sandbox)\n" +
-      "  --backend NAME       native (default) or wasm (LS-WASM CS/ME/SE, needs wasmtime)\n" +
+      "  --backend NAME       native (default) or wasm (LS-WASM CS/ME/SE, needs wasmtime;\n" +
+      "                       wasm always runs in the sandboxed child process)\n" +
       "  --platform DIR       Force a binaries/ platform directory\n" +
       "  --json               Stable JSON summary (schema moonfmi.simulate/v1)\n" +
       "  --config FILE        Read settings from FILE (JSON, INI or .env); the\n" +

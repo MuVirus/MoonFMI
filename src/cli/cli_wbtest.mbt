@@ -390,3 +390,18 @@ test "cli version matches moon.mod" {
   guard! declared is Some(declared)
   assert_eq(declared, version_string())
 }
+
+///|
+test "the wasm backend is detected from the command line" {
+  assert_true(uses_wasm_backend(["simulate", "a.fmu", "--backend", "wasm"]))
+  assert_false(uses_wasm_backend(["simulate", "a.fmu"]))
+  assert_false(uses_wasm_backend(["simulate", "a.fmu", "--backend", "native"]))
+  assert_false(uses_wasm_backend(["simulate", "a.fmu", "--backend"]))
+}
+
+///|
+test "the wasm watchdog defaults to a bounded budget" {
+  let budget = wasm_watchdog_ms()
+  assert_true(budget > 0UL)
+  assert_true(budget <= 600_000UL)
+}

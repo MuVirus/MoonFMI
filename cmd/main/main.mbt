@@ -9,8 +9,15 @@
 /// `src/cli/sandbox.mbt`).
 async fn main {
   let args = drop_program_name(@env.args())
-  if @cli.wants_sandbox(args) && !@cli.is_sandbox_child() {
-    let code = @cli.run_sandboxed(args) catch {
+  let wasm_backend = @cli.uses_wasm_backend(args)
+  let sandbox_requested = @cli.wants_sandbox(args) || wasm_backend
+  if sandbox_requested && !@cli.is_sandbox_child() {
+    let default_ms = if wasm_backend {
+      Some(@cli.wasm_watchdog_ms())
+    } else {
+      None
+    }
+    let code = @cli.run_sandboxed(args, default_ms~) catch {
       error => {
         println("moonfmi: sandboxed child could not be started: \{error}")
         Some(1)
@@ -21,7 +28,7 @@ async fn main {
         Some(code) => code
         None => {
           println(
-            "moonfmi: sandboxed child exceeded its --timeout budget and was killed",
+            "moonfmi: sandboxed child exceeded its timeout budget and was killed",
           )
           6
         }

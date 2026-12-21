@@ -31,6 +31,42 @@ pub fn wants_sandbox(args : Array[String]) -> Bool {
 }
 
 ///|
+/// Whether the command line asks for the WASM backend (`--backend wasm`).
+/// That backend runs third-party component code that cannot be interrupted
+/// from inside the process (docs/roadmap/risks.md R-09), so it is sandboxed
+/// automatically instead of waiting for `--sandbox`.
+pub fn uses_wasm_backend(args : Array[String]) -> Bool {
+  let mut index = 0
+  while index + 1 < args.length() {
+    if args[index] == "--backend" && args[index + 1] == "wasm" {
+      return true
+    }
+    index += 1
+  }
+  false
+}
+
+///|
+/// Watchdog budget for an automatically sandboxed WASM run, in milliseconds.
+/// Defaults to 30 s so a hung component cannot outlive a normal simulation;
+/// `MOONFMI_WASM_WATCHDOG_SEC` overrides it.
+pub fn wasm_watchdog_ms() -> UInt64 {
+  match @env.get_env_var("MOONFMI_WASM_WATCHDOG_SEC") {
+    Some(raw) =>
+      match parse_simulation_double(raw) {
+        Some(seconds) =>
+          if seconds > 0.0 {
+            seconds.to_uint64() * 1_000UL
+          } else {
+            30_000UL
+          }
+        None => 30_000UL
+      }
+    None => 30_000UL
+  }
+}
+
+///|
 /// The parent-side watchdog budget in milliseconds, derived from the first
 /// `--timeout SEC` on the command line plus 1 s of slack for process
 /// startup and teardown. The child's own `--timeout` fires earlier (it has
@@ -57,7 +93,12 @@ fn sandbox_watchdog_ms(args : Array[String]) -> UInt64? {
 /// Execute `args` in a sandboxed child, forwarding stdout/stderr. Returns
 /// `None` when the watchdog killed the child; otherwise the child's exit
 /// code. Raises when the child could not be started at all.
-pub async fn run_sandboxed(args : Array[String]) -> Int32? {
+/// `default_ms` supplies a watchdog budget for callers that need one even
+/// without `--timeout` (the WASM backend does).
+pub async fn run_sandboxed(
+  args : Array[String],
+  default_ms~ : UInt64? = None,
+) -> Int32? {
   let self_path = @env.args()[0]
   let child_args : Array[String] = []
   for arg in args {
@@ -80,6 +121,10 @@ pub async fn run_sandboxed(args : Array[String]) -> Int32? {
   }
   match sandbox_watchdog_ms(args) {
     Some(ms) => @async.with_timeout_opt(ms.to_int(), run)
-    None => Some(run())
+    None =>
+      match default_ms {
+        Some(ms) => @async.with_timeout_opt(ms.to_int(), run)
+        None => Some(run())
+      }
   }
 }

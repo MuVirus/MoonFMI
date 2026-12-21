@@ -117,8 +117,8 @@
 | 可能性 | 高（已复现） |
 | 影响 | 中：不可信 component 可让宿主编译期正常、运行期死循环 |
 | 触发 | 在 `wasmtime 50.0.1` 的 component 宿主里启用 `consume_fuel`、`epoch_interruption` 或 `store_limiter` 后，实例化阶段即 panic `object used with the wrong store` |
-| 现状 | 三条路径分别在 config 和 store 上试过，都会 panic；驱动因此保持「无上限」，只用 discovery 守卫把「方法未导出」从崩溃降级为错误 |
-| 缓解 | 宿主侧另加进程级 watchdog（`simulate --sandbox` 已有子进程模式），或在 wasmtime 修复后改用 `wasmtime_store_epoch_deadline_callback`；不把未设上限的 wasm 后端用于不可信输入 |
+| 现状 | 三条路径分别在 config 和 store 上试过，都会 panic，所以进程内上限放弃；`--backend wasm` 改为总是经沙箱子进程运行，父进程持 watchdog（默认 30 s，`MOONFMI_WASM_WATCHDOG_SEC` 可调），超时按退出码 6 结束，宿主编译期与其余 FMU 不受影响 |
+| 缓解 | 进程级兜底已落地；若上游修好，可改回 `wasmtime_store_epoch_deadline_callback` 以获得单次调用粒度的中断；子进程继承宿主用户权限，仍不是权限沙箱 |
 | 应急 | 只运行自建/已签名 component；文档与 CLI 明确 WASM 后端为实验性 |
 | 关联 | [`../design/wasm-strategy.md`](../design/wasm-strategy.md)、`src/backend/wasmtime/wasmtime_shim.c` |
 
