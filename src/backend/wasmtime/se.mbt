@@ -1033,3 +1033,52 @@ pub fn WasmSeComponent::adjoint_derivative(
 ) -> Double {
   wasmtime_se_adjoint_derivative(self.handle, seed)
 }
+
+///|
+#borrow(out)
+extern "C" fn wasmtime_se_save_state(
+  handle : @c.Pointer[Unit],
+  out : Bytes,
+  capacity : Int32,
+) -> Int32 = "moonfmi_wasmtime_se_save_state"
+
+///|
+#borrow(data)
+extern "C" fn wasmtime_se_restore_state(
+  handle : @c.Pointer[Unit],
+  data : Bytes,
+  length : Int32,
+) -> Int32 = "moonfmi_wasmtime_se_restore_state"
+
+///|
+extern "C" fn wasmtime_se_count_states(handle : @c.Pointer[Unit]) -> UInt64 = "moonfmi_wasmtime_se_count_states"
+
+///|
+pub fn WasmSeComponent::save_state(
+  self : WasmSeComponent,
+) -> Bytes raise WasmtimeError {
+  self.require_open()
+  let buffer = Bytes::make(1024, (0).to_byte())
+  let length = wasmtime_se_save_state(self.handle, buffer, buffer.length())
+  if length < 0 {
+    raise WasmtimeError(message="get-fmu-state: " + se_error_text())
+  }
+  Bytes::from_iter(buffer.iter().take(length.to_int()))
+}
+
+///|
+pub fn WasmSeComponent::restore_state(
+  self : WasmSeComponent,
+  state : Bytes,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_restore_state(self.handle, state, state.length()),
+    "set-fmu-state",
+  )
+}
+
+///|
+pub fn WasmSeComponent::state_count(self : WasmSeComponent) -> UInt64 {
+  wasmtime_se_count_states(self.handle)
+}

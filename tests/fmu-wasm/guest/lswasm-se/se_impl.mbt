@@ -784,3 +784,40 @@ pub fn ScheduledExecutionInstance::get_adjoint_derivative(
   Ok(FixedArray::from_array(values))
 }
 
+
+///|
+pub fn ScheduledExecutionInstance::get_fmu_state(
+  self : ScheduledExecutionInstance,
+) -> Result[FixedArray[Byte], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Byte] = []
+  let encoded = (state.y * 1000.0).to_int()
+  for shift in [24, 16, 8, 0] {
+    values.push(((encoded >> shift) & 0xFF).to_byte())
+  }
+  Ok(FixedArray::from_array(values))
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_fmu_state(
+  self : ScheduledExecutionInstance,
+  state : FixedArray[Byte],
+) -> @types.Status {
+  let slot = state_of(self)
+  if state.length() >= 4 {
+    let mut encoded = 0
+    for index in 0..<4 {
+      encoded = (encoded << 8) | state[index].to_int()
+    }
+    slot.y = encoded.to_double() / 1000.0
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_number_of_continuous_states(
+  self : ScheduledExecutionInstance,
+) -> Result[UInt64, @types.Status] {
+  ignore(self)
+  Ok(1UL)
+}
