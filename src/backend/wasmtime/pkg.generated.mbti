@@ -49,7 +49,7 @@ pub fn WasmComponent::get_uint8(Self, UInt32) -> Int64 raise WasmtimeError
 pub fn WasmComponent::intermediate_update_count(Self) -> Int64
 pub fn WasmComponent::interval_decimal(Self, UInt32) -> Double raise WasmtimeError
 pub fn WasmComponent::interval_fraction(Self, UInt32) -> UInt64 raise WasmtimeError
-pub fn WasmComponent::open(path~ : String, common_name? : String, cs_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?) -> Self raise WasmtimeError
+pub fn WasmComponent::open(path~ : String, common_name? : String, cs_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?, instantiation_token? : String) -> Self raise WasmtimeError
 pub fn WasmComponent::output_derivative(Self, UInt32, UInt32) -> Double raise WasmtimeError
 pub fn WasmComponent::reset(Self) -> Unit raise WasmtimeError
 pub fn WasmComponent::restore_state(Self, Bytes) -> Unit raise WasmtimeError
@@ -128,7 +128,7 @@ pub fn WasmMeComponent::indicator_count(Self) -> UInt64
 pub fn WasmMeComponent::initialize(Self, Double, Double) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::interval_decimal(Self, UInt32) -> Double raise WasmtimeError
 pub fn WasmMeComponent::interval_fraction(Self, UInt32) -> UInt64 raise WasmtimeError
-pub fn WasmMeComponent::open(path~ : String, common_name? : String, me_name? : String, callbacks_name? : String, state_count~ : Int32, indicator_count? : Int32, on_log? : ((Int32, String) -> Unit)?) -> Self raise WasmtimeError
+pub fn WasmMeComponent::open(path~ : String, common_name? : String, me_name? : String, callbacks_name? : String, state_count~ : Int32, indicator_count? : Int32, on_log? : ((Int32, String) -> Unit)?, instantiation_token? : String) -> Self raise WasmtimeError
 pub fn WasmMeComponent::output_derivative(Self, UInt32, UInt32) -> Double
 pub fn WasmMeComponent::reset(Self) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::restore_state(Self, Bytes) -> Unit raise WasmtimeError
@@ -201,7 +201,7 @@ pub fn WasmSeComponent::get_uint64(Self, UInt32) -> UInt64 raise WasmtimeError
 pub fn WasmSeComponent::get_uint8(Self, UInt32) -> UInt32 raise WasmtimeError
 pub fn WasmSeComponent::initialize(Self, Double, Double) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::interval(Self, UInt32) -> (Double, @fmi.IntervalQualifier)? raise WasmtimeError
-pub fn WasmSeComponent::open(path~ : String, common_name? : String, se_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?) -> Self raise WasmtimeError
+pub fn WasmSeComponent::open(path~ : String, common_name? : String, se_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?, instantiation_token? : String) -> Self raise WasmtimeError
 pub fn WasmSeComponent::output_derivative(Self, UInt32, UInt32) -> Double
 pub fn WasmSeComponent::reset(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::restore_state(Self, Bytes) -> Unit raise WasmtimeError

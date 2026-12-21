@@ -361,6 +361,17 @@ static mw_val mw_string_val(const char *text) {
   return value;
 }
 
+/* Same as mw_string_val for bytes that are already counted (MoonBit Bytes).
+ * The pointer stays owned by the caller and must outlive the call. */
+static mw_val mw_string_val_bytes(const moonbit_bytes_t text) {
+  mw_val value;
+  memset(&value, 0, sizeof(value));
+  value.kind = MW_VAL_STRING;
+  value.of.string.size = text == NULL ? 0 : (size_t)Moonbit_array_length(text);
+  value.of.string.data = (uint8_t *)text;
+  return value;
+}
+
 static mw_export_index mw_lookup(mw_component_handle *handle,
                                  mw_export_index parent, const char *name) {
   return handle->api->instance_export_index(&handle->instance, handle->context,
@@ -485,7 +496,8 @@ static mw_error mw_cs_unlock_callback(void *data, mw_context context,
 void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
                             moonbit_bytes_t cs_name,
                             moonbit_bytes_t callbacks_name,
-                            void *log_closure, mw_log_thunk log_thunk) {
+                            void *log_closure, mw_log_thunk log_thunk,
+                            moonbit_bytes_t instantiation_token) {
   mw_last_error[0] = '\0';
   mw_api *api = mw_api_load();
   if (api == NULL) {
@@ -674,20 +686,24 @@ void *moonfmi_wasmtime_open(moonbit_bytes_t path, moonbit_bytes_t common_name,
   }
   if (!failed) {
     /* Instantiate first; the remaining methods come from the same interface. */
-    mw_val args[7];
+    mw_val args[8];
     memset(args, 0, sizeof(args));
     args[0] = mw_string_val("moonfmi");
-    args[1] = mw_string_val("");
+    args[1] = mw_string_val_bytes(instantiation_token);
     args[2] = mw_string_val("");
     args[3].kind = MW_VAL_BOOL;
     args[4].kind = MW_VAL_BOOL;
     args[4].of.boolean = true;
     args[5].kind = MW_VAL_BOOL;
     args[6].kind = MW_VAL_BOOL;
+    /* required-intermediate-variables: the host asks for none. */
+    args[7].kind = MW_VAL_LIST;
+    args[7].of.list.size = 0;
+    args[7].of.list.data = args;
     mw_val result;
     memset(&result, 0, sizeof(result));
     mw_error error = api->func_call(&handle->set_float64, handle->context, args,
-                                    7, &result, 1);
+                                    8, &result, 1);
     failed = mw_take_error(api, error, "instantiate-co-simulation failed") != 0;
     if (!failed) {
       if (result.kind != MW_VAL_OPTION || result.of.option == NULL ||
@@ -1240,7 +1256,8 @@ static int32_t mw_call_status_1(mw_me_handle *handle, mw_func *func,
 void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name,
                                moonbit_bytes_t me_name,
                                moonbit_bytes_t callbacks_name, void *log_closure,
-                               mw_log_thunk log_thunk) {
+                               mw_log_thunk log_thunk,
+                               moonbit_bytes_t instantiation_token) {
   mw_last_error[0] = '\0';
   mw_api *api = mw_api_load();
   if (api == NULL) {
@@ -1408,7 +1425,7 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
       mw_val args[5];
       memset(args, 0, sizeof(args));
       args[0] = mw_string_val("moonfmi");
-      args[1] = mw_string_val("");
+    args[1] = mw_string_val_bytes(instantiation_token);
       args[2] = mw_string_val("");
       args[3].kind = MW_VAL_BOOL;
       args[4].kind = MW_VAL_BOOL;
@@ -2244,7 +2261,8 @@ static mw_error mw_unlock_preemption_callback(void *data, mw_context context,
 void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name,
                                moonbit_bytes_t se_name,
                                moonbit_bytes_t callbacks_name, void *log_closure,
-                               mw_log_thunk log_thunk) {
+                               mw_log_thunk log_thunk,
+                               moonbit_bytes_t instantiation_token) {
   mw_last_error[0] = '\0';
   mw_api *api = mw_api_load();
   if (api == NULL) {
@@ -2412,7 +2430,7 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
       mw_val args[5];
       memset(args, 0, sizeof(args));
       args[0] = mw_string_val("moonfmi");
-      args[1] = mw_string_val("");
+    args[1] = mw_string_val_bytes(instantiation_token);
       args[2] = mw_string_val("");
       args[3].kind = MW_VAL_BOOL;
       args[4].kind = MW_VAL_BOOL;

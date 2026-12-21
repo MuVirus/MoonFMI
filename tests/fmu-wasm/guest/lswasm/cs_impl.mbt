@@ -55,6 +55,7 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   logging_on : Bool,
   event_mode_used : Bool,
   early_return_allowed : Bool,
+  required_intermediate_variables : Array[UInt],
 ) -> CoSimulationInstance? {
   ignore(instantiation_token)
   ignore(resource_path)

@@ -7,7 +7,7 @@ pub struct WasmSeComponent {
 }
 
 ///|
-#borrow(path, common_name, se_name, callbacks_name)
+#borrow(path, common_name, se_name, callbacks_name, instantiation_token)
 extern "C" fn wasmtime_open_se(
   path : Bytes,
   common_name : Bytes,
@@ -15,6 +15,7 @@ extern "C" fn wasmtime_open_se(
   callbacks_name : Bytes,
   log_sink : (Int32, Bytes) -> Unit,
   log_deliver : FuncRef[((Int32, Bytes) -> Unit, Int32, Bytes) -> Unit],
+  instantiation_token : Bytes,
 ) -> @c.Pointer[Unit] = "moonfmi_wasmtime_open_se"
 
 ///|
@@ -105,6 +106,7 @@ pub fn WasmSeComponent::open(
   se_name~ : String = "fmi:fmi3/scheduled-execution@3.0.0",
   callbacks_name~ : String = "fmi:fmi3/callbacks@3.0.0",
   on_log~ : ((Int32, String) -> Unit)? = None,
+  instantiation_token~ : String = "",
 ) -> WasmSeComponent raise WasmtimeError {
   let sink : (Int32, Bytes) -> Unit = fn(level, message) {
     match on_log {
@@ -120,6 +122,7 @@ pub fn WasmSeComponent::open(
     @utf8.encode(callbacks_name),
     sink,
     fn(deliver, level, message) { deliver(level, message) },
+    @utf8.encode(instantiation_token),
   )
   if handle.is_null() {
     raise WasmtimeError(message=se_error_text())

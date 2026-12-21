@@ -100,6 +100,7 @@ interface co-simulation {
       logging-on: bool,
       event-mode-used: bool,
       early-return-allowed: bool,
+      required-intermediate-variables: list<value-reference>,
     ) -> option<co-simulation-instance>;
 
     enter-initialization-mode: func(

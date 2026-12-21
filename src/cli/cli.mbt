@@ -14,7 +14,7 @@ pub(all) suberror ReadError {
 ///|
 /// Print the one-page usage text.
 pub fn usage() -> String {
-  "moonfmi — FMI co-simulation tool\n" +
+  "moonfmi 鈥?FMI co-simulation tool\n" +
   "\n" +
   "Usage:\n" +
   "  moonfmi validate <fmu | modelDescription.xml> [--json] [--strict]\n" +
@@ -45,8 +45,8 @@ pub fn usage() -> String {
   "Config:\n" +
   "  --config FILE reads settings from FILE (JSON, INI or .env); the 'simulate'\n" +
   "  and 'couple' sections map to the matching command options. Environment\n" +
-  "  variables override the file — MOONFMI_SIMULATE__STOP_TIME=10 sets\n" +
-  "  simulate.stop_time — and command-line options override both.\n" +
+  "  variables override the file 鈥?MOONFMI_SIMULATE__STOP_TIME=10 sets\n" +
+  "  simulate.stop_time 鈥?and command-line options override both.\n" +
   "\n" +
   "Examples:\n" +
   "  moonfmi validate BouncingBall.fmu --strict\n" +
@@ -68,7 +68,7 @@ pub fn usage() -> String {
 fn command_help(command : String) -> String {
   match command {
     "validate" =>
-      "moonfmi validate — validate a model description (static, never loads the FMU binary)\n" +
+      "moonfmi validate 鈥?validate a model description (static, never loads the FMU binary)\n" +
       "\n" +
       "Usage:\n" +
       "  moonfmi validate <file.fmu | modelDescription.xml> [--json] [--strict]\n" +
@@ -82,7 +82,7 @@ fn command_help(command : String) -> String {
       "\n" +
       "Exit codes: 0 valid, 1 invalid (or warnings under --strict), 2 usage, 3 unreadable file\n"
     "info" =>
-      "moonfmi info — print a model description summary\n" +
+      "moonfmi info 鈥?print a model description summary\n" +
       "\n" +
       "Usage:\n" +
       "  moonfmi info <file.fmu | modelDescription.xml> [--json]\n" +
@@ -95,7 +95,7 @@ fn command_help(command : String) -> String {
       "\n" +
       "Exit codes: 0 success, 1 invalid model description, 2 usage, 3 unreadable file\n"
     "simulate" =>
-      "moonfmi simulate — run a co-simulation or model-exchange simulation\n" +
+      "moonfmi simulate 鈥?run a co-simulation or model-exchange simulation\n" +
       "\n" +
       "Usage:\n" +
       "  moonfmi simulate <file.fmu> [options]\n" +
@@ -131,7 +131,7 @@ fn command_help(command : String) -> String {
       "Exit codes: 0 success, 1 load error, 2 usage, 3 unreadable file, 4 unsupported,\n" +
       "5 simulation failure, 6 timeout\n"
     "couple" =>
-      "moonfmi couple — run several FMUs as one coupled co-simulation\n" +
+      "moonfmi couple 鈥?run several FMUs as one coupled co-simulation\n" +
       "\n" +
       "Usage:\n" +
       "  moonfmi couple <fmu> [...] [--connect p.var=q.var ...]\n" +
@@ -167,7 +167,7 @@ fn command_help(command : String) -> String {
       "Exit codes: 0 success, 1 load or configuration error, 2 usage error,\n" +
       "3 unreadable file, 4 unsupported platform, 5 simulation failure, 6 timeout\n"
     "package" =>
-      "moonfmi package — build a deterministic FMU archive from a directory\n" +
+      "moonfmi package 鈥?build a deterministic FMU archive from a directory\n" +
       "\n" +
       "Usage:\n" +
       "  moonfmi package <dir> [--output FILE.fmu] [--platform DIR] [--json]\n" +
@@ -178,7 +178,7 @@ fn command_help(command : String) -> String {
       "  --json          Stable JSON report (schema moonfmi.package/v1)\n" +
       "\n" +
       "The archive is built deterministically: entries sorted by name, fixed\n" +
-      "timestamp, fixed attributes — the same input always yields the same bytes.\n" +
+      "timestamp, fixed attributes 鈥?the same input always yields the same bytes.\n" +
       "\n" +
       "Example:\n" +
       "  moonfmi package build/MyModel --output dist/MyModel.fmu\n" +
@@ -1211,7 +1211,7 @@ fn csv_string(value : String) -> String {
 }
 
 ///|
-/// Render one byte string for CSV output as lowercase hex — the same
+/// Render one byte string for CSV output as lowercase hex 鈥?the same
 /// spelling `--set` accepts, so a recorded value can be fed back in.
 fn csv_binary(value : Bytes) -> String {
   let builder = StringBuilder()
@@ -1692,7 +1692,10 @@ fn simulate_wasm_se(
           )
       }
   }
-  let component = @wasmtime.WasmSeComponent::open(path=component_path) catch {
+  let component = @wasmtime.WasmSeComponent::open(
+    path=component_path,
+    instantiation_token=model.instantiation_token,
+  ) catch {
     @wasmtime.WasmtimeError(message~) =>
       raise SimulateFailure::LoadFailed(message)
   }
@@ -1866,6 +1869,7 @@ fn simulate_wasm_me(
     path=component_path,
     state_count~,
     indicator_count~,
+    instantiation_token=model.instantiation_token,
   ) catch {
     @wasmtime.WasmtimeError(message~) =>
       raise SimulateFailure::LoadFailed(message)
@@ -2013,7 +2017,10 @@ fn simulate_wasm(
           )
       }
   }
-  let component = @wasmtime.WasmComponent::open(path=component_path) catch {
+  let component = @wasmtime.WasmComponent::open(
+    path=component_path,
+    instantiation_token=model.instantiation_token,
+  ) catch {
     @wasmtime.WasmtimeError(message~) =>
       raise SimulateFailure::LoadFailed(message)
   }
@@ -2353,7 +2360,7 @@ fn simulate_fmi3(
 }
 
 ///|
-/// `moonfmi couple` — run several FMUs as one coupled co-simulation.
+/// `moonfmi couple` 鈥?run several FMUs as one coupled co-simulation.
 /// Each FMU is loaded as a co-simulation participant named after its file
 /// stem; `--connect` options wire a producer's Real output to a consumer's
 /// Real input and the coupled master steps all participants on one shared

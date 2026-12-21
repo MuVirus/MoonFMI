@@ -15,7 +15,7 @@ pub suberror WasmtimeError {
 }
 
 ///|
-#borrow(path, common_name, cs_name, callbacks_name)
+#borrow(path, common_name, cs_name, callbacks_name, instantiation_token)
 extern "C" fn wasmtime_open(
   path : Bytes,
   common_name : Bytes,
@@ -23,6 +23,7 @@ extern "C" fn wasmtime_open(
   callbacks_name : Bytes,
   log_sink : (Int32, Bytes) -> Unit,
   log_deliver : FuncRef[((Int32, Bytes) -> Unit, Int32, Bytes) -> Unit],
+  instantiation_token : Bytes,
 ) -> @c.Pointer[Unit] = "moonfmi_wasmtime_open"
 
 ///|
@@ -199,6 +200,7 @@ pub fn WasmComponent::open(
   cs_name~ : String = "fmi:fmi3/co-simulation@3.0.0",
   callbacks_name~ : String = "fmi:fmi3/callbacks@3.0.0",
   on_log~ : ((Int32, String) -> Unit)? = None,
+  instantiation_token~ : String = "",
 ) -> WasmComponent raise WasmtimeError {
   let sink : (Int32, Bytes) -> Unit = fn(level, message) {
     match on_log {
@@ -214,6 +216,7 @@ pub fn WasmComponent::open(
     @utf8.encode(callbacks_name),
     sink,
     fn(deliver, level, message) { deliver(level, message) },
+    @utf8.encode(instantiation_token),
   )
   if handle.is_null() {
     raise WasmtimeError(message=wasmtime_error_text())
