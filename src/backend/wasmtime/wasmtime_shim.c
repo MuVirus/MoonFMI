@@ -5630,14 +5630,14 @@ static int32_t mw_se_read_f64(mw_se_handle *handle, mw_func *func,
 static void mw_se_fill_fraction(mw_record_entry *entries, uint32_t value,
                                 uint32_t resolution) {
   memset(entries, 0, 2 * sizeof(mw_record_entry));
-  entries[0].name.data = "value";
-  entries[0].name.size = 5;
-  entries[0].val.kind = MW_VAL_U32;
-  entries[0].val.of.u32 = value;
+  entries[0].name.data = "counter";
+  entries[0].name.size = 7;
+  entries[0].val.kind = MW_VAL_U64;
+  entries[0].val.of.u64 = (uint64_t)value;
   entries[1].name.data = "resolution";
   entries[1].name.size = 10;
-  entries[1].val.kind = MW_VAL_U32;
-  entries[1].val.of.u32 = resolution;
+  entries[1].val.kind = MW_VAL_U64;
+  entries[1].val.of.u64 = (uint64_t)resolution;
 }
 
 static int32_t mw_se_put_fraction(mw_se_handle *handle, mw_func *func,
@@ -5684,14 +5684,14 @@ static int32_t mw_se_parse_fraction(mw_val *entry, uint32_t *value,
   size_t count = entry->of.record.size;
   int32_t found = 0;
   for (size_t i = 0; i < count; i++) {
-    if (fields[i].val.kind != MW_VAL_U32) {
+    if (fields[i].val.kind != MW_VAL_U64) {
       continue;
     }
-    if (fields[i].name.size == 5) {
-      *value = fields[i].val.of.u32;
+    if (fields[i].name.size == 7) {
+      *value = (uint32_t)fields[i].val.of.u64;
       found |= 1;
     } else if (fields[i].name.size == 10) {
-      *resolution = fields[i].val.of.u32;
+      *resolution = (uint32_t)fields[i].val.of.u64;
       found |= 2;
     }
   }
