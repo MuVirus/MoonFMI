@@ -742,3 +742,45 @@ pub fn ScheduledExecutionInstance::get_binary(
   Ok(values)
 }
 
+///|
+pub fn ScheduledExecutionInstance::get_number_of_variable_dependencies(
+  self : ScheduledExecutionInstance,
+  vr : UInt,
+) -> Result[UInt64, @types.Status] {
+  ignore(self)
+  ignore(vr)
+  Ok(0UL)
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_directional_derivative(
+  self : ScheduledExecutionInstance,
+  unknowns : Array[UInt],
+  knowns : Array[UInt],
+  seed : FixedArray[Double],
+) -> Result[FixedArray[Double], @types.Status] {
+  ignore(self)
+  ignore(knowns)
+  let values : Array[Double] = []
+  for _, reference in unknowns {
+    values.push(if reference == 2 && seed.length() > 0 { seed[0] * 2.0 } else { 0.0 })
+  }
+  Ok(FixedArray::from_array(values))
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_adjoint_derivative(
+  self : ScheduledExecutionInstance,
+  unknowns : Array[UInt],
+  knowns : Array[UInt],
+  seed : FixedArray[Double],
+) -> Result[FixedArray[Double], @types.Status] {
+  ignore(self)
+  ignore(knowns)
+  let values : Array[Double] = []
+  for _, reference in unknowns {
+    values.push(if reference == 2 && seed.length() > 0 { seed[0] * 2.0 } else { 0.0 })
+  }
+  Ok(FixedArray::from_array(values))
+}
+

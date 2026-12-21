@@ -172,8 +172,11 @@ pub struct WasmSeComponent {
   mut closed : Bool
 }
 pub fn WasmSeComponent::activate(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::adjoint_derivative(Self, Double) -> Double
 pub fn WasmSeComponent::callback_counts(Self) -> (Int32, Int32, Int32)
 pub fn WasmSeComponent::close(Self) -> Unit
+pub fn WasmSeComponent::dependency_count(Self, UInt32) -> UInt64
+pub fn WasmSeComponent::directional_derivative(Self, Double) -> Double
 pub fn WasmSeComponent::enter_configuration(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::enter_event_mode(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::evaluate_discrete_states(Self) -> Unit raise WasmtimeError
