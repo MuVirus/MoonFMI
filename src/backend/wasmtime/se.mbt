@@ -533,3 +533,83 @@ pub fn WasmSeComponent::get_interval_fraction(
     wasmtime_se_last_qualifier(self.handle),
   )
 }
+
+///|
+extern "C" fn wasmtime_se_set_boolean(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int32,
+) -> Int32 = "moonfmi_wasmtime_se_set_boolean"
+
+///|
+extern "C" fn wasmtime_se_get_boolean(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_boolean"
+
+///|
+extern "C" fn wasmtime_se_set_int32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int32,
+) -> Int32 = "moonfmi_wasmtime_se_set_int32"
+
+///|
+extern "C" fn wasmtime_se_get_int32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_int32"
+
+///|
+extern "C" fn wasmtime_se_last_int32(handle : @c.Pointer[Unit]) -> Int32 = "moonfmi_wasmtime_se_last_int32"
+
+///|
+pub fn WasmSeComponent::set_boolean(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : Bool,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_set_boolean(self.handle, reference, if value { 1 } else { 0 }),
+    "set-boolean",
+  )
+}
+
+///|
+pub fn WasmSeComponent::get_boolean(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Bool raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let status = wasmtime_se_get_boolean(self.handle, reference)
+  if status < 0 {
+    raise WasmtimeError(message="get-boolean: " + se_error_text())
+  }
+  status != 0
+}
+
+///|
+pub fn WasmSeComponent::set_int32(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : Int32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_int32(self.handle, reference, value), "set-int32")
+}
+
+///|
+pub fn WasmSeComponent::get_int32(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Int32 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  let status = wasmtime_se_get_int32(self.handle, reference)
+  if status != 0 {
+    raise WasmtimeError(message="get-int32: " + se_error_text())
+  }
+  wasmtime_se_last_int32(self.handle)
+}

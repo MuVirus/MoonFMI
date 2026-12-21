@@ -2126,6 +2126,10 @@ struct mw_se_handle {
   mw_func set_shift_decimal;
   mw_func get_shift_decimal;
   mw_func set_interval_decimal;
+  mw_func set_boolean;
+  mw_func get_boolean;
+  mw_func set_int32;
+  mw_func get_int32;
   mw_func set_shift_fraction;
   mw_func get_shift_fraction;
   mw_func set_interval_fraction;
@@ -2430,6 +2434,22 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.set-shift-decimal",
             &handle->set_shift_decimal) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-boolean",
+            &handle->set_boolean) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-boolean",
+            &handle->get_boolean) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-int32",
+            &handle->set_int32) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-int32",
+            &handle->get_int32) != 0 ||
         mw_find_func(
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-shift-decimal",
@@ -5612,4 +5632,63 @@ uint32_t moonfmi_wasmtime_se_last_resolution(void *raw) {
 
 int32_t moonfmi_wasmtime_se_last_qualifier(void *raw) {
   return ((mw_se_handle *)raw)->last_qualifier;
+}
+
+/* ---- SE typed variable channels ---------------------------------------- */
+
+int32_t moonfmi_wasmtime_se_set_boolean(void *raw, uint32_t reference,
+                                        int32_t value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_BOOL;
+  input.of.boolean = value != 0;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_boolean, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_boolean(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed = mw_g_val_list(handle->api, handle->context,
+                                 &handle->resource, &handle->get_boolean,
+                                 reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  int32_t value = output.kind == MW_VAL_BOOL && output.of.boolean ? 1 : 0;
+  handle->api->val_delete(&output);
+  return value;
+}
+
+int32_t moonfmi_wasmtime_se_set_int32(void *raw, uint32_t reference,
+                                      int32_t value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_S32;
+  input.of.s32 = value;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_int32, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_int32(void *raw, uint32_t reference,
+                                      int32_t *out) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_g_val_list(handle->api, handle->context, &handle->resource,
+                    &handle->get_int32, reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  handle->last_value = (uint32_t)(output.kind == MW_VAL_S32 ? output.of.s32 : 0);
+  handle->api->val_delete(&output);
+  return 0;
+}
+
+int32_t moonfmi_wasmtime_se_last_int32(void *raw) {
+  return (int32_t)((mw_se_handle *)raw)->last_value;
 }

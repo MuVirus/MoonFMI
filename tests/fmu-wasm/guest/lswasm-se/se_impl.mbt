@@ -8,6 +8,8 @@ priv struct SeState {
   mut time : Double
   mut active : Bool
   mut interval_pending : Bool
+  mut boolv : Bool
+  mut i32v : Int
   mut interval : Double
   mut shift : Double
   mut interval_counter : Int
@@ -36,7 +38,7 @@ pub fn ScheduledExecutionInstance::instantiate_scheduled_execution(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
+  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, i32v: 0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Counter SE: instantiated",
@@ -392,5 +394,61 @@ pub fn ScheduledExecutionInstance::get_interval_fraction(
   }
   state.interval_pending = false
   Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_boolean(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : Array[Bool],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.boolv = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_boolean(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Bool], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Bool] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.boolv } else { false })
+  }
+  Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_int32(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Int],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.i32v = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_int32(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Int], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Int] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.i32v } else { 0 })
+  }
+  Ok(FixedArray::from_array(values))
 }
 

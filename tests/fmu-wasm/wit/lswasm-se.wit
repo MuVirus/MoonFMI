@@ -104,6 +104,14 @@ interface scheduled-execution {
 
     terminate: func() -> status;
 
+    set-boolean: func(value-references: list<value-reference>, values: list<bool>) -> status;
+
+    get-boolean: func(value-references: list<value-reference>) -> result<list<bool>, status>;
+
+    set-int32: func(value-references: list<value-reference>, values: list<s32>) -> status;
+
+    get-int32: func(value-references: list<value-reference>) -> result<list<s32>, status>;
+
     set-shift-decimal: func(value-references: list<value-reference>, shifts: list<f64>) -> status;
 
     get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;
