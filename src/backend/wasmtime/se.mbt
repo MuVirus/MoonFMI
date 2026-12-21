@@ -1082,3 +1082,19 @@ pub fn WasmSeComponent::restore_state(
 pub fn WasmSeComponent::state_count(self : WasmSeComponent) -> UInt64 {
   wasmtime_se_count_states(self.handle)
 }
+
+///|
+extern "C" fn wasmtime_se_output_derivative(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  order : UInt32,
+) -> Double = "moonfmi_wasmtime_se_output_derivative"
+
+///|
+pub fn WasmSeComponent::output_derivative(
+  self : WasmSeComponent,
+  reference : UInt32,
+  order : UInt32,
+) -> Double {
+  wasmtime_se_output_derivative(self.handle, reference, order)
+}

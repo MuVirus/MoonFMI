@@ -164,6 +164,8 @@ interface scheduled-execution {
 
     get-number-of-continuous-states: func() -> result<u64, status>;
 
+    get-output-derivatives: func(requests: list<tuple<value-reference, u32>>) -> result<list<f64>, status>;
+
     set-shift-decimal: func(value-references: list<value-reference>, shifts: list<f64>) -> status;
 
     get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;

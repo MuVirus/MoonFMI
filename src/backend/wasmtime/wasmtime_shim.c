@@ -2156,6 +2156,7 @@ struct mw_se_handle {
   mw_func get_fmu_state;
   mw_func set_fmu_state;
   mw_func count_states;
+  mw_func get_output_derivatives;
   mw_func set_shift_fraction;
   mw_func get_shift_fraction;
   mw_func set_interval_fraction;
@@ -2582,6 +2583,10 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-number-of-continuous-states",
             &handle->count_states) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-output-derivatives",
+            &handle->get_output_derivatives) != 0 ||
         mw_find_func(
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-shift-decimal",
@@ -6235,6 +6240,45 @@ uint64_t moonfmi_wasmtime_se_count_states(void *raw) {
     value = result.of.result.val->of.u64;
   }
   handle->api->resource_delete(arg.of.resource);
+  handle->api->val_delete(&result);
+  return value;
+}
+double moonfmi_wasmtime_se_output_derivative(void *raw, uint32_t reference,
+                                             uint32_t order) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val tuple_values[2];
+  memset(tuple_values, 0, sizeof(tuple_values));
+  tuple_values[0].kind = MW_VAL_U32;
+  tuple_values[0].of.u32 = reference;
+  tuple_values[1].kind = MW_VAL_U32;
+  tuple_values[1].of.u32 = order;
+  mw_val requests[1];
+  memset(requests, 0, sizeof(requests));
+  requests[0].kind = MW_VAL_TUPLE;
+  requests[0].of.list.size = 2;
+  requests[0].of.list.data = tuple_values;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = 1;
+  args[1].of.list.data = requests;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  int32_t failed = mw_se_call(handle, &handle->get_output_derivatives, args, 2,
+                              &result, 1, "get-output-derivatives failed");
+  double value = 0.0;
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST &&
+      result.of.result.val->of.list.size >= 1) {
+    mw_val *values = (mw_val *)result.of.result.val->of.list.data;
+    if (values[0].kind == MW_VAL_F64) {
+      value = values[0].of.f64;
+    }
+  }
+  handle->api->resource_delete(args[0].of.resource);
   handle->api->val_delete(&result);
   return value;
 }

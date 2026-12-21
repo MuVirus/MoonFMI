@@ -821,3 +821,18 @@ pub fn ScheduledExecutionInstance::get_number_of_continuous_states(
   ignore(self)
   Ok(1UL)
 }
+///|
+pub fn ScheduledExecutionInstance::get_output_derivatives(
+  self : ScheduledExecutionInstance,
+  requests : Array[(UInt, UInt)],
+) -> Result[FixedArray[Double], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Double] = []
+  for request in requests {
+    let (reference, order) = request
+    values.push(
+      if reference == 1 { state.y * order.to_double() } else { 0.0 },
+    )
+  }
+  Ok(FixedArray::from_array(values))
+}

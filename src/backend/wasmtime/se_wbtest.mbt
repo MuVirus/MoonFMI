@@ -41,6 +41,7 @@ test "wasmtime drives the LS-WASM counter SE component" {
   assert_eq(component.get_real(1), 0.0)
   component.restore_state(snapshot)
   assert_eq(component.get_real(1), 2.0)
+  assert_eq(component.output_derivative(1, 1), 2.0)
   assert_eq(component.dependency_count(2), 0UL)
   assert_eq(component.directional_derivative(1.5), 3.0)
   assert_eq(component.adjoint_derivative(2.0), 4.0)
