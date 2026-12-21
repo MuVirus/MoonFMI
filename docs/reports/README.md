@@ -10,7 +10,6 @@
 | [`fmpy-comparison.md`](fmpy-comparison.md) | 与 FMPy 的结果对照 |
 | [`browser-poc.md`](browser-poc.md) / [`browser-poc.png`](browser-poc.png) | 浏览器 WASM POC |
 | [`security-review.md`](security-review.md) | 安全审查结论与残余风险 |
-| [`fmi-cross-check-submission/`](fmi-cross-check-submission/README.md) | 提交给官方交叉检查的结果包 |
 
 ## 规则
 

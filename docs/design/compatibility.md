@@ -57,7 +57,7 @@ FMPy 对照中的跳过不等于 MoonFMI 不支持该模型：有的是比较脚
 
 语料冒烟覆盖 FMI 2 与 FMI 3 的 CS/ME，SE 按模型能力单独跑；`skip` 表示 FMU 不提供该接口或状态形状，不算失败。跨版本对照要求同一模型源在 FMI 2 与 FMI 3 下产生相同轨迹，非数值列不参与比较。
 
-官方 fmi-cross-check 提交只覆盖导入侧，布局只支持 FMI 1.0/2.0，FMI 3 无法表示；上游仓库已归档，因此生成的树是「按最后规则的可提交件」，不是当前在线结果。导出侧提交需要 MoonFMI 自己导出的多平台 FMU，尚未生成。细节见 [`../reports/crosscheck.md`](../reports/crosscheck.md) 与 [`../reports/fmi-cross-check-submission/README.md`](../reports/fmi-cross-check-submission/README.md)。
+官方 fmi-cross-check 提交只覆盖导入侧，布局只支持 FMI 1.0/2.0，FMI 3 无法表示；上游仓库已归档，因此生成的树是「按最后规则的可提交件」，不是当前在线结果。导出侧提交需要 MoonFMI 自己导出的多平台 FMU，尚未生成。结果见 [`../reports/crosscheck.md`](../reports/crosscheck.md)，提交包由 `scripts/crosscheck.mbtx` 生成到 `docs/reports/fmi-cross-check-submission/`（生成物，不入库）。
 
 ## LS-WASM 差异
 

@@ -15,7 +15,7 @@ import {
 // that docs/design only uses mermaid fences, and that every mermaid block has
 // a known diagram type and balanced quotes. Rendering is not checked: the
 // mermaid MoonBit package cannot be installed on Windows (see
-// docs/research/moonbit-ecosystem.md §13.5).
+// docs/research/moonbit-ecosystem.md 搂13.5).
 
 ///|
 let required_docs : Array[String] = [
@@ -34,7 +34,6 @@ let required_docs : Array[String] = [
   "docs/standards/schemas",
   "docs/standards/schemas/fmi2",
   "docs/standards/schemas/fmi3",
-  "docs/reports/fmi-cross-check-submission",
 ]
 
 ///|

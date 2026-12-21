@@ -6,7 +6,6 @@
 | [`crosscheck.md`](crosscheck.md) | 交叉检查矩阵（人读） |
 | [`perf-baseline.md`](perf-baseline.md) | 性能基线、相位拆分、跨日期比较规则 |
 | [`security-review.md`](security-review.md) | 安全审查与残余风险 |
-| [`fmi-cross-check-submission/AGENTS.md`](fmi-cross-check-submission/AGENTS.md) | 提交包结构 |
 
 ## 规则
 
