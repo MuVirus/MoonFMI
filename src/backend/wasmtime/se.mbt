@@ -766,3 +766,147 @@ pub fn WasmSeComponent::get_float32(
   }
   wasmtime_se_last_f64(self.handle)
 }
+
+///|
+extern "C" fn wasmtime_se_set_int8(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int32,
+) -> Int32 = "moonfmi_wasmtime_se_set_int8"
+
+///|
+extern "C" fn wasmtime_se_get_int8(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_int8"
+
+///|
+extern "C" fn wasmtime_se_set_uint8(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_set_uint8"
+
+///|
+extern "C" fn wasmtime_se_get_uint8(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_uint8"
+
+///|
+extern "C" fn wasmtime_se_set_int16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int32,
+) -> Int32 = "moonfmi_wasmtime_se_set_int16"
+
+///|
+extern "C" fn wasmtime_se_get_int16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_int16"
+
+///|
+extern "C" fn wasmtime_se_set_uint16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_set_uint16"
+
+///|
+extern "C" fn wasmtime_se_get_uint16(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_uint16"
+
+///|
+pub fn WasmSeComponent::set_int8(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : Int32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_int8(self.handle, reference, value), "set-int8")
+}
+
+///|
+pub fn WasmSeComponent::get_int8(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Int32 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  if wasmtime_se_get_int8(self.handle, reference) != 0 {
+    raise WasmtimeError(message="get-int8: " + se_error_text())
+  }
+  wasmtime_se_last_int32(self.handle)
+}
+
+///|
+pub fn WasmSeComponent::set_uint8(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : UInt32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_uint8(self.handle, reference, value), "set-uint8")
+}
+
+///|
+pub fn WasmSeComponent::get_uint8(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> UInt32 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  if wasmtime_se_get_uint8(self.handle, reference) != 0 {
+    raise WasmtimeError(message="get-uint8: " + se_error_text())
+  }
+  wasmtime_se_last_value(self.handle)
+}
+
+///|
+pub fn WasmSeComponent::set_int16(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : Int32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_int16(self.handle, reference, value), "set-int16")
+}
+
+///|
+pub fn WasmSeComponent::get_int16(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Int32 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  if wasmtime_se_get_int16(self.handle, reference) != 0 {
+    raise WasmtimeError(message="get-int16: " + se_error_text())
+  }
+  wasmtime_se_last_int32(self.handle)
+}
+
+///|
+pub fn WasmSeComponent::set_uint16(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : UInt32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_uint16(self.handle, reference, value), "set-uint16")
+}
+
+///|
+pub fn WasmSeComponent::get_uint16(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> UInt32 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  if wasmtime_se_get_uint16(self.handle, reference) != 0 {
+    raise WasmtimeError(message="get-uint16: " + se_error_text())
+  }
+  wasmtime_se_last_value(self.handle)
+}

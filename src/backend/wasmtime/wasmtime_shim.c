@@ -2138,6 +2138,14 @@ struct mw_se_handle {
   mw_func get_uint64;
   mw_func set_float32;
   mw_func get_float32;
+  mw_func set_int8;
+  mw_func get_int8;
+  mw_func set_uint8;
+  mw_func get_uint8;
+  mw_func set_int16;
+  mw_func get_int16;
+  mw_func set_uint16;
+  mw_func get_uint16;
   mw_func set_shift_fraction;
   mw_func get_shift_fraction;
   mw_func set_interval_fraction;
@@ -2492,6 +2500,38 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-float32",
             &handle->get_float32) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-int8",
+            &handle->set_int8) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-int8",
+            &handle->get_int8) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-uint8",
+            &handle->set_uint8) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-uint8",
+            &handle->get_uint8) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-int16",
+            &handle->set_int16) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-int16",
+            &handle->get_int16) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-uint16",
+            &handle->set_uint16) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-uint16",
+            &handle->get_uint16) != 0 ||
         mw_find_func(
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-shift-decimal",
@@ -5845,6 +5885,113 @@ int32_t moonfmi_wasmtime_se_get_float32(void *raw, uint32_t reference) {
     return -1;
   }
   handle->last_f64 = output.kind == MW_VAL_F32 ? (double)output.of.f32 : 0.0;
+  handle->api->val_delete(&output);
+  return 0;
+}
+
+/* ---- SE small integer channels ----------------------------------------- */
+
+int32_t moonfmi_wasmtime_se_set_int8(void *raw, uint32_t reference,
+                                     int32_t value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_S8;
+  input.of.s8 = (int8_t)value;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_int8, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_int8(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_g_val_list(handle->api, handle->context, &handle->resource,
+                    &handle->get_int8, reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  handle->last_value = (uint32_t)(output.kind == MW_VAL_S8 ? output.of.s8 : 0);
+  handle->api->val_delete(&output);
+  return 0;
+}
+
+int32_t moonfmi_wasmtime_se_set_uint8(void *raw, uint32_t reference,
+                                      uint32_t value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_U8;
+  input.of.u8 = (uint8_t)value;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_uint8, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_uint8(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_g_val_list(handle->api, handle->context, &handle->resource,
+                    &handle->get_uint8, reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  handle->last_value = output.kind == MW_VAL_U8 ? output.of.u8 : 0;
+  handle->api->val_delete(&output);
+  return 0;
+}
+
+int32_t moonfmi_wasmtime_se_set_int16(void *raw, uint32_t reference,
+                                      int32_t value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_S16;
+  input.of.s16 = (int16_t)value;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_int16, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_int16(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_g_val_list(handle->api, handle->context, &handle->resource,
+                    &handle->get_int16, reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  handle->last_value =
+      (uint32_t)(output.kind == MW_VAL_S16 ? output.of.s16 : 0);
+  handle->api->val_delete(&output);
+  return 0;
+}
+
+int32_t moonfmi_wasmtime_se_set_uint16(void *raw, uint32_t reference,
+                                       uint32_t value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_U16;
+  input.of.u16 = (uint16_t)value;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_uint16, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_uint16(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_g_val_list(handle->api, handle->context, &handle->resource,
+                    &handle->get_uint16, reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  handle->last_value = output.kind == MW_VAL_U16 ? output.of.u16 : 0;
   handle->api->val_delete(&output);
   return 0;
 }

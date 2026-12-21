@@ -9,6 +9,10 @@ priv struct SeState {
   mut active : Bool
   mut interval_pending : Bool
   mut boolv : Bool
+  mut i8v : Int
+  mut i16v : Int
+  mut u8v : Int
+  mut u16v : UInt
   mut i32v : Int
   mut i64v : Int64
   mut u32v : UInt
@@ -42,7 +46,7 @@ pub fn ScheduledExecutionInstance::instantiate_scheduled_execution(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, i32v: 0, i64v: 0L, u32v: 0, u64v: 0UL, f32v: 0.0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
+  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, i8v: 0, i16v: 0, u8v: 0, u16v: 0, i32v: 0, i64v: 0L, u32v: 0, u64v: 0UL, f32v: 0.0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Counter SE: instantiated",
@@ -566,5 +570,117 @@ pub fn ScheduledExecutionInstance::get_float32(
     values.push(if reference == 1 { state.f32v } else { 0.0 })
   }
   Ok(FixedArray::from_array(values))
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_int8(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : Array[Int],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.i8v = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_int8(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Int], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Int] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.i8v } else { 0 })
+  }
+  Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_uint8(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Byte],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.u8v = values[index].to_int()
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_uint8(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Byte], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Byte] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.u8v.to_byte() } else { b'\x00' })
+  }
+  Ok(FixedArray::from_array(values))
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_int16(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : Array[Int],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.i16v = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_int16(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Int], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Int] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.i16v } else { 0 })
+  }
+  Ok(values)
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_uint16(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : Array[UInt],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.u16v = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_uint16(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[Array[UInt], @types.Status] {
+  let state = state_of(self)
+  let values : Array[UInt] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.u16v } else { 0 })
+  }
+  Ok(values)
 }
 
