@@ -181,6 +181,7 @@ pub fn WasmSeComponent::enter_configuration(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::enter_event_mode(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::evaluate_discrete_states(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::exit_configuration(Self) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::first_dependency(Self, UInt32) -> (UInt64, UInt32, Int32)
 pub fn WasmSeComponent::get_binary(Self, UInt32) -> Bytes raise WasmtimeError
 pub fn WasmSeComponent::get_boolean(Self, UInt32) -> Bool raise WasmtimeError
 pub fn WasmSeComponent::get_clock(Self, UInt32) -> Bool raise WasmtimeError

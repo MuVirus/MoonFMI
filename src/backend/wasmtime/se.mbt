@@ -1098,3 +1098,22 @@ pub fn WasmSeComponent::output_derivative(
 ) -> Double {
   wasmtime_se_output_derivative(self.handle, reference, order)
 }
+
+///|
+extern "C" fn wasmtime_se_first_dependency(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> UInt64 = "moonfmi_wasmtime_se_first_dependency"
+
+///|
+pub fn WasmSeComponent::first_dependency(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> (UInt64, UInt32, Int32) {
+  let count = wasmtime_se_first_dependency(self.handle, reference)
+  (
+    count,
+    wasmtime_se_last_value(self.handle),
+    wasmtime_se_last_qualifier(self.handle),
+  )
+}

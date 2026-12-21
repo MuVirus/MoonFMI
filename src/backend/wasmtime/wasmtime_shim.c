@@ -2157,6 +2157,7 @@ struct mw_se_handle {
   mw_func set_fmu_state;
   mw_func count_states;
   mw_func get_output_derivatives;
+  mw_func get_variable_dependencies;
   mw_func set_shift_fraction;
   mw_func get_shift_fraction;
   mw_func set_interval_fraction;
@@ -2587,6 +2588,10 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-output-derivatives",
             &handle->get_output_derivatives) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-variable-dependencies",
+            &handle->get_variable_dependencies) != 0 ||
         mw_find_func(
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-shift-decimal",
@@ -6281,4 +6286,58 @@ double moonfmi_wasmtime_se_output_derivative(void *raw, uint32_t reference,
   handle->api->resource_delete(args[0].of.resource);
   handle->api->val_delete(&result);
   return value;
+}
+uint64_t moonfmi_wasmtime_se_first_dependency(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  handle->last_value = 0;
+  handle->last_qualifier = 0;
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
+  args[1].kind = MW_VAL_U32;
+  args[1].of.u32 = reference;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  int32_t failed = mw_se_call(handle, &handle->get_variable_dependencies, args,
+                              2, &result, 1,
+                              "get-variable-dependencies failed");
+  uint64_t count = 0;
+  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
+      result.of.result.val != NULL &&
+      result.of.result.val->kind == MW_VAL_LIST) {
+    size_t size = result.of.result.val->of.list.size;
+    count = (uint64_t)size;
+    if (size >= 1) {
+      mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+      if (entries[0].kind == MW_VAL_RECORD) {
+        mw_record_entry *fields = (mw_record_entry *)entries[0].of.record.data;
+        size_t field_count = entries[0].of.record.size;
+        for (size_t i = 0; i < field_count; i++) {
+          if (fields[i].name.size == 29 &&
+              fields[i].val.kind == MW_VAL_U32) {
+            handle->last_value = fields[i].val.of.u32;
+          } else if (fields[i].name.size == 4 &&
+                     fields[i].val.kind == MW_VAL_ENUM) {
+            const char *name = (const char *)fields[i].val.of.enumeration.data;
+            size_t len = fields[i].val.of.enumeration.size;
+            if (len == 9) {
+              handle->last_qualifier = 0;
+            } else if (len == 8) {
+              handle->last_qualifier = 1;
+            } else if (len == 5) {
+              handle->last_qualifier = 2;
+            } else if (len == 7) {
+              handle->last_qualifier = 3;
+            } else {
+              handle->last_qualifier = 4;
+            }
+          }
+        }
+      }
+    }
+  }
+  handle->api->resource_delete(args[0].of.resource);
+  handle->api->val_delete(&result);
+  return count;
 }

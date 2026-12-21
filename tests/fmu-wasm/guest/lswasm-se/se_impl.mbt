@@ -836,3 +836,21 @@ pub fn ScheduledExecutionInstance::get_output_derivatives(
   }
   Ok(FixedArray::from_array(values))
 }
+///|
+pub fn ScheduledExecutionInstance::get_variable_dependencies(
+  self : ScheduledExecutionInstance,
+  dependent : UInt,
+) -> Result[Array[@types.VariableDependency], @types.Status] {
+  ignore(self)
+  let values : Array[@types.VariableDependency] = []
+  if dependent == 1 {
+    values.push({
+      dependent_value_reference: 1,
+      element_index_of_dependent: 0,
+      independent_value_reference: 0,
+      element_index_of_independent: 0,
+      kind: @types.DependencyKind::DEPENDENT,
+    })
+  }
+  Ok(values)
+}

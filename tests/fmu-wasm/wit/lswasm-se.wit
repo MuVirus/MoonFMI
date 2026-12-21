@@ -15,6 +15,22 @@ interface types {
     fatal,
   }
 
+  enum dependency-kind {
+    dependent,
+    constant,
+    fixed,
+    tunable,
+    discrete,
+  }
+
+  record variable-dependency {
+    dependent-value-reference: value-reference,
+    element-index-of-dependent: u32,
+    independent-value-reference: value-reference,
+    element-index-of-independent: u32,
+    kind: dependency-kind,
+  }
+
   record interval-fraction {
     value: u32,
     resolution: u32,
@@ -56,7 +72,7 @@ interface callbacks {
 }
 
 interface scheduled-execution {
-  use types.{value-reference, status, interval-qualifier, interval-fraction, discrete-states-info};
+  use types.{value-reference, status, interval-qualifier, interval-fraction, discrete-states-info, variable-dependency, dependency-kind};
 
   resource scheduled-execution-instance {
     instantiate-scheduled-execution: static func(
@@ -151,6 +167,8 @@ interface scheduled-execution {
     set-binary: func(value-references: list<value-reference>, values: list<list<u8>>) -> status;
 
     get-binary: func(value-references: list<value-reference>) -> result<list<list<u8>>, status>;
+
+    get-variable-dependencies: func(dependent: value-reference) -> result<list<variable-dependency>, status>;
 
     get-number-of-variable-dependencies: func(vr: value-reference) -> result<u64, status>;
 
