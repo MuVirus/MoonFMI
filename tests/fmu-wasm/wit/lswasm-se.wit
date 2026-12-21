@@ -112,6 +112,22 @@ interface scheduled-execution {
 
     get-int32: func(value-references: list<value-reference>) -> result<list<s32>, status>;
 
+    set-int64: func(value-references: list<value-reference>, values: list<s64>) -> status;
+
+    get-int64: func(value-references: list<value-reference>) -> result<list<s64>, status>;
+
+    set-uint32: func(value-references: list<value-reference>, values: list<u32>) -> status;
+
+    get-uint32: func(value-references: list<value-reference>) -> result<list<u32>, status>;
+
+    set-uint64: func(value-references: list<value-reference>, values: list<u64>) -> status;
+
+    get-uint64: func(value-references: list<value-reference>) -> result<list<u64>, status>;
+
+    set-float32: func(value-references: list<value-reference>, values: list<f32>) -> status;
+
+    get-float32: func(value-references: list<value-reference>) -> result<list<f32>, status>;
+
     set-shift-decimal: func(value-references: list<value-reference>, shifts: list<f64>) -> status;
 
     get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;

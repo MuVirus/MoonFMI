@@ -2130,6 +2130,14 @@ struct mw_se_handle {
   mw_func get_boolean;
   mw_func set_int32;
   mw_func get_int32;
+  mw_func set_int64;
+  mw_func get_int64;
+  mw_func set_uint32;
+  mw_func get_uint32;
+  mw_func set_uint64;
+  mw_func get_uint64;
+  mw_func set_float32;
+  mw_func get_float32;
   mw_func set_shift_fraction;
   mw_func get_shift_fraction;
   mw_func set_interval_fraction;
@@ -2138,6 +2146,8 @@ struct mw_se_handle {
   uint32_t last_value;
   uint32_t last_resolution;
   int32_t last_qualifier;
+  int64_t last_s64;
+  uint64_t last_u64;
   double next_event_time;
   mw_func get_float64;
   mw_func enter_initialization;
@@ -2450,6 +2460,38 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-int32",
             &handle->get_int32) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-int64",
+            &handle->set_int64) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-int64",
+            &handle->get_int64) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-uint32",
+            &handle->set_uint32) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-uint32",
+            &handle->get_uint32) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-uint64",
+            &handle->set_uint64) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-uint64",
+            &handle->get_uint64) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.set-float32",
+            &handle->set_float32) != 0 ||
+        mw_find_func(
+            (mw_component_handle *)handle, se,
+            "[method]scheduled-execution-instance.get-float32",
+            &handle->get_float32) != 0 ||
         mw_find_func(
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-shift-decimal",
@@ -5691,4 +5733,118 @@ int32_t moonfmi_wasmtime_se_get_int32(void *raw, uint32_t reference,
 
 int32_t moonfmi_wasmtime_se_last_int32(void *raw) {
   return (int32_t)((mw_se_handle *)raw)->last_value;
+}
+
+/* ---- SE wide numeric channels ------------------------------------------ */
+
+int32_t moonfmi_wasmtime_se_set_int64(void *raw, uint32_t reference,
+                                      int64_t value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_S64;
+  input.of.s64 = value;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_int64, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_int64(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_g_val_list(handle->api, handle->context, &handle->resource,
+                    &handle->get_int64, reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  handle->last_s64 = output.kind == MW_VAL_S64 ? output.of.s64 : 0;
+  handle->api->val_delete(&output);
+  return 0;
+}
+
+int64_t moonfmi_wasmtime_se_last_s64(void *raw) {
+  return ((mw_se_handle *)raw)->last_s64;
+}
+
+int32_t moonfmi_wasmtime_se_set_uint32(void *raw, uint32_t reference,
+                                       uint32_t value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_U32;
+  input.of.u32 = value;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_uint32, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_uint32(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_g_val_list(handle->api, handle->context, &handle->resource,
+                    &handle->get_uint32, reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  handle->last_value = output.kind == MW_VAL_U32 ? output.of.u32 : 0;
+  handle->api->val_delete(&output);
+  return 0;
+}
+
+int32_t moonfmi_wasmtime_se_set_uint64(void *raw, uint32_t reference,
+                                       uint64_t value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_U64;
+  input.of.u64 = value;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_uint64, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_uint64(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_g_val_list(handle->api, handle->context, &handle->resource,
+                    &handle->get_uint64, reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  handle->last_u64 = output.kind == MW_VAL_U64 ? output.of.u64 : 0;
+  handle->api->val_delete(&output);
+  return 0;
+}
+
+uint64_t moonfmi_wasmtime_se_last_u64(void *raw) {
+  return ((mw_se_handle *)raw)->last_u64;
+}
+
+int32_t moonfmi_wasmtime_se_set_float32(void *raw, uint32_t reference,
+                                        double value) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val input;
+  memset(&input, 0, sizeof(input));
+  input.kind = MW_VAL_F32;
+  input.of.f32 = (float)value;
+  return mw_g_val_list(handle->api, handle->context, &handle->resource,
+                       &handle->set_float32, reference, &input, NULL);
+}
+
+int32_t moonfmi_wasmtime_se_get_float32(void *raw, uint32_t reference) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  mw_val output;
+  memset(&output, 0, sizeof(output));
+  int32_t failed =
+      mw_g_val_list(handle->api, handle->context, &handle->resource,
+                    &handle->get_float32, reference, NULL, &output);
+  if (failed != 0) {
+    return -1;
+  }
+  handle->last_f64 = output.kind == MW_VAL_F32 ? (double)output.of.f32 : 0.0;
+  handle->api->val_delete(&output);
+  return 0;
 }

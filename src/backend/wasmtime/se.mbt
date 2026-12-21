@@ -613,3 +613,156 @@ pub fn WasmSeComponent::get_int32(
   }
   wasmtime_se_last_int32(self.handle)
 }
+
+///|
+extern "C" fn wasmtime_se_set_int64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Int64,
+) -> Int32 = "moonfmi_wasmtime_se_set_int64"
+
+///|
+extern "C" fn wasmtime_se_get_int64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_int64"
+
+///|
+extern "C" fn wasmtime_se_last_s64(handle : @c.Pointer[Unit]) -> Int64 = "moonfmi_wasmtime_se_last_s64"
+
+///|
+extern "C" fn wasmtime_se_set_uint32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_set_uint32"
+
+///|
+extern "C" fn wasmtime_se_get_uint32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_uint32"
+
+///|
+extern "C" fn wasmtime_se_set_uint64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : UInt64,
+) -> Int32 = "moonfmi_wasmtime_se_set_uint64"
+
+///|
+extern "C" fn wasmtime_se_get_uint64(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_uint64"
+
+///|
+extern "C" fn wasmtime_se_last_u64(handle : @c.Pointer[Unit]) -> UInt64 = "moonfmi_wasmtime_se_last_u64"
+
+///|
+extern "C" fn wasmtime_se_set_float32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+  value : Double,
+) -> Int32 = "moonfmi_wasmtime_se_set_float32"
+
+///|
+extern "C" fn wasmtime_se_get_float32(
+  handle : @c.Pointer[Unit],
+  reference : UInt32,
+) -> Int32 = "moonfmi_wasmtime_se_get_float32"
+
+///|
+pub fn WasmSeComponent::set_int64(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : Int64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_int64(self.handle, reference, value), "set-int64")
+}
+
+///|
+pub fn WasmSeComponent::get_int64(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Int64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  if wasmtime_se_get_int64(self.handle, reference) != 0 {
+    raise WasmtimeError(message="get-int64: " + se_error_text())
+  }
+  wasmtime_se_last_s64(self.handle)
+}
+
+///|
+pub fn WasmSeComponent::set_uint32(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : UInt32,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_uint32(self.handle, reference, value), "set-uint32")
+}
+
+///|
+pub fn WasmSeComponent::get_uint32(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> UInt32 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  if wasmtime_se_get_uint32(self.handle, reference) != 0 {
+    raise WasmtimeError(message="get-uint32: " + se_error_text())
+  }
+  wasmtime_se_last_value(self.handle)
+}
+
+///|
+pub fn WasmSeComponent::set_uint64(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : UInt64,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(wasmtime_se_set_uint64(self.handle, reference, value), "set-uint64")
+}
+
+///|
+pub fn WasmSeComponent::get_uint64(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> UInt64 raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  if wasmtime_se_get_uint64(self.handle, reference) != 0 {
+    raise WasmtimeError(message="get-uint64: " + se_error_text())
+  }
+  wasmtime_se_last_u64(self.handle)
+}
+
+///|
+pub fn WasmSeComponent::set_float32(
+  self : WasmSeComponent,
+  reference : UInt32,
+  value : Double,
+) -> Unit raise WasmtimeError {
+  self.require_open()
+  se_check(
+    wasmtime_se_set_float32(self.handle, reference, value),
+    "set-float32",
+  )
+}
+
+///|
+pub fn WasmSeComponent::get_float32(
+  self : WasmSeComponent,
+  reference : UInt32,
+) -> Double raise WasmtimeError {
+  self.require_open()
+  wasmtime_clear_error()
+  if wasmtime_se_get_float32(self.handle, reference) != 0 {
+    raise WasmtimeError(message="get-float32: " + se_error_text())
+  }
+  wasmtime_se_last_f64(self.handle)
+}

@@ -10,6 +10,10 @@ priv struct SeState {
   mut interval_pending : Bool
   mut boolv : Bool
   mut i32v : Int
+  mut i64v : Int64
+  mut u32v : UInt
+  mut u64v : UInt64
+  mut f32v : Float
   mut interval : Double
   mut shift : Double
   mut interval_counter : Int
@@ -38,7 +42,7 @@ pub fn ScheduledExecutionInstance::instantiate_scheduled_execution(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, i32v: 0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
+  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, i32v: 0, i64v: 0L, u32v: 0, u64v: 0UL, f32v: 0.0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
   if logging_on {
     @callbacks.log_message(
       instance_name, 1, "logEvents", "LS-WASM Counter SE: instantiated",
@@ -448,6 +452,118 @@ pub fn ScheduledExecutionInstance::get_int32(
   let values : Array[Int] = []
   for reference in value_references {
     values.push(if reference == 1 { state.i32v } else { 0 })
+  }
+  Ok(FixedArray::from_array(values))
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_int64(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Int64],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.i64v = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_int64(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Int64], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Int64] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.i64v } else { 0L })
+  }
+  Ok(FixedArray::from_array(values))
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_uint32(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : FixedArray[UInt],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.u32v = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_uint32(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[UInt], @types.Status] {
+  let state = state_of(self)
+  let values : Array[UInt] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.u32v } else { 0 })
+  }
+  Ok(FixedArray::from_array(values))
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_uint64(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : FixedArray[UInt64],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.u64v = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_uint64(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[UInt64], @types.Status] {
+  let state = state_of(self)
+  let values : Array[UInt64] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.u64v } else { 0UL })
+  }
+  Ok(FixedArray::from_array(values))
+}
+
+///|
+pub fn ScheduledExecutionInstance::set_float32(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+  values : FixedArray[Float],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference == 1 && index < values.length() {
+      state.f32v = values[index]
+    }
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ScheduledExecutionInstance::get_float32(
+  self : ScheduledExecutionInstance,
+  value_references : Array[UInt],
+) -> Result[FixedArray[Float], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Float] = []
+  for reference in value_references {
+    values.push(if reference == 1 { state.f32v } else { 0.0 })
   }
   Ok(FixedArray::from_array(values))
 }
