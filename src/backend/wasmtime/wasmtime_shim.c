@@ -161,6 +161,29 @@ static void mw_set_errorf(const char *prefix, const char *detail) {
            detail == NULL ? "" : detail);
 }
 
+/* Real wasmtime entry point, kept behind the guard below so every component
+ * call can be inspected first. */
+static mw_error (*mw_real_func_call)(const mw_func *, mw_context,
+                                     const mw_val *, size_t, mw_val *, size_t);
+/* Set when the guard refuses a call, so mw_take_error reports a failure
+ * instead of reading a result that was never written. */
+static int mw_call_guard_failed;
+
+/* A method discovery never resolved has a zeroed mw_func. Calling it traps
+ * inside wasmtime with "object used with the wrong store", which is both
+ * misleading and unrecoverable, so refuse it here. */
+static mw_error mw_func_call_guarded(const mw_func *func, mw_context context,
+                                     const mw_val *args, size_t nargs,
+                                     mw_val *results, size_t nresults) {
+  if (func == NULL || func->private3 == NULL) {
+    mw_set_error("component does not export this method; the driver and the "
+                 "component disagree about the interface");
+    mw_call_guard_failed = 1;
+    return NULL;
+  }
+  return mw_real_func_call(func, context, args, nargs, results, nresults);
+}
+
 static char *mw_copy_bytes(moonbit_bytes_t bytes) {
   int32_t len = Moonbit_array_length(bytes);
   char *copy = (char *)malloc((size_t)len + 1);
@@ -298,11 +321,17 @@ static mw_api *mw_api_load(void) {
   MW_LOAD(resource_delete, "wasmtime_component_resource_any_delete")
   MW_LOAD(resource_drop, "wasmtime_component_resource_any_drop")
 #undef MW_LOAD
+  mw_real_func_call = api.func_call;
+  api.func_call = mw_func_call_guarded;
   state = 1;
   return &api;
 }
 
 static int32_t mw_take_error(mw_api *api, mw_error error, const char *prefix) {
+  if (mw_call_guard_failed) {
+    mw_call_guard_failed = 0;
+    return -1;
+  }
   if (error == NULL) {
     return 0;
   }
