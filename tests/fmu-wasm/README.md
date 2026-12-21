@@ -106,8 +106,8 @@ FMU 的字节数与 sha256。MoonBit 侧的 `tests/integration/export_fmu_wbtest
 ## 4. 边界
 
 - 宿主覆盖 Node(jco 转译)与 Chromium 内核浏览器(F-06);Firefox 提供手工步骤;
-  LS-WASM 规范的完整 world(CS/ME/SE 全量接口)未实现——这里只是
-  `get-version` + Adder 的最小面。
+  LS-WASM 的完整 world(CS/ME/SE 全量接口)未实现——三份 WIT fixture 各自只声明
+  驱动实际使用的那部分方法,`types` 与 `callbacks` 也还没有抽成共享文件。
 - `result<_, string>` 在 jco 的 JS 里映射为"成功返回 undefined、失败抛
   Error(message)",宿主测试按该约定断言。
 - 打包脚本写的是 STORE 条目,没有压缩;MoonFMI 的 reader 两者都收。

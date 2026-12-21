@@ -152,6 +152,7 @@ interface co-simulation {
     get-float32: func(value-references: list<value-reference>) -> result<list<f32>, status>;
 
     set-int8: func(value-references: list<value-reference>, values: list<s8>) -> status;
+
     get-int8: func(value-references: list<value-reference>) -> result<list<s8>, status>;
     set-int16: func(value-references: list<value-reference>, values: list<s16>) -> status;
     get-int16: func(value-references: list<value-reference>) -> result<list<s16>, status>;
