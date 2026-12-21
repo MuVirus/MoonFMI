@@ -1,0 +1,78 @@
+package fmi:fmi3@3.0.0;
+
+// Co-simulation interface, verbatim from the official component dump.
+// Signature drift here is what broke `instantiate-co-simulation` once
+// (missing `required-intermediate-variables`), so keep it byte-faithful.
+
+
+interface co-simulation {
+  use types.{value-reference, status, fmu-state, interval-qualifier, interval-fraction, variable-dependency, discrete-states-info};
+
+  record do-step-result {
+    last-successful-time: f64,
+    event-handling-needed: bool,
+    terminate-simulation: bool,
+    early-return: bool,
+  }
+
+  resource co-simulation-instance {
+    instantiate-co-simulation: static func(instance-name: string, instantiation-token: string, resource-path: string, visible: bool, logging-on: bool, event-mode-used: bool, early-return-allowed: bool, required-intermediate-variables: list<value-reference>) -> option<co-simulation-instance>;
+    set-debug-logging: func(logging-on: bool, categories: list<string>) -> status;
+    enter-initialization-mode: func(tolerance: option<f64>, start-time: f64, stop-time: option<f64>) -> status;
+    exit-initialization-mode: func() -> status;
+    enter-event-mode: func() -> status;
+    update-discrete-states: func() -> result<discrete-states-info, status>;
+    terminate: func() -> status;
+    reset: func() -> status;
+    enter-configuration-mode: func() -> status;
+    exit-configuration-mode: func() -> status;
+    get-float32: func(value-references: list<value-reference>) -> result<list<f32>, status>;
+    get-float64: func(value-references: list<value-reference>) -> result<list<f64>, status>;
+    get-int8: func(value-references: list<value-reference>) -> result<list<s8>, status>;
+    get-int16: func(value-references: list<value-reference>) -> result<list<s16>, status>;
+    get-int32: func(value-references: list<value-reference>) -> result<list<s32>, status>;
+    get-int64: func(value-references: list<value-reference>) -> result<list<s64>, status>;
+    get-uint8: func(value-references: list<value-reference>) -> result<list<u8>, status>;
+    get-uint16: func(value-references: list<value-reference>) -> result<list<u16>, status>;
+    get-uint32: func(value-references: list<value-reference>) -> result<list<u32>, status>;
+    get-uint64: func(value-references: list<value-reference>) -> result<list<u64>, status>;
+    get-boolean: func(value-references: list<value-reference>) -> result<list<bool>, status>;
+    get-string: func(value-references: list<value-reference>) -> result<list<string>, status>;
+    get-binary: func(value-references: list<value-reference>) -> result<list<list<u8>>, status>;
+    get-clock: func(value-references: list<value-reference>) -> result<list<bool>, status>;
+    set-float32: func(value-references: list<value-reference>, values: list<f32>) -> status;
+    set-float64: func(value-references: list<value-reference>, values: list<f64>) -> status;
+    set-int8: func(value-references: list<value-reference>, values: list<s8>) -> status;
+    set-int16: func(value-references: list<value-reference>, values: list<s16>) -> status;
+    set-int32: func(value-references: list<value-reference>, values: list<s32>) -> status;
+    set-int64: func(value-references: list<value-reference>, values: list<s64>) -> status;
+    set-uint8: func(value-references: list<value-reference>, values: list<u8>) -> status;
+    set-uint16: func(value-references: list<value-reference>, values: list<u16>) -> status;
+    set-uint32: func(value-references: list<value-reference>, values: list<u32>) -> status;
+    set-uint64: func(value-references: list<value-reference>, values: list<u64>) -> status;
+    set-boolean: func(value-references: list<value-reference>, values: list<bool>) -> status;
+    set-string: func(value-references: list<value-reference>, values: list<string>) -> status;
+    set-binary: func(value-references: list<value-reference>, values: list<list<u8>>) -> status;
+    set-clock: func(value-references: list<value-reference>, values: list<bool>) -> status;
+    get-number-of-variable-dependencies: func(vr: value-reference) -> result<u64, status>;
+    get-variable-dependencies: func(dependent: value-reference) -> result<list<variable-dependency>, status>;
+    get-fmu-state: func() -> result<fmu-state, status>;
+    set-fmu-state: func(state: fmu-state) -> status;
+    get-directional-derivative: func(unknowns: list<value-reference>, knowns: list<value-reference>, seed: list<f64>) -> result<list<f64>, status>;
+    get-adjoint-derivative: func(unknowns: list<value-reference>, knowns: list<value-reference>, seed: list<f64>) -> result<list<f64>, status>;
+    get-interval-decimal: func(value-references: list<value-reference>) -> result<list<tuple<f64, interval-qualifier>>, status>;
+    get-interval-fraction: func(value-references: list<value-reference>) -> result<list<tuple<interval-fraction, interval-qualifier>>, status>;
+    get-shift-decimal: func(value-references: list<value-reference>) -> result<list<f64>, status>;
+    get-shift-fraction: func(value-references: list<value-reference>) -> result<list<interval-fraction>, status>;
+    set-interval-decimal: func(value-references: list<value-reference>, intervals: list<f64>) -> status;
+    set-interval-fraction: func(value-references: list<value-reference>, intervals: list<interval-fraction>) -> status;
+    set-shift-decimal: func(value-references: list<value-reference>, shifts: list<f64>) -> status;
+    set-shift-fraction: func(value-references: list<value-reference>, shifts: list<interval-fraction>) -> status;
+    evaluate-discrete-states: func() -> status;
+    set-input-derivatives: func(requests: list<tuple<value-reference, u32>>, values: list<f64>) -> status;
+    get-output-derivatives: func(requests: list<tuple<value-reference, u32>>) -> result<list<f64>, status>;
+    do-step: func(current-communication-point: f64, communication-step-size: f64, no-set-fmu-state-prior-to-current-point: bool) -> result<do-step-result, status>;
+    enter-step-mode: func() -> status;
+  }
+}
+

@@ -66,7 +66,10 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, clockv: false, intervalv: 0.25, shift_counter: 0UL, interval_counter: 0UL, interval_resolution: 1UL, last_derivative: 0.0, shift_resolution: 1UL, shiftv: 0.0, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL })
   if logging_on {
     @callbacks.log_message(
-      instance_name, 1, "logEvents", "LS-WASM Adder: instantiated",
+      instance_name,
+      @types.Status::OK,
+      "logEvents",
+      "LS-WASM Adder: instantiated",
     )
   }
   Some(CoSimulationInstance::new(rep))
@@ -138,7 +141,7 @@ pub fn CoSimulationInstance::do_step(
   current_communication_point : Double,
   communication_step_size : Double,
   no_set_fmu_state_prior_to_current_point : Bool,
-) -> Result[Double, @types.Status] {
+) -> Result[DoStepResult, @types.Status] {
   ignore(no_set_fmu_state_prior_to_current_point)
   let state = state_of(self)
   if state.terminated {
@@ -149,8 +152,13 @@ pub fn CoSimulationInstance::do_step(
   @callbacks.lock_preemption()
   let _ = @iuc.intermediate_update(state.time, false, true, true, true)
   @callbacks.unlock_preemption()
-  @callbacks.clock_update()
-  Ok(state.time)
+  @callbacks.clock_update(0)
+  Ok({
+    last_successful_time: state.time,
+    event_handling_needed: false,
+    terminate_simulation: false,
+    early_return: false,
+  })
 }
 
 ///|

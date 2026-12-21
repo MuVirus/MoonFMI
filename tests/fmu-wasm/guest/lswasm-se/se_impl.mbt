@@ -51,7 +51,10 @@ pub fn ScheduledExecutionInstance::instantiate_scheduled_execution(
   states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, stringv: "", binaryv: [], i8v: 0, i16v: 0, u8v: 0, u16v: 0, i32v: 0, i64v: 0L, u32v: 0, u64v: 0UL, f32v: 0.0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
   if logging_on {
     @callbacks.log_message(
-      instance_name, 1, "logEvents", "LS-WASM Counter SE: instantiated",
+      instance_name,
+      @types.Status::OK,
+      "logEvents",
+      "LS-WASM Counter SE: instantiated",
     )
   }
   Some(ScheduledExecutionInstance::new(rep))
@@ -147,7 +150,7 @@ pub fn ScheduledExecutionInstance::activate_model_partition(
   state.y = state.y + 1.0
   state.interval_pending = true
   @callbacks.unlock_preemption()
-  @callbacks.clock_update()
+  @callbacks.clock_update(0)
   @types.Status::OK
 }
 
@@ -328,7 +331,7 @@ pub fn ScheduledExecutionInstance::set_shift_fraction(
   let state = state_of(self)
   for index, reference in value_references {
     if reference == 0 && index < shifts.length() {
-      state.shift = shifts[index].value.to_double() / shifts[index].resolution.to_double()
+      state.shift = shifts[index].counter.to_double() / shifts[index].resolution.to_double()
       state.shift_counter = state.shift_counter + 1
     }
   }
@@ -346,11 +349,11 @@ pub fn ScheduledExecutionInstance::get_shift_fraction(
     values.push(
       if reference == 0 {
         {
-          value: (state.shift * 1000.0).to_int().reinterpret_as_uint(),
-          resolution: 1000,
+          counter: (state.shift * 1000.0).to_int64().reinterpret_as_uint64(),
+          resolution: 1000UL,
         }
       } else {
-        { value: 0, resolution: 1 }
+        { counter: 0UL, resolution: 1UL }
       },
     )
   }
@@ -366,7 +369,7 @@ pub fn ScheduledExecutionInstance::set_interval_fraction(
   let state = state_of(self)
   for index, reference in value_references {
     if reference == 0 && index < intervals.length() {
-      state.interval = intervals[index].value.to_double() /
+      state.interval = intervals[index].counter.to_double() /
         intervals[index].resolution.to_double()
       state.interval_counter = state.interval_counter + 1
       state.interval_pending = true
@@ -394,11 +397,11 @@ pub fn ScheduledExecutionInstance::get_interval_fraction(
     values.push(
       if reference == 0 {
         (
-          { value: (state.interval * 1000.0).to_int().reinterpret_as_uint(), resolution: 1000 },
+          { counter: (state.interval * 1000.0).to_int64().reinterpret_as_uint64(), resolution: 1000UL },
           qualifier,
         )
       } else {
-        ({ value: 0, resolution: 1 }, @types.IntervalQualifier::INTERVAL_NOT_YET_KNOWN)
+        ({ counter: 0UL, resolution: 1UL }, @types.IntervalQualifier::INTERVAL_NOT_YET_KNOWN)
       },
     )
   }

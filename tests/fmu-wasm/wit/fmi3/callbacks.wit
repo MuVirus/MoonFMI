@@ -1,0 +1,29 @@
+package fmi:fmi3@3.0.0;
+
+// Host callbacks and the common interface, shared by the CS/ME/SE fixtures.
+//
+// `log-message` and `intermediate-update` come from the official component
+// dump; `clock-update`, `lock-preemption` and `unlock-preemption` are the
+// scheduled-execution callbacks our SE fixture drives, which the official
+// co-simulation component never imports.
+
+
+interface callbacks {
+  use types.{status, value-reference};
+
+  log-message: func(instance-name: string, status: status, category: string, message: string);
+
+  clock-update: func(clock-reference: value-reference);
+
+  lock-preemption: func();
+
+  unlock-preemption: func();
+}
+
+interface intermediate-update-callbacks {
+  intermediate-update: func(intermediate-update-time: f64, intermediate-variable-set-requested: bool, intermediate-variable-get-allowed: bool, intermediate-step-finished: bool, can-return-early: bool) -> tuple<bool, f64>;
+}
+
+interface common {
+  get-version: func() -> string;
+}

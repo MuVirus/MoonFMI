@@ -1,0 +1,62 @@
+package fmi:fmi3@3.0.0;
+
+// Shared LS-WASM types, taken verbatim from the `fmi:fmi3/types` interface
+// embedded in the official Reference-FMUs wasm component
+// (`wasm-tools component wit`). Regenerate with:
+//
+//   wasm-tools component wit <Feedthrough.wasm> --out-dir <dir>
+//
+// and diff `deps/fmi3.wit` against this file. Our own components must not
+// invent fields here: a drifted `interval-fraction` or `discrete-states-info`
+// silently changes the canonical ABI and only fails at run time.
+
+
+interface types {
+  enum status {
+    ok,
+    warning,
+    discard,
+    error,
+    fatal,
+  }
+
+  type value-reference = u32;
+
+  type fmu-state = list<u8>;
+
+  enum interval-qualifier {
+    interval-not-yet-known,
+    interval-unchanged,
+    interval-changed,
+  }
+
+  record interval-fraction {
+    counter: u64,
+    resolution: u64,
+  }
+
+  enum dependency-kind {
+    dependent,
+    constant,
+    fixed,
+    tunable,
+    discrete,
+  }
+
+  record variable-dependency {
+    dependent-value-reference: value-reference,
+    element-index-of-dependent: u32,
+    independent-value-reference: value-reference,
+    element-index-of-independent: u32,
+    kind: dependency-kind,
+  }
+
+  record discrete-states-info {
+    new-discrete-states-needed: bool,
+    terminate-simulation: bool,
+    nominals-of-continuous-states-changed: bool,
+    values-of-continuous-states-changed: bool,
+    next-event-time-defined: bool,
+    next-event-time: f64,
+  }
+}

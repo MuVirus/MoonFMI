@@ -102,7 +102,8 @@ const spikes = [
 
 const LSWASM_SPIKE = {
   name: 'lswasm',
-  wit: 'wit/lswasm.wit',
+  witDir: 'wit/fmi3',
+  world: 'co-simulation-fmu',
   guest: [
     {
       from: 'guest/lswasm/common_impl.mbt',
@@ -135,7 +136,8 @@ const LSWASM_SPIKE = {
 
 const LSWASM_ME_SPIKE = {
   name: 'lswasm-me',
-  wit: 'wit/lswasm-me.wit',
+  witDir: 'wit/fmi3',
+  world: 'model-exchange-fmu',
   guest: [
     {
       from: 'guest/lswasm/common_impl.mbt',
@@ -164,7 +166,8 @@ const LSWASM_ME_SPIKE = {
 
 const LSWASM_SE_SPIKE = {
   name: 'lswasm-se',
-  wit: 'wit/lswasm-se.wit',
+  witDir: 'wit/fmi3',
+  world: 'scheduled-execution-fmu',
   guest: [
     {
       from: 'guest/lswasm/common_impl.mbt',
@@ -292,10 +295,10 @@ function buildOne(spike) {
   const work = join(buildRoot, spike.name);
   rmSync(work, { recursive: true, force: true });
   mkdirSync(join(work, 'wit'), { recursive: true });
-  cpSync(join(here, spike.wit), join(work, 'wit', 'world.wit'));
+  cpSync(join(here, spike.witDir), join(work, 'wit'), { recursive: true });
 
   log(`--- ${spike.name}: wit-bindgen ---`);
-  run(requireTool('wit-bindgen'), ['moonbit', join(work, 'wit'), '--out-dir', work, '--derive-debug'], {
+  run(requireTool('wit-bindgen'), ['moonbit', join(work, 'wit'), '--out-dir', work, '--derive-debug', '--world', spike.world], {
     cwd: work,
   });
 
@@ -338,6 +341,8 @@ function buildOne(spike) {
     core,
     '--encoding',
     'utf16',
+    '--world',
+    spike.world,
     '-o',
     embedded,
   ]);
@@ -379,7 +384,7 @@ function transpile(built) {
 }
 
 // ---------------------------------------------------------------------------
-// Minimal deterministic ZIP writer (STORE method) for the F-07 packaging —
+// Minimal deterministic ZIP writer (STORE method) for the F-07 packaging 闂?
 // the FMU layout is validated by MoonFMI's own reader, which accepts stored
 // entries.
 // ---------------------------------------------------------------------------

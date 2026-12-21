@@ -119,3 +119,23 @@ FMU 的字节数与 sha256。MoonBit 侧的 `tests/integration/export_fmu_wbtest
 - P0 探针与工具链:[`../spikes/wasm-component/README.md`](../spikes/wasm-component/README.md)
 - 设计:[`../../docs/design/wasm-strategy.md`](../../docs/design/wasm-strategy.md)
 - 研究:[`../../docs/research/wasm-fmi.md`](../../docs/research/wasm-fmi.md)
+## 6. 共享 WIT 与官方基线
+
+`wit/fmi3/` 是一份包（`fmi:fmi3@3.0.0`），按接口拆文件：
+
+| 文件 | 内容 |
+| --- | --- |
+| `types.wit` | `status`、`interval-fraction`、`variable-dependency`、`discrete-states-info` 等共享记录 |
+| `callbacks.wit` | `callbacks`（含 SE 的 clock/lock/unlock）、`intermediate-update-callbacks`、`common` |
+| `co-simulation.wit` | 与官方参考组件逐字一致 |
+| `model-exchange.wit` / `scheduled-execution.wit` | 驱动实际调用的方法子集 |
+| `world-cs.wit` / `world-me.wit` / `world-se.wit` | 三个 build 目标各自选用的 world |
+
+`co-simulation.wit` 与 `types.wit` 的权威来源是官方组件本身：
+
+```bash
+wasm-tools component wit <Feedthrough.wasm> --out-dir /tmp/official-wit
+diff /tmp/official-wit/deps/fmi3.wit tests/fmu-wasm/wit/fmi3/types.wit
+```
+
+`run.mjs` 会把整个目录复制进构建沙箱，再用 `--world` 选定目标 world，因此三个组件共享同一份类型定义。

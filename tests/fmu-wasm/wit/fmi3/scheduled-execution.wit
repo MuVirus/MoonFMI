@@ -1,78 +1,12 @@
-// LS-WASM scheduled-execution subset used by the host-driver tests.
-//
-// Trimmed from modelica/fmi-ls-wasm @ 7ee00c5e00 (package fmi:fmi3@3.0.0).
-
 package fmi:fmi3@3.0.0;
 
-interface types {
-  type value-reference = u32;
+// Scheduled-execution interface. Shares types.wit with CS and ME; the
+// fractional interval therefore uses the official `counter`/`resolution`
+// pair (u64), not the older local `value`/`resolution` shape.
 
-  enum status {
-    ok,
-    warning,
-    discard,
-    error,
-    fatal,
-  }
-
-  enum dependency-kind {
-    dependent,
-    constant,
-    fixed,
-    tunable,
-    discrete,
-  }
-
-  record variable-dependency {
-    dependent-value-reference: value-reference,
-    element-index-of-dependent: u32,
-    independent-value-reference: value-reference,
-    element-index-of-independent: u32,
-    kind: dependency-kind,
-  }
-
-  record interval-fraction {
-    value: u32,
-    resolution: u32,
-  }
-
-  record discrete-states-info {
-    new-discrete-states-needed: bool,
-    terminate-simulation: bool,
-    nominals-of-continuous-states-changed: bool,
-    values-of-continuous-states-changed: bool,
-    next-event-time-defined: bool,
-    next-event-time: f64,
-  }
-
-  enum interval-qualifier {
-    interval-not-yet-known,
-    interval-unchanged,
-    interval-changed,
-  }
-}
-
-interface common {
-  get-version: func() -> string;
-}
-
-interface callbacks {
-  log-message: func(
-    instance-name: string,
-    status: u32,
-    category: string,
-    message: string,
-  );
-
-  clock-update: func();
-
-  lock-preemption: func();
-
-  unlock-preemption: func();
-}
 
 interface scheduled-execution {
-  use types.{value-reference, status, interval-qualifier, interval-fraction, discrete-states-info, variable-dependency, dependency-kind};
+  use types.{value-reference, status, discrete-states-info, interval-qualifier, interval-fraction, variable-dependency, dependency-kind};
 
   resource scheduled-execution-instance {
     instantiate-scheduled-execution: static func(
@@ -214,8 +148,3 @@ interface scheduled-execution {
   }
 }
 
-world scheduled-execution-fmu {
-  import callbacks;
-  export common;
-  export scheduled-execution;
-}

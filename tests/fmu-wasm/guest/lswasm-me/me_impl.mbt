@@ -51,7 +51,10 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0, shiftv: 0.0, intervalv: 0.25, shift_counter: 0UL, shift_resolution: 1UL, interval_counter: 0UL, interval_resolution: 1UL })
   if logging_on {
     @callbacks.log_message(
-      instance_name, 1, "logEvents", "LS-WASM Dahlquist ME: instantiated",
+      instance_name,
+      @types.Status::OK,
+      "logEvents",
+      "LS-WASM Dahlquist ME: instantiated",
     )
   }
   Some(ModelExchangeInstance::new(rep))
@@ -169,7 +172,7 @@ pub fn ModelExchangeInstance::completed_integrator_step(
   ignore(no_set_fmu_state_prior_to_current_point)
   @callbacks.lock_preemption()
   @callbacks.unlock_preemption()
-  @callbacks.clock_update()
+  @callbacks.clock_update(0)
   Ok({ enter_event_mode: false, terminate_simulation: false })
 }
 

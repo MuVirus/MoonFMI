@@ -1,0 +1,8 @@
+package fmi:fmi3@3.0.0;
+
+// World built by `node tests/fmu-wasm/run.mjs build-lswasm-me`.
+world model-exchange-fmu {
+  import callbacks;
+  export common;
+  export model-exchange;
+}
