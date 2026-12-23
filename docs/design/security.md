@@ -71,7 +71,7 @@ WASM 组件只能访问宿主显式提供的 imports，文件访问由 WASI 能�
 
 R1 是本质风险：native 加载 FMU 等于执行宿主任意代码；文档已声明，长期方向是 WASM 后端。R2 已由归档哈希校验缓解。R3 是 XML 与 ZIP 上限仍是配置常量，未做表压差分，极端输入下的内存峰值由风险登记跟踪。
 
-R4 是 WASM 后端尚未覆盖 LS-WASM 全量 world，互通性有限。R5 已由导出到重解析的差分 fuzz 缓解，check-clean IR 必须重解析通过。R6 是 `serialize_fmu_state` 的尺寸探测依赖 FMU 行为，跨更多 FMU 验证仍待扩展。R7 已把临时目录命名改为平台熵源，不再用可预测的墙钟时间。
+R4 是 WASM 后端尚未在第三方 ME/SE 组件上验证，跨实现互通有限。R5 已由导出到重解析的差分 fuzz 缓解，check-clean IR 必须重解析通过。R6 是 `serialize_fmu_state` 的尺寸探测依赖 FMU 行为，跨更多 FMU 验证仍待扩展。R7 已把临时目录命名改为平台熵源，不再用可预测的墙钟时间。
 
 R6 的策略差异不属于安全漏洞，但与跨实现行为有关，见 [`compatibility.md`](compatibility.md)。剩余风险的完整登记与优先级见 [`../roadmap/risks.md`](../roadmap/risks.md)。
 

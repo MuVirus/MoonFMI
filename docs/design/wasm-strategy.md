@@ -25,7 +25,7 @@ sequenceDiagram
 
 ## 结论
 
-先做宿主再做 guest：如果 MoonBit 作为宿主更容易，可以先跑通 wasmtime 加载第三方 component，再反推导出 guest 需求。首期只承诺 CS/ME；SE 依赖线程与抢占模型，后置。工具链风险隔离在 `backend/wasm` 一个包，导出侧的 WIT 生成留在 `export`。
+先做宿主再做 guest：如果 MoonBit 作为宿主更容易，可以先跑通 wasmtime 加载第三方 component，再反推导出 guest 需求。宿主实现覆盖 CS、ME 与 SE：SE 由宿主按时钟调度驱动，不依赖 guest 线程或抢占模型。工具链风险隔离在 `backend/wasm` 一个包，导出侧的 WIT 生成留在 `export`。
 
 ## 产物与工具链
 
@@ -72,9 +72,9 @@ FMI 3 的基础类型映射到 WIT 的定宽整数与浮点，`fmi3String` 映�
 
 ## 宿主实现
 
-native 宿主走 wasmtime component API，注册回调 host function，处理资源生命周期，把 trap 转成 `FmiError`，并限制内存与执行时间。当前实现见 [`src/backend/wasmtime/`](../../src/backend/wasmtime/wasmtime.mbt)：运行时解析 wasmtime（`MOONFMI_WASMTIME_DLL`），驱动 LS-WASM 的 CS、ME 与 SE 子集（common / co-simulation / model-exchange / scheduled-execution / callbacks），并通过 `WasmCsInstance`、`WasmMeInstance`、`WasmSeInstance` 接入主算法与 `simulate --backend wasm`；三个接口都支持 `get/set-fmu-state`，可作回滚点；缺运行时时按加载失败退出 1。浏览器宿主走 `jco` 转译成 JS 加 core wasm，配合 WASI shim；纯浏览器没有文件系统，`resourcePath` 按规范传空，`resources/` 由预打开目录或虚拟文件系统提供。
+native 宿主走 wasmtime component API，注册回调 host function，处理资源生命周期，把 trap 转成 `FmiError`，并限制内存与执行时间。当前实现见 [`src/backend/wasmtime/`](../../src/backend/wasmtime/wasmtime.mbt)：运行时解析 wasmtime（`MOONFMI_WASMTIME_DLL`），驱动 LS-WASM 的 CS、ME 与 SE 三个接口（common / co-simulation / model-exchange / scheduled-execution / callbacks），变量与时钟通道按 WIT 的 `list<>` 形状同时提供单值与批量接口，并通过 `WasmCsInstance`、`WasmMeInstance`、`WasmSeInstance` 接入主算法与 `simulate --backend wasm`；三个接口都支持 `get/set-fmu-state`，可作回滚点；缺运行时时按加载失败退出 1。浏览器宿主走 `jco` 转译成 JS 加 core wasm，配合 WASI shim；纯浏览器没有文件系统，`resourcePath` 按规范传空，`resources/` 由预打开目录或虚拟文件系统提供。
 
-SE 驱动的时钟、类型通道、依赖与导数查询沿用与 ME 相同的通用 helper（`mw_g_val_list`、`mw_g_str`、`mw_g_int`），只是 handle 类型不同，所以新增一个方法的成本是「字段 + discovery 查找 + 薄包装」。shim 没有 out-parameter 约定，读操作的结果暂存在 handle 的 `last_*` 槽位，MoonBit 侧用访问器取回。
+CS、ME、SE 三个驱动共用同一组 C helper：单值通道走 `mw_g_val_list`、`mw_g_str`、`mw_g_int`，列表形状的通道与导数走 `mw_g_batch_set`、`mw_g_batch_read`、`mw_g_derivative`，时钟小数与分数另有 `mw_g_decimal_batch_read` 与 `mw_g_fraction_batch_set/read`，调试日志分类走 `mw_g_debug_logging`；差异只在 handle 类型与 discovery 字段名。读操作要么写进调用方缓冲区，要么暂存在 handle 的 `last_*` 槽位。
 
 大数组避免频繁跨边界复制，重计算放进 Web Worker，不支持同步阻塞文件 I/O。`sim` 只依赖 `fmi` 的 `Instance`，因此 native CS 主算法可直接驱动 wasm CS 实例，结果记录、输入源与事件循环无需重写。
 

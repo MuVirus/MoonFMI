@@ -412,7 +412,7 @@ LS-WASM 要求 `wasm32-wasip2` **component**。MoonBit 的直接产物是 core m
 | 调试困难 | 开发效率低 | 保留 native 路径；用 WAT/日志；分阶段 POC |
 | 二进制体积大 | 加载慢 | 裁剪运行时；`wasm-opt -Oz`；按需分包 |
 | `fmi3Boolean` 文档矛盾 | ABI 错误 | 以头文件为准；测试覆盖 |
-| 线程/SE 不支持 | SE 不可用 | 首期只做 CS/ME；SE 后置 |
+| guest 线程/抢占不可用 | SE 若依赖线程则不可用 | 后续结论：SE 由宿主按时钟调度驱动，无需 guest 线程；已实现，见 [`../design/master-algorithm.md`](../design/master-algorithm.md) |
 
 ---
 

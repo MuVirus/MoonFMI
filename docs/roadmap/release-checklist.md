@@ -57,5 +57,5 @@ jco)见 `tests/fmu-wasm/README.md` §1 与 `research/moonbit-ecosystem.md` §13.
 
 ## 5. 已知限制披露
 
-- [ ] 发布说明包含「非通用求解器」「单 FMU」「SE 未实现」「wasm 实验性」四条
+- [ ] 发布说明包含「非通用求解器」「单 FMU」「SE 无实时保证」「wasm 实验性」四条
 - [ ] `docs/roadmap/risks.md` 无未披露的高危项;`docs/reports/security-review.md` 残余风险已同步

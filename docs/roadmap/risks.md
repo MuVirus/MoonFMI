@@ -105,8 +105,8 @@
 | 可能性 | 高 |
 | 影响 | 中–高：WASM 返工 |
 | 触发 | WIT world 改名；manifest 变更；`wit-bindgen` 无 MoonBit 后端；canonical ABI 不支持 resource |
-| 现状 | 早期验证：`wit-bindgen 0.63.0` 的 MoonBit 后端可用；G1（最小组件）、G2（resource drop）、G3（string/list/record）已通过；G4–G7 与 LS-WASM 草案 world 尚未验证 |
-| 缓解 | 隔离 `backend/wasm`；固定草案 commit/工具版本；可行性门槛 G1–G7；G4 通过前不承诺 LS-WASM 兼容 |
+| 现状 | 早期验证：`wit-bindgen 0.63.0` 的 MoonBit 后端可用；G1–G6 已通过（最小组件、resource drop、string/list/record、CS 全生命周期、Chromium 自动化、回调），G7 只有调用开销初测；LS-WASM 草案 world 按 `7ee00c5` 固定，CS/ME/SE 三个接口的 WIT 函数全部接通，但第三方 ME/SE 组件仍未接入 |
+| 缓解 | 隔离 `backend/wasm`；固定草案 commit/工具版本；LS-WASM 保持实验性承诺，直到第三方 ME/SE 组件互通验证完成 |
 | 应急 | WASM 保持实验性；先做自定义 core wasm 试验；不阻塞本机版本 |
 | 关联 | [`../design/wasm-strategy.md`](../design/wasm-strategy.md)、[`../../tests/spikes/wasm-component/README.md`](../../tests/spikes/wasm-component/README.md) |
 
@@ -183,10 +183,10 @@
 | 项目 | 内容 |
 | --- | --- |
 | 可能性 | 高 |
-| 影响 | 中：SE 延期 |
+| 影响 | 中：调度语义偏差 |
 | 触发 | 多速率/触发时钟；线程/抢占；调度顺序 |
-| 缓解 | 首版只做研究/固定周期；SE 后置 |
-| 应急 | 不承诺 SE；只支持单速率最小模型 |
+| 缓解 | 已交付区间、触发与倒计时时钟及优先级排序，见 [`../design/master-algorithm.md`](../design/master-algorithm.md)；不实现 guest 线程或抢占，SE 组件按宿主调度执行 |
+| 应急 | 时钟触发由宿主策略驱动，CLI 不暴露脚本化触发 |
 | 关联 | [`../design/master-algorithm.md`](../design/master-algorithm.md) |
 
 ### R-15 · 事件震荡/零步长/死循环

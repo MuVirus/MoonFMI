@@ -61,9 +61,9 @@ FMPy 对照中的跳过不等于 MoonFMI 不支持该模型：有的是比较脚
 
 ## LS-WASM 差异
 
-WASM 路径只承诺 CS/ME，SE 依赖线程与抢占模型，后置。WASM FMU 仍是 FMI 3 FMU，必须同时具备 component、manifest 与一致的模型描述；只有 wasm 没有 manifest 的包被拒绝。一个 FMU 可以同时含 native 与 wasm 二进制，导入器按配置选择，自动选择时优先 native。
+WASM 路径覆盖 CS、ME 与 SE 三个接口：SE 由宿主按时钟调度驱动，不依赖 guest 线程或抢占模型。WASM FMU 仍是 FMI 3 FMU，必须同时具备 component、manifest 与一致的模型描述；只有 wasm 没有 manifest 的包被拒绝。一个 FMU 可以同时含 native 与 wasm 二进制，导入器按配置选择，自动选择时优先 native。
 
-LS-WASM 尚未覆盖全量 world，因此与规范 FMU 的互通性有限；这是已声明的实验边界，不是静默差异。world、资源与回调和映射见 [`wasm-strategy.md`](wasm-strategy.md)，manifest 校验在 [`src/fmi/wasm_manifest.mbt`](../../src/fmi/wasm_manifest.mbt)。
+LS-WASM 的 co-simulation、model-exchange、scheduled-execution 与 common/callbacks 接口已全部接通，但语料里只有第三方 CS 组件；ME 与 SE 只在仓库内自建 guest 上验证，因此跨实现互通仍是实验边界，不是静默差异。world、资源与回调和映射见 [`wasm-strategy.md`](wasm-strategy.md)，manifest 校验在 [`src/fmi/wasm_manifest.mbt`](../../src/fmi/wasm_manifest.mbt)。
 
 ## OMSimulator 与 OpenModelica
 
