@@ -73,6 +73,20 @@ impl @fmi.CsInstance for WasmCsInstance with fn write_real(
 }
 
 ///|
+impl @fmi.CsInstance for WasmCsInstance with fn read_real_values(
+  self,
+  value_reference,
+  n_values,
+) -> Array[Double] raise @fmi.SimulationError {
+  if n_values <= 0 {
+    return []
+  }
+  self.component.get_float64_values([value_reference], n_values=Some(n_values)) catch {
+    error => raise WasmCsInstance::sim_error("get-float64", error)
+  }
+}
+
+///|
 impl @fmi.CsInstance for WasmCsInstance with fn read_integer(
   self,
   value_reference,
@@ -207,4 +221,13 @@ impl @fmi.CsInstance for WasmCsInstance with fn finish(self) raise @fmi.Simulati
 /// Upcast for callers that only need the trait object.
 pub fn WasmCsInstance::as_cs(self : WasmCsInstance) -> &@fmi.CsInstance {
   self
+}
+
+///|
+/// The full co-simulation driver behind this adapter: typed batch channels,
+/// clock activation, event/configuration modes, FMU state, dependency and
+/// derivative queries. The instance owns the lifecycle, so drive the
+/// component through this handle and let `finish`/`close` run on the instance.
+pub fn WasmCsInstance::component(self : WasmCsInstance) -> WasmComponent {
+  self.component
 }

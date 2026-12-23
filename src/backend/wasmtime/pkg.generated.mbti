@@ -19,10 +19,12 @@ pub struct WasmComponent {
   mut closed : Bool
 }
 pub fn WasmComponent::adjoint_derivative(Self, Double) -> Double
+pub fn WasmComponent::adjoint_derivative_values(Self, Array[UInt32], Array[UInt32], Array[Double]) -> Array[Double] raise WasmtimeError
 pub fn WasmComponent::callback_counts(Self) -> (Int32, Int32, Int32)
 pub fn WasmComponent::close(Self) -> Unit
 pub fn WasmComponent::dependency_count(Self, UInt32) -> UInt64
 pub fn WasmComponent::directional_derivative(Self, Double) -> Double
+pub fn WasmComponent::directional_derivative_values(Self, Array[UInt32], Array[UInt32], Array[Double]) -> Array[Double] raise WasmtimeError
 pub fn WasmComponent::do_step(Self, Double, Double) -> Unit raise WasmtimeError
 pub fn WasmComponent::enter_configuration(Self) -> Unit raise WasmtimeError
 pub fn WasmComponent::enter_event_mode(Self) -> Unit raise WasmtimeError
@@ -33,49 +35,85 @@ pub fn WasmComponent::exit_configuration(Self) -> Unit raise WasmtimeError
 pub fn WasmComponent::exit_initialization(Self) -> Unit raise WasmtimeError
 pub fn WasmComponent::first_dependency(Self, UInt32) -> String
 pub fn WasmComponent::get_binary(Self, UInt32) -> Bytes raise WasmtimeError
+pub fn WasmComponent::get_binary_values(Self, Array[UInt32]) -> Array[Bytes] raise WasmtimeError
 pub fn WasmComponent::get_boolean(Self, UInt32) -> Bool raise WasmtimeError
+pub fn WasmComponent::get_boolean_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Bool] raise WasmtimeError
 pub fn WasmComponent::get_clock(Self, UInt32) -> Bool raise WasmtimeError
+pub fn WasmComponent::get_clock_values(Self, Array[UInt32]) -> Array[Bool] raise WasmtimeError
 pub fn WasmComponent::get_float32(Self, UInt32) -> Float raise WasmtimeError
+pub fn WasmComponent::get_float32_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Double] raise WasmtimeError
+pub fn WasmComponent::get_float64_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Double] raise WasmtimeError
 pub fn WasmComponent::get_int16(Self, UInt32) -> Int64 raise WasmtimeError
+pub fn WasmComponent::get_int16_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int32] raise WasmtimeError
+pub fn WasmComponent::get_int32_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int32] raise WasmtimeError
 pub fn WasmComponent::get_int64(Self, UInt32) -> Int64 raise WasmtimeError
+pub fn WasmComponent::get_int64_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int64] raise WasmtimeError
 pub fn WasmComponent::get_int8(Self, UInt32) -> Int64 raise WasmtimeError
+pub fn WasmComponent::get_int8_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int32] raise WasmtimeError
 pub fn WasmComponent::get_integer(Self, UInt32) -> Int32 raise WasmtimeError
 pub fn WasmComponent::get_real(Self, UInt32) -> Double raise WasmtimeError
 pub fn WasmComponent::get_string(Self, UInt32) -> String raise WasmtimeError
+pub fn WasmComponent::get_string_values(Self, Array[UInt32]) -> Array[String] raise WasmtimeError
 pub fn WasmComponent::get_uint16(Self, UInt32) -> Int64 raise WasmtimeError
+pub fn WasmComponent::get_uint16_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt32] raise WasmtimeError
 pub fn WasmComponent::get_uint32(Self, UInt32) -> Int64 raise WasmtimeError
+pub fn WasmComponent::get_uint32_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt32] raise WasmtimeError
 pub fn WasmComponent::get_uint64(Self, UInt32) -> Int64 raise WasmtimeError
+pub fn WasmComponent::get_uint64_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt64] raise WasmtimeError
 pub fn WasmComponent::get_uint8(Self, UInt32) -> Int64 raise WasmtimeError
+pub fn WasmComponent::get_uint8_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt32] raise WasmtimeError
 pub fn WasmComponent::intermediate_update_count(Self) -> Int64
 pub fn WasmComponent::interval_decimal(Self, UInt32) -> Double raise WasmtimeError
+pub fn WasmComponent::interval_decimals(Self, Array[UInt32]) -> Array[(Double, @fmi.IntervalQualifier)] raise WasmtimeError
 pub fn WasmComponent::interval_fraction(Self, UInt32) -> UInt64 raise WasmtimeError
+pub fn WasmComponent::interval_fractions(Self, Array[UInt32]) -> Array[((UInt64, UInt64), @fmi.IntervalQualifier)] raise WasmtimeError
 pub fn WasmComponent::open(path~ : String, common_name? : String, cs_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?, instantiation_token? : String) -> Self raise WasmtimeError
 pub fn WasmComponent::output_derivative(Self, UInt32, UInt32) -> Double raise WasmtimeError
 pub fn WasmComponent::reset(Self) -> Unit raise WasmtimeError
 pub fn WasmComponent::restore_state(Self, Bytes) -> Unit raise WasmtimeError
 pub fn WasmComponent::save_state(Self) -> Bytes raise WasmtimeError
 pub fn WasmComponent::set_binary(Self, UInt32, Bytes) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_binary_values(Self, Array[UInt32], Array[Bytes]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_boolean(Self, UInt32, Bool) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_boolean_values(Self, Array[UInt32], Array[Bool]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_clock(Self, UInt32, Bool) -> Unit raise WasmtimeError
-pub fn WasmComponent::set_debug_logging(Self, Bool) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_clock_values(Self, Array[UInt32], Array[Bool]) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_debug_logging(Self, Bool, categories? : Array[String]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_float32(Self, UInt32, Float) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_float32_values(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_float64_values(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_input_derivative(Self, UInt32, UInt32, Double) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_int16(Self, UInt32, Int64) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_int16_values(Self, Array[UInt32], Array[Int32]) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_int32_values(Self, Array[UInt32], Array[Int32]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_int64(Self, UInt32, Int64) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_int64_values(Self, Array[UInt32], Array[Int64]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_int8(Self, UInt32, Int64) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_int8_values(Self, Array[UInt32], Array[Int32]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_integer(Self, UInt32, Int32) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_interval_decimal(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_interval_decimals(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_interval_fraction(Self, UInt32, UInt64, UInt64) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_interval_fractions(Self, Array[UInt32], Array[(UInt64, UInt64)]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_real(Self, UInt32, Double) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_shift_decimal(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_shift_decimals(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_shift_fraction(Self, UInt32, UInt64, UInt64) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_shift_fractions(Self, Array[UInt32], Array[(UInt64, UInt64)]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_string(Self, UInt32, String) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_string_values(Self, Array[UInt32], Array[String]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_uint16(Self, UInt32, Int64) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_uint16_values(Self, Array[UInt32], Array[UInt32]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_uint32(Self, UInt32, Int64) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_uint32_values(Self, Array[UInt32], Array[UInt32]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_uint64(Self, UInt32, Int64) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_uint64_values(Self, Array[UInt32], Array[UInt64]) -> Unit raise WasmtimeError
 pub fn WasmComponent::set_uint8(Self, UInt32, Int64) -> Unit raise WasmtimeError
+pub fn WasmComponent::set_uint8_values(Self, Array[UInt32], Array[UInt32]) -> Unit raise WasmtimeError
 pub fn WasmComponent::shift_decimal(Self, UInt32) -> Double raise WasmtimeError
+pub fn WasmComponent::shift_decimals(Self, Array[UInt32]) -> Array[Double] raise WasmtimeError
 pub fn WasmComponent::shift_fraction(Self, UInt32) -> UInt64 raise WasmtimeError
+pub fn WasmComponent::shift_fractions(Self, Array[UInt32]) -> Array[(UInt64, UInt64)] raise WasmtimeError
 pub fn WasmComponent::terminate(Self) -> Unit raise WasmtimeError
 pub fn WasmComponent::update_discrete_states(Self) -> @fmi.EventInfo raise WasmtimeError
 
@@ -86,6 +124,7 @@ pub struct WasmCsInstance {
   mut saved_state : Bytes?
 }
 pub fn WasmCsInstance::as_cs(Self) -> &@fmi.CsInstance
+pub fn WasmCsInstance::component(Self) -> WasmComponent
 pub fn WasmCsInstance::new(WasmComponent) -> Self
 
 pub struct WasmMeComponent {
@@ -95,11 +134,13 @@ pub struct WasmMeComponent {
   mut closed : Bool
 }
 pub fn WasmMeComponent::adjoint_derivative(Self, Double) -> Double
+pub fn WasmMeComponent::adjoint_derivative_values(Self, Array[UInt32], Array[UInt32], Array[Double]) -> Array[Double] raise WasmtimeError
 pub fn WasmMeComponent::callback_counts(Self) -> (Int32, Int32, Int32)
 pub fn WasmMeComponent::close(Self) -> Unit
 pub fn WasmMeComponent::completed_step(Self, Bool) -> (Bool, Bool) raise WasmtimeError
 pub fn WasmMeComponent::dependency_count(Self, UInt32) -> UInt64
 pub fn WasmMeComponent::directional_derivative(Self, Double) -> Double
+pub fn WasmMeComponent::directional_derivative_values(Self, Array[UInt32], Array[UInt32], Array[Double]) -> Array[Double] raise WasmtimeError
 pub fn WasmMeComponent::enter_configuration(Self) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::enter_continuous_time_mode(Self) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::enter_event_mode(Self) -> Unit raise WasmtimeError
@@ -108,53 +149,91 @@ pub fn WasmMeComponent::evaluate_discrete_states(Self) -> Unit raise WasmtimeErr
 pub fn WasmMeComponent::exit_configuration(Self) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::first_dependency(Self, UInt32) -> String
 pub fn WasmMeComponent::get_binary(Self, UInt32) -> Bytes raise WasmtimeError
+pub fn WasmMeComponent::get_binary_values(Self, Array[UInt32]) -> Array[Bytes] raise WasmtimeError
 pub fn WasmMeComponent::get_boolean(Self, UInt32) -> Bool raise WasmtimeError
+pub fn WasmMeComponent::get_boolean_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Bool] raise WasmtimeError
+pub fn WasmMeComponent::get_clock(Self, UInt32) -> Bool raise WasmtimeError
+pub fn WasmMeComponent::get_clock_values(Self, Array[UInt32]) -> Array[Bool] raise WasmtimeError
 pub fn WasmMeComponent::get_derivative(Self, Int32) -> Double raise WasmtimeError
 pub fn WasmMeComponent::get_float32(Self, UInt32) -> Float raise WasmtimeError
+pub fn WasmMeComponent::get_float32_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Double] raise WasmtimeError
+pub fn WasmMeComponent::get_float64_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Double] raise WasmtimeError
 pub fn WasmMeComponent::get_indicator(Self, Int32) -> Double raise WasmtimeError
 pub fn WasmMeComponent::get_int16(Self, UInt32) -> Int32 raise WasmtimeError
+pub fn WasmMeComponent::get_int16_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int32] raise WasmtimeError
+pub fn WasmMeComponent::get_int32_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int32] raise WasmtimeError
 pub fn WasmMeComponent::get_int64(Self, UInt32) -> Int64 raise WasmtimeError
+pub fn WasmMeComponent::get_int64_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int64] raise WasmtimeError
 pub fn WasmMeComponent::get_int8(Self, UInt32) -> Int32 raise WasmtimeError
+pub fn WasmMeComponent::get_int8_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int32] raise WasmtimeError
 pub fn WasmMeComponent::get_integer32(Self, UInt32) -> Int32 raise WasmtimeError
 pub fn WasmMeComponent::get_nominal(Self, Int32) -> Double raise WasmtimeError
 pub fn WasmMeComponent::get_real(Self, UInt32) -> Double raise WasmtimeError
 pub fn WasmMeComponent::get_state(Self, Int32) -> Double raise WasmtimeError
 pub fn WasmMeComponent::get_string(Self, UInt32) -> String raise WasmtimeError
+pub fn WasmMeComponent::get_string_values(Self, Array[UInt32]) -> Array[String] raise WasmtimeError
 pub fn WasmMeComponent::get_uint16(Self, UInt32) -> UInt32 raise WasmtimeError
+pub fn WasmMeComponent::get_uint16_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt32] raise WasmtimeError
 pub fn WasmMeComponent::get_uint32(Self, UInt32) -> UInt32 raise WasmtimeError
+pub fn WasmMeComponent::get_uint32_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt32] raise WasmtimeError
 pub fn WasmMeComponent::get_uint64(Self, UInt32) -> UInt64 raise WasmtimeError
+pub fn WasmMeComponent::get_uint64_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt64] raise WasmtimeError
 pub fn WasmMeComponent::get_uint8(Self, UInt32) -> UInt32 raise WasmtimeError
+pub fn WasmMeComponent::get_uint8_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt32] raise WasmtimeError
 pub fn WasmMeComponent::indicator_count(Self) -> UInt64
 pub fn WasmMeComponent::initialize(Self, Double, Double) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::interval_decimal(Self, UInt32) -> Double raise WasmtimeError
+pub fn WasmMeComponent::interval_decimals(Self, Array[UInt32]) -> Array[(Double, @fmi.IntervalQualifier)] raise WasmtimeError
 pub fn WasmMeComponent::interval_fraction(Self, UInt32) -> UInt64 raise WasmtimeError
+pub fn WasmMeComponent::interval_fractions(Self, Array[UInt32]) -> Array[((UInt64, UInt64), @fmi.IntervalQualifier)] raise WasmtimeError
 pub fn WasmMeComponent::open(path~ : String, common_name? : String, me_name? : String, callbacks_name? : String, state_count~ : Int32, indicator_count? : Int32, on_log? : ((Int32, String) -> Unit)?, instantiation_token? : String) -> Self raise WasmtimeError
 pub fn WasmMeComponent::output_derivative(Self, UInt32, UInt32) -> Double
 pub fn WasmMeComponent::reset(Self) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::restore_state(Self, Bytes) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::save_state(Self) -> Bytes raise WasmtimeError
 pub fn WasmMeComponent::set_binary(Self, UInt32, Bytes) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_binary_values(Self, Array[UInt32], Array[Bytes]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_boolean(Self, UInt32, Bool) -> Unit raise WasmtimeError
-pub fn WasmMeComponent::set_debug_logging(Self, Bool) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_boolean_values(Self, Array[UInt32], Array[Bool]) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_clock(Self, UInt32, Bool) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_clock_values(Self, Array[UInt32], Array[Bool]) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_debug_logging(Self, Bool, categories? : Array[String]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_float32(Self, UInt32, Float) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_float32_values(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_float64_values(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_int16(Self, UInt32, Int32) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_int16_values(Self, Array[UInt32], Array[Int32]) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_int32_values(Self, Array[UInt32], Array[Int32]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_int64(Self, UInt32, Int64) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_int64_values(Self, Array[UInt32], Array[Int64]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_int8(Self, UInt32, Int32) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_int8_values(Self, Array[UInt32], Array[Int32]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_integer32(Self, UInt32, Int32) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_interval_decimal(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_interval_decimals(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_interval_fraction(Self, UInt32, UInt64, UInt64) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_interval_fractions(Self, Array[UInt32], Array[(UInt64, UInt64)]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_real(Self, UInt32, Double) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_shift_decimal(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_shift_decimals(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_shift_fraction(Self, UInt32, UInt64, UInt64) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_shift_fractions(Self, Array[UInt32], Array[(UInt64, UInt64)]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_state(Self, Int32, Double) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_string(Self, UInt32, String) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_string_values(Self, Array[UInt32], Array[String]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_time(Self, Double) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_uint16(Self, UInt32, UInt32) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_uint16_values(Self, Array[UInt32], Array[UInt32]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_uint32(Self, UInt32, UInt32) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_uint32_values(Self, Array[UInt32], Array[UInt32]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_uint64(Self, UInt32, UInt64) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_uint64_values(Self, Array[UInt32], Array[UInt64]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::set_uint8(Self, UInt32, UInt32) -> Unit raise WasmtimeError
+pub fn WasmMeComponent::set_uint8_values(Self, Array[UInt32], Array[UInt32]) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::shift_decimal(Self, UInt32) -> Double raise WasmtimeError
+pub fn WasmMeComponent::shift_decimals(Self, Array[UInt32]) -> Array[Double] raise WasmtimeError
 pub fn WasmMeComponent::shift_fraction(Self, UInt32) -> (UInt64, UInt64) raise WasmtimeError
+pub fn WasmMeComponent::shift_fractions(Self, Array[UInt32]) -> Array[(UInt64, UInt64)] raise WasmtimeError
 pub fn WasmMeComponent::state_count(Self) -> UInt64
 pub fn WasmMeComponent::terminate(Self) -> Unit raise WasmtimeError
 pub fn WasmMeComponent::update_discrete_states(Self) -> @fmi.EventInfo raise WasmtimeError
@@ -165,6 +244,7 @@ pub struct WasmMeInstance {
   mut stop : Double
 }
 pub fn WasmMeInstance::as_me(Self) -> &@fmi.MeInstance
+pub fn WasmMeInstance::component(Self) -> WasmMeComponent
 pub fn WasmMeInstance::new(WasmMeComponent) -> Self
 
 pub struct WasmSeComponent {
@@ -172,28 +252,96 @@ pub struct WasmSeComponent {
   mut closed : Bool
 }
 pub fn WasmSeComponent::activate(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::adjoint_derivative(Self, Double) -> Double
+pub fn WasmSeComponent::adjoint_derivative_values(Self, Array[UInt32], Array[UInt32], Array[Double]) -> Array[Double] raise WasmtimeError
 pub fn WasmSeComponent::callback_counts(Self) -> (Int32, Int32, Int32)
 pub fn WasmSeComponent::close(Self) -> Unit
+pub fn WasmSeComponent::dependency_count(Self, UInt32) -> UInt64
+pub fn WasmSeComponent::directional_derivative(Self, Double) -> Double
+pub fn WasmSeComponent::directional_derivative_values(Self, Array[UInt32], Array[UInt32], Array[Double]) -> Array[Double] raise WasmtimeError
 pub fn WasmSeComponent::enter_configuration(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::enter_event_mode(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::evaluate_discrete_states(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::exit_configuration(Self) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::first_dependency(Self, UInt32) -> (UInt64, UInt32, Int32)
+pub fn WasmSeComponent::get_binary(Self, UInt32) -> Bytes raise WasmtimeError
+pub fn WasmSeComponent::get_binary_values(Self, Array[UInt32]) -> Array[Bytes] raise WasmtimeError
+pub fn WasmSeComponent::get_boolean(Self, UInt32) -> Bool raise WasmtimeError
+pub fn WasmSeComponent::get_boolean_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Bool] raise WasmtimeError
 pub fn WasmSeComponent::get_clock(Self, UInt32) -> Bool raise WasmtimeError
+pub fn WasmSeComponent::get_clock_values(Self, Array[UInt32]) -> Array[Bool] raise WasmtimeError
+pub fn WasmSeComponent::get_float32(Self, UInt32) -> Double raise WasmtimeError
+pub fn WasmSeComponent::get_float32_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Double] raise WasmtimeError
+pub fn WasmSeComponent::get_float64_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Double] raise WasmtimeError
+pub fn WasmSeComponent::get_int16(Self, UInt32) -> Int32 raise WasmtimeError
+pub fn WasmSeComponent::get_int16_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int32] raise WasmtimeError
+pub fn WasmSeComponent::get_int32(Self, UInt32) -> Int32 raise WasmtimeError
+pub fn WasmSeComponent::get_int32_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int32] raise WasmtimeError
+pub fn WasmSeComponent::get_int64(Self, UInt32) -> Int64 raise WasmtimeError
+pub fn WasmSeComponent::get_int64_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int64] raise WasmtimeError
+pub fn WasmSeComponent::get_int8(Self, UInt32) -> Int32 raise WasmtimeError
+pub fn WasmSeComponent::get_int8_values(Self, Array[UInt32], n_values? : Int32?) -> Array[Int32] raise WasmtimeError
 pub fn WasmSeComponent::get_interval_fraction(Self, UInt32) -> (UInt32, UInt32, Int32) raise WasmtimeError
 pub fn WasmSeComponent::get_real(Self, UInt32) -> Double raise WasmtimeError
 pub fn WasmSeComponent::get_shift_decimal(Self, UInt32) -> Double raise WasmtimeError
 pub fn WasmSeComponent::get_shift_fraction(Self, UInt32) -> (UInt32, UInt32) raise WasmtimeError
+pub fn WasmSeComponent::get_string(Self, UInt32) -> String raise WasmtimeError
+pub fn WasmSeComponent::get_string_values(Self, Array[UInt32]) -> Array[String] raise WasmtimeError
+pub fn WasmSeComponent::get_uint16(Self, UInt32) -> UInt32 raise WasmtimeError
+pub fn WasmSeComponent::get_uint16_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt32] raise WasmtimeError
+pub fn WasmSeComponent::get_uint32(Self, UInt32) -> UInt32 raise WasmtimeError
+pub fn WasmSeComponent::get_uint32_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt32] raise WasmtimeError
+pub fn WasmSeComponent::get_uint64(Self, UInt32) -> UInt64 raise WasmtimeError
+pub fn WasmSeComponent::get_uint64_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt64] raise WasmtimeError
+pub fn WasmSeComponent::get_uint8(Self, UInt32) -> UInt32 raise WasmtimeError
+pub fn WasmSeComponent::get_uint8_values(Self, Array[UInt32], n_values? : Int32?) -> Array[UInt32] raise WasmtimeError
 pub fn WasmSeComponent::initialize(Self, Double, Double) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::interval(Self, UInt32) -> (Double, @fmi.IntervalQualifier)? raise WasmtimeError
+pub fn WasmSeComponent::interval_decimals(Self, Array[UInt32]) -> Array[(Double, @fmi.IntervalQualifier)] raise WasmtimeError
+pub fn WasmSeComponent::interval_fractions(Self, Array[UInt32]) -> Array[((UInt64, UInt64), @fmi.IntervalQualifier)] raise WasmtimeError
 pub fn WasmSeComponent::open(path~ : String, common_name? : String, se_name? : String, callbacks_name? : String, on_log? : ((Int32, String) -> Unit)?, instantiation_token? : String) -> Self raise WasmtimeError
 pub fn WasmSeComponent::reset(Self) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::restore_state(Self, Bytes) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::save_state(Self) -> Bytes raise WasmtimeError
+pub fn WasmSeComponent::set_binary(Self, UInt32, Bytes) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_binary_values(Self, Array[UInt32], Array[Bytes]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_boolean(Self, UInt32, Bool) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_boolean_values(Self, Array[UInt32], Array[Bool]) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_clock(Self, UInt32, Bool) -> Unit raise WasmtimeError
-pub fn WasmSeComponent::set_debug_logging(Self, Bool) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_clock_values(Self, Array[UInt32], Array[Bool]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_debug_logging(Self, Bool, categories? : Array[String]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_float32(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_float32_values(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_float64_values(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_int16(Self, UInt32, Int32) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_int16_values(Self, Array[UInt32], Array[Int32]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_int32(Self, UInt32, Int32) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_int32_values(Self, Array[UInt32], Array[Int32]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_int64(Self, UInt32, Int64) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_int64_values(Self, Array[UInt32], Array[Int64]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_int8(Self, UInt32, Int32) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_int8_values(Self, Array[UInt32], Array[Int32]) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_interval_decimal(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_interval_decimals(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_interval_fraction(Self, UInt32, UInt32, UInt32) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_interval_fractions(Self, Array[UInt32], Array[(UInt64, UInt64)]) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_real(Self, UInt32, Double) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_shift_decimal(Self, UInt32, Double) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_shift_decimals(Self, Array[UInt32], Array[Double]) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::set_shift_fraction(Self, UInt32, UInt32, UInt32) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_shift_fractions(Self, Array[UInt32], Array[(UInt64, UInt64)]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_string(Self, UInt32, String) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_string_values(Self, Array[UInt32], Array[String]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_uint16(Self, UInt32, UInt32) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_uint16_values(Self, Array[UInt32], Array[UInt32]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_uint32(Self, UInt32, UInt32) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_uint32_values(Self, Array[UInt32], Array[UInt32]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_uint64(Self, UInt32, UInt64) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_uint64_values(Self, Array[UInt32], Array[UInt64]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_uint8(Self, UInt32, UInt32) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::set_uint8_values(Self, Array[UInt32], Array[UInt32]) -> Unit raise WasmtimeError
+pub fn WasmSeComponent::shift_decimals(Self, Array[UInt32]) -> Array[Double] raise WasmtimeError
+pub fn WasmSeComponent::shift_fractions(Self, Array[UInt32]) -> Array[(UInt64, UInt64)] raise WasmtimeError
 pub fn WasmSeComponent::terminate(Self) -> Unit raise WasmtimeError
 pub fn WasmSeComponent::update_discrete_states(Self) -> @fmi.EventInfo raise WasmtimeError
 
@@ -203,6 +351,7 @@ pub struct WasmSeInstance {
   mut stop : Double
 }
 pub fn WasmSeInstance::as_se(Self) -> &@fmi.SeInstance
+pub fn WasmSeInstance::component(Self) -> WasmSeComponent
 pub fn WasmSeInstance::new(WasmSeComponent) -> Self
 
 // Type aliases

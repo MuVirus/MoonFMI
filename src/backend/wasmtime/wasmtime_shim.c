@@ -1191,6 +1191,8 @@ struct mw_me_handle {
   mw_func get_uint64;
   mw_func set_float32;
   mw_func get_float32;
+  mw_func set_clock;
+  mw_func get_clock;
   mw_val resource;
   mw_func get_dependency_count;
   mw_func get_directional_derivative;
@@ -1490,6 +1492,12 @@ void *moonfmi_wasmtime_open_me(moonbit_bytes_t path, moonbit_bytes_t common_name
         mw_find_func((mw_component_handle *)handle, me,
                      "[method]model-exchange-instance.get-float64",
                      &handle->get_float64) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.set-clock",
+                     &handle->set_clock) != 0 ||
+        mw_find_func((mw_component_handle *)handle, me,
+                     "[method]model-exchange-instance.get-clock",
+                     &handle->get_clock) != 0 ||
         mw_find_func(
             (mw_component_handle *)handle, me,
             "[method]model-exchange-instance.enter-initialization-mode",
@@ -2626,15 +2634,22 @@ void *moonfmi_wasmtime_open_se(moonbit_bytes_t path, moonbit_bytes_t common_name
         mw_find_func(
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.set-fmu-state",
-            &handle->set_fmu_state) != 0 ||
-        mw_find_func(
-            (mw_component_handle *)handle, se,
-            "[method]scheduled-execution-instance.get-number-of-continuous-states",
-            &handle->count_states) != 0 ||
-        mw_find_func(
-            (mw_component_handle *)handle, se,
-            "[method]scheduled-execution-instance.get-output-derivatives",
-            &handle->get_output_derivatives) != 0 ||
+            &handle->set_fmu_state) != 0;
+  }
+  /* get-number-of-continuous-states and get-output-derivatives are not part
+   * of the scheduled-execution interface; leave them unresolved (the call
+   * guard reports a clear error) so a conforming component still opens. */
+  if (!failed) {
+    mw_find_func(
+        (mw_component_handle *)handle, se,
+        "[method]scheduled-execution-instance.get-number-of-continuous-states",
+        &handle->count_states);
+    mw_find_func(
+        (mw_component_handle *)handle, se,
+        "[method]scheduled-execution-instance.get-output-derivatives",
+        &handle->get_output_derivatives);
+    moonfmi_wasmtime_clear_error();
+    failed =
         mw_find_func(
             (mw_component_handle *)handle, se,
             "[method]scheduled-execution-instance.get-variable-dependencies",
@@ -3426,27 +3441,13 @@ int32_t moonfmi_wasmtime_reset(void *raw) {
   return mw_cs_status0(handle, &handle->reset, "reset failed");
 }
 
-int32_t moonfmi_wasmtime_set_debug_logging(void *raw, int32_t logging_on) {
+int32_t moonfmi_wasmtime_set_debug_logging(void *raw, int32_t logging_on,
+                                           moonbit_bytes_t categories,
+                                           int32_t count) {
   mw_component_handle *handle = (mw_component_handle *)raw;
-  mw_val args[3];
-  memset(args, 0, sizeof(args));
-  args[0].kind = MW_VAL_RESOURCE;
-  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
-  args[1].kind = MW_VAL_BOOL;
-  args[1].of.boolean = logging_on != 0;
-  args[2].kind = MW_VAL_LIST;
-  args[2].of.list.size = 0;
-  args[2].of.list.data = NULL;
-  mw_val status;
-  memset(&status, 0, sizeof(status));
-  mw_error error = handle->api->func_call(&handle->set_debug_logging,
-                                          handle->context, args, 3, &status, 1);
-  int32_t failed = mw_take_error(handle->api, error, "set-debug-logging failed");
-  handle->api->resource_delete(args[0].of.resource);
-  if (failed == 0) {
-    failed = mw_status_ok(handle->api, &status, "set-debug-logging failed");
-  }
-  return failed;
+  return mw_g_debug_logging(handle->api, handle->context, &handle->resource,
+                            &handle->set_debug_logging, logging_on, categories,
+                            count, "set-debug-logging failed");
 }
 
 int32_t moonfmi_wasmtime_update_discrete_states(void *raw) {
@@ -3709,55 +3710,68 @@ uint64_t moonfmi_wasmtime_dependency_count(void *raw, uint32_t reference) {
   return value;
 }
 
-static double mw_derivative_first(mw_component_handle *handle, mw_func *func,
-                                  double seed) {
-  mw_val unknowns[1];
-  memset(unknowns, 0, sizeof(unknowns));
-  unknowns[0].kind = MW_VAL_U32;
-  unknowns[0].of.u32 = 2;
-  mw_val knowns[1];
-  memset(knowns, 0, sizeof(knowns));
-  knowns[0].kind = MW_VAL_U32;
-  knowns[0].of.u32 = 0;
-  mw_val seeds[1];
-  memset(seeds, 0, sizeof(seeds));
-  seeds[0].kind = MW_VAL_F64;
-  seeds[0].of.f64 = seed;
-  mw_val args[4];
-  memset(args, 0, sizeof(args));
-  args[0].kind = MW_VAL_RESOURCE;
-  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
-  args[1].kind = MW_VAL_LIST; args[1].of.list.size = 1; args[1].of.list.data = unknowns;
-  args[2].kind = MW_VAL_LIST; args[2].of.list.size = 1; args[2].of.list.data = knowns;
-  args[3].kind = MW_VAL_LIST; args[3].of.list.size = 1; args[3].of.list.data = seeds;
-  mw_val result;
-  memset(&result, 0, sizeof(result));
-  mw_error error = handle->api->func_call(func, handle->context, args, 4,
-                                          &result, 1);
-  double value = 0.0;
-  if (mw_take_error(handle->api, error, "derivative failed") == 0 &&
-      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
-      result.of.result.val != NULL &&
-      result.of.result.val->kind == MW_VAL_LIST &&
-      result.of.result.val->of.list.size >= 1) {
-    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
-    if (entries[0].kind == MW_VAL_F64) {
-      value = entries[0].of.f64;
-    }
-  }
-  handle->api->resource_delete(args[0].of.resource);
-  handle->api->val_delete(&result);
-  return value;
+static int32_t mw_cs_derivative_values(
+    mw_component_handle *handle, mw_func *func, const uint32_t *unknowns,
+    int32_t n_unknowns, const uint32_t *knowns, int32_t n_knowns,
+    const double *seed, int32_t n_seed, double *out, int32_t capacity,
+    int32_t *count) {
+  return mw_g_derivative(handle->api, handle->context, &handle->resource, func,
+                         unknowns, n_unknowns, knowns, n_knowns, seed, n_seed,
+                         out, capacity, count, "derivative failed");
+}
+
+int32_t moonfmi_wasmtime_directional_derivative_values(
+    void *raw, const uint32_t *unknowns, int32_t n_unknowns,
+    const uint32_t *knowns, int32_t n_knowns, const double *seed,
+    int32_t n_seed, double *out, int32_t capacity) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  int32_t count = 0;
+  int32_t failed =
+      mw_cs_derivative_values(handle, &handle->get_directional_derivative,
+                              unknowns, n_unknowns, knowns, n_knowns, seed,
+                              n_seed, out, capacity, &count);
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_adjoint_derivative_values(
+    void *raw, const uint32_t *unknowns, int32_t n_unknowns,
+    const uint32_t *knowns, int32_t n_knowns, const double *seed,
+    int32_t n_seed, double *out, int32_t capacity) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_cs_derivative_values(
+      handle, &handle->get_adjoint_derivative, unknowns, n_unknowns, knowns,
+      n_knowns, seed, n_seed, out, capacity, &count);
+  return failed == 0 ? count : -1;
 }
 
 double moonfmi_wasmtime_directional_derivative(void *raw, double seed) {
   mw_component_handle *handle = (mw_component_handle *)raw;
-  return mw_derivative_first(handle, &handle->get_directional_derivative, seed);
+  uint32_t unknown = 2;
+  uint32_t known = 0;
+  double out[1] = {0.0};
+  int32_t count = 0;
+  if (mw_cs_derivative_values(handle, &handle->get_directional_derivative,
+                              &unknown, 1, &known, 1, &seed, 1, out, 1,
+                              &count) != 0 ||
+      count < 1) {
+    return 0.0;
+  }
+  return out[0];
 }
 
 double moonfmi_wasmtime_adjoint_derivative(void *raw, double seed) {
   mw_component_handle *handle = (mw_component_handle *)raw;
-  return mw_derivative_first(handle, &handle->get_adjoint_derivative, seed);
+  uint32_t unknown = 2;
+  uint32_t known = 0;
+  double out[1] = {0.0};
+  int32_t count = 0;
+  if (mw_cs_derivative_values(handle, &handle->get_adjoint_derivative, &unknown,
+                              1, &known, 1, &seed, 1, out, 1, &count) != 0 ||
+      count < 1) {
+    return 0.0;
+  }
+  return out[0];
 }
 
 moonbit_bytes_t moonfmi_wasmtime_first_dependency(void *raw, uint32_t reference) {
@@ -4337,6 +4351,512 @@ static int32_t mw_g_status(mw_api *api, mw_context context, mw_val *resource,
   return failed;
 }
 
+/* List-shaped channel marshalling shared by the ME and SE drivers. The WIT
+   takes list<value-reference> plus list<T> and returns list<T>; one
+   reference may cover several values (array variables), so the value count
+   is independent of the reference count. */
+static int32_t mw_g_batch_set(mw_api *api, mw_context context,
+                              mw_val *resource, mw_func *func,
+                              const uint32_t *references, int32_t n_references,
+                              mw_val *values, int32_t n_values,
+                              const char *what) {
+  if (references == NULL || values == NULL || n_references <= 0 ||
+      n_values <= 0) {
+    mw_set_error(what);
+    return -1;
+  }
+  mw_val *vrs = (mw_val *)calloc((size_t)n_references, sizeof(mw_val));
+  if (vrs == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < n_references; i++) {
+    vrs[i].kind = MW_VAL_U32;
+    vrs[i].of.u32 = references[i];
+  }
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = (size_t)n_references;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = (size_t)n_values;
+  args[2].of.list.data = values;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = api->func_call(func, context, args, 3, &status, 1);
+  int32_t failed = mw_take_error(api, error, what);
+  api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(api, &status, what);
+  }
+  free(vrs);
+  return failed;
+}
+
+static int32_t mw_g_batch_read(mw_api *api, mw_context context,
+                               mw_val *resource, mw_func *func,
+                               const uint32_t *references, int32_t n_references,
+                               mw_val *out, int32_t capacity, int32_t *count_out,
+                               const char *what) {
+  *count_out = 0;
+  if (references == NULL || out == NULL || n_references <= 0 || capacity <= 0) {
+    mw_set_error(what);
+    return -1;
+  }
+  mw_val *vrs = (mw_val *)calloc((size_t)n_references, sizeof(mw_val));
+  if (vrs == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < n_references; i++) {
+    vrs[i].kind = MW_VAL_U32;
+    vrs[i].of.u32 = references[i];
+  }
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = (size_t)n_references;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = api->func_call(func, context, args, 2, &result, 1);
+  int32_t failed = mw_take_error(api, error, what);
+  api->resource_delete(args[0].of.resource);
+  free(vrs);
+  if (failed != 0) {
+    api->val_delete(&result);
+    return -1;
+  }
+  if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+      result.of.result.val == NULL ||
+      result.of.result.val->kind != MW_VAL_LIST) {
+    mw_set_error(what);
+    api->val_delete(&result);
+    return -1;
+  }
+  size_t size = result.of.result.val->of.list.size;
+  mw_val *items = (mw_val *)result.of.result.val->of.list.data;
+  int32_t copied = (int32_t)(size < (size_t)capacity ? size : (size_t)capacity);
+  for (int32_t i = 0; i < copied; i++) {
+    out[i] = items[i];
+  }
+  *count_out = copied;
+  api->val_delete(&result);
+  return 0;
+}
+
+/* Debug logging carries a list<string> of categories. MoonBit packs them as
+   repeated [u32 little-endian length][UTF-8 bytes] so no per-string FFI type
+   is needed; the guest copies the strings during the call. */
+static int32_t mw_g_debug_logging(mw_api *api, mw_context context,
+                                  mw_val *resource, mw_func *func,
+                                  int32_t logging_on, moonbit_bytes_t packed,
+                                  int32_t count, const char *what) {
+  mw_val *items = NULL;
+  if (count > 0) {
+    items = (mw_val *)calloc((size_t)count, sizeof(mw_val));
+    if (items == NULL) {
+      mw_set_error("out of memory");
+      return -1;
+    }
+    const uint8_t *cursor = (const uint8_t *)packed;
+    size_t remaining =
+        packed == NULL ? 0 : (size_t)Moonbit_array_length(packed);
+    for (int32_t i = 0; i < count; i++) {
+      if (remaining < 4) {
+        mw_set_error("debug logging categories are truncated");
+        free(items);
+        return -1;
+      }
+      uint32_t length = (uint32_t)cursor[0] | ((uint32_t)cursor[1] << 8) |
+                        ((uint32_t)cursor[2] << 16) |
+                        ((uint32_t)cursor[3] << 24);
+      cursor += 4;
+      remaining -= 4;
+      if ((size_t)length > remaining) {
+        mw_set_error("debug logging categories are truncated");
+        free(items);
+        return -1;
+      }
+      items[i].kind = MW_VAL_STRING;
+      items[i].of.string.data = (void *)cursor;
+      items[i].of.string.size = (size_t)length;
+      cursor += length;
+      remaining -= length;
+    }
+  }
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_BOOL;
+  args[1].of.boolean = logging_on != 0;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = (size_t)(count > 0 ? count : 0);
+  args[2].of.list.data = items;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = api->func_call(func, context, args, 3, &status, 1);
+  int32_t failed = mw_take_error(api, error, what);
+  api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(api, &status, what);
+  }
+  free(items);
+  return failed;
+}
+/* Directional/adjoint derivatives: list<value-reference> unknowns, list<value-reference> knowns
+   and list<f64> seed in, list<f64> out. The single-seed entry points below
+   are shortcuts over this helper. */
+static int32_t mw_g_derivative(mw_api *api, mw_context context,
+                               mw_val *resource, mw_func *func,
+                               const uint32_t *unknowns, int32_t n_unknowns,
+                               const uint32_t *knowns, int32_t n_knowns,
+                               const double *seed, int32_t n_seed, double *out,
+                               int32_t capacity, int32_t *count_out,
+                               const char *what) {
+  *count_out = 0;
+  if (unknowns == NULL || seed == NULL || out == NULL || n_unknowns <= 0 ||
+      n_seed <= 0 || capacity <= 0 || n_knowns < 0) {
+    mw_set_error(what);
+    return -1;
+  }
+  mw_val *unknown_items =
+      (mw_val *)calloc((size_t)n_unknowns, sizeof(mw_val));
+  mw_val *known_items =
+      n_knowns > 0 ? (mw_val *)calloc((size_t)n_knowns, sizeof(mw_val)) : NULL;
+  mw_val *seed_items = (mw_val *)calloc((size_t)n_seed, sizeof(mw_val));
+  if (unknown_items == NULL || (n_knowns > 0 && known_items == NULL) ||
+      seed_items == NULL) {
+    mw_set_error("out of memory");
+    free(unknown_items);
+    free(known_items);
+    free(seed_items);
+    return -1;
+  }
+  for (int32_t i = 0; i < n_unknowns; i++) {
+    unknown_items[i].kind = MW_VAL_U32;
+    unknown_items[i].of.u32 = unknowns[i];
+  }
+  for (int32_t i = 0; i < n_knowns; i++) {
+    known_items[i].kind = MW_VAL_U32;
+    known_items[i].of.u32 = knowns[i];
+  }
+  for (int32_t i = 0; i < n_seed; i++) {
+    seed_items[i].kind = MW_VAL_F64;
+    seed_items[i].of.f64 = seed[i];
+  }
+  mw_val args[4];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = (size_t)n_unknowns;
+  args[1].of.list.data = unknown_items;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = (size_t)(n_knowns > 0 ? n_knowns : 0);
+  args[2].of.list.data = known_items;
+  args[3].kind = MW_VAL_LIST;
+  args[3].of.list.size = (size_t)n_seed;
+  args[3].of.list.data = seed_items;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = api->func_call(func, context, args, 4, &result, 1);
+  int32_t failed = mw_take_error(api, error, what);
+  api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+        result.of.result.val == NULL ||
+        result.of.result.val->kind != MW_VAL_LIST) {
+      mw_set_error(what);
+      failed = -1;
+    } else {
+      size_t size = result.of.result.val->of.list.size;
+      mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+      int32_t copied =
+          (int32_t)(size < (size_t)capacity ? size : (size_t)capacity);
+      for (int32_t i = 0; i < copied; i++) {
+        if (entries[i].kind != MW_VAL_F64) {
+          mw_set_error(what);
+          failed = -1;
+          break;
+        }
+        out[i] = entries[i].of.f64;
+      }
+      if (failed == 0) {
+        *count_out = copied;
+      }
+    }
+  }
+  api->val_delete(&result);
+  free(unknown_items);
+  free(known_items);
+  free(seed_items);
+  return failed;
+}
+/* Clock intervals and shifts. The WIT takes list<value-reference> plus either
+   list<f64> (decimal) or list<interval-fraction> (counter/resolution) and
+   returns the same shapes, with a qualifier on the interval getters. */
+static void mw_g_fill_fraction(mw_record_entry *entries, uint64_t counter,
+                               uint64_t resolution) {
+  memset(entries, 0, 2 * sizeof(mw_record_entry));
+  entries[0].name.data = "counter";
+  entries[0].name.size = 7;
+  entries[0].val.kind = MW_VAL_U64;
+  entries[0].val.of.u64 = counter;
+  entries[1].name.data = "resolution";
+  entries[1].name.size = 10;
+  entries[1].val.kind = MW_VAL_U64;
+  entries[1].val.of.u64 = resolution;
+}
+
+static int32_t mw_g_parse_fraction(mw_val *entry, uint64_t *counter,
+                                   uint64_t *resolution) {
+  mw_val *value = entry;
+  if (entry->kind == MW_VAL_TUPLE && entry->of.list.size >= 1) {
+    value = (mw_val *)entry->of.list.data;
+  }
+  if (value->kind != MW_VAL_RECORD) {
+    return -1;
+  }
+  mw_record_entry *fields = (mw_record_entry *)value->of.record.data;
+  size_t count = value->of.record.size;
+  int32_t found = 0;
+  for (size_t i = 0; i < count; i++) {
+    if (fields[i].val.kind != MW_VAL_U64) {
+      continue;
+    }
+    if (fields[i].name.size == 7) {
+      *counter = fields[i].val.of.u64;
+      found |= 1;
+    } else if (fields[i].name.size == 10) {
+      *resolution = fields[i].val.of.u64;
+      found |= 2;
+    }
+  }
+  return found == 3 ? 0 : -1;
+}
+
+/* 0 = not-yet-known, 1 = unchanged, 2 = changed. */
+static int32_t mw_g_qualifier(const mw_val *val) {
+  if (val == NULL || val->kind != MW_VAL_ENUM) {
+    return 0;
+  }
+  const char *name = (const char *)val->of.enumeration.data;
+  size_t len = val->of.enumeration.size;
+  if (len >= 16 && memcmp(name, "interval-changed", 16) == 0) {
+    return 2;
+  }
+  if (len >= 18 && memcmp(name, "interval-unchanged", 18) == 0) {
+    return 1;
+  }
+  return 0;
+}
+
+static mw_val *mw_g_qualifier_of(mw_val *entry) {
+  if (entry->kind == MW_VAL_TUPLE && entry->of.list.size >= 2) {
+    mw_val *tuple = (mw_val *)entry->of.list.data;
+    return &tuple[1];
+  }
+  return NULL;
+}
+
+static int32_t mw_g_decimal_batch_read(
+    mw_api *api, mw_context context, mw_val *resource, mw_func *func,
+    const uint32_t *references, int32_t n_references, double *values,
+    int32_t *qualifiers, int32_t capacity, int32_t *count_out,
+    const char *what) {
+  *count_out = 0;
+  if (references == NULL || values == NULL || n_references <= 0 ||
+      capacity <= 0) {
+    mw_set_error(what);
+    return -1;
+  }
+  mw_val *vrs = (mw_val *)calloc((size_t)n_references, sizeof(mw_val));
+  if (vrs == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < n_references; i++) {
+    vrs[i].kind = MW_VAL_U32;
+    vrs[i].of.u32 = references[i];
+  }
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = (size_t)n_references;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = api->func_call(func, context, args, 2, &result, 1);
+  int32_t failed = mw_take_error(api, error, what);
+  api->resource_delete(args[0].of.resource);
+  free(vrs);
+  if (failed != 0) {
+    api->val_delete(&result);
+    return -1;
+  }
+  if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+      result.of.result.val == NULL ||
+      result.of.result.val->kind != MW_VAL_LIST) {
+    mw_set_error(what);
+    api->val_delete(&result);
+    return -1;
+  }
+  size_t size = result.of.result.val->of.list.size;
+  mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+  int32_t copied = (int32_t)(size < (size_t)capacity ? size : (size_t)capacity);
+  for (int32_t i = 0; i < copied; i++) {
+    mw_val *value = &entries[i];
+    mw_val *owner = mw_g_qualifier_of(value);
+    if (value->kind == MW_VAL_TUPLE && value->of.list.size >= 1) {
+      value = (mw_val *)value->of.list.data;
+    }
+    if (value->kind != MW_VAL_F64) {
+      mw_set_error(what);
+      failed = -1;
+      break;
+    }
+    values[i] = value->of.f64;
+    if (qualifiers != NULL) {
+      qualifiers[i] = mw_g_qualifier(owner);
+    }
+  }
+  if (failed == 0) {
+    *count_out = copied;
+  }
+  api->val_delete(&result);
+  return failed;
+}
+
+static int32_t mw_g_fraction_batch_set(
+    mw_api *api, mw_context context, mw_val *resource, mw_func *func,
+    const uint32_t *references, int32_t n_references, const uint64_t *counters,
+    const uint64_t *resolutions, int32_t n_values, const char *what) {
+  if (references == NULL || counters == NULL || resolutions == NULL ||
+      n_references <= 0 || n_values <= 0) {
+    mw_set_error(what);
+    return -1;
+  }
+  mw_val *vrs = (mw_val *)calloc((size_t)n_references, sizeof(mw_val));
+  mw_val *items = (mw_val *)calloc((size_t)n_values, sizeof(mw_val));
+  mw_record_entry *records =
+      (mw_record_entry *)calloc((size_t)n_values * 2, sizeof(mw_record_entry));
+  if (vrs == NULL || items == NULL || records == NULL) {
+    mw_set_error("out of memory");
+    free(vrs);
+    free(items);
+    free(records);
+    return -1;
+  }
+  for (int32_t i = 0; i < n_references; i++) {
+    vrs[i].kind = MW_VAL_U32;
+    vrs[i].of.u32 = references[i];
+  }
+  for (int32_t i = 0; i < n_values; i++) {
+    mw_g_fill_fraction(&records[i * 2], counters[i], resolutions[i]);
+    items[i].kind = MW_VAL_RECORD;
+    items[i].of.record.data = &records[i * 2];
+    items[i].of.record.size = 2;
+  }
+  mw_val args[3];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = (size_t)n_references;
+  args[1].of.list.data = vrs;
+  args[2].kind = MW_VAL_LIST;
+  args[2].of.list.size = (size_t)n_values;
+  args[2].of.list.data = items;
+  mw_val status;
+  memset(&status, 0, sizeof(status));
+  mw_error error = api->func_call(func, context, args, 3, &status, 1);
+  int32_t failed = mw_take_error(api, error, what);
+  api->resource_delete(args[0].of.resource);
+  if (failed == 0) {
+    failed = mw_status_ok(api, &status, what);
+  }
+  free(vrs);
+  free(items);
+  free(records);
+  return failed;
+}
+
+static int32_t mw_g_fraction_batch_read(
+    mw_api *api, mw_context context, mw_val *resource, mw_func *func,
+    const uint32_t *references, int32_t n_references, uint64_t *counters,
+    uint64_t *resolutions, int32_t *qualifiers, int32_t capacity,
+    int32_t *count_out, const char *what) {
+  *count_out = 0;
+  if (references == NULL || counters == NULL || resolutions == NULL ||
+      n_references <= 0 || capacity <= 0) {
+    mw_set_error(what);
+    return -1;
+  }
+  mw_val *vrs = (mw_val *)calloc((size_t)n_references, sizeof(mw_val));
+  if (vrs == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < n_references; i++) {
+    vrs[i].kind = MW_VAL_U32;
+    vrs[i].of.u32 = references[i];
+  }
+  mw_val args[2];
+  memset(args, 0, sizeof(args));
+  args[0].kind = MW_VAL_RESOURCE;
+  args[0].of.resource = api->resource_clone(resource->of.resource);
+  args[1].kind = MW_VAL_LIST;
+  args[1].of.list.size = (size_t)n_references;
+  args[1].of.list.data = vrs;
+  mw_val result;
+  memset(&result, 0, sizeof(result));
+  mw_error error = api->func_call(func, context, args, 2, &result, 1);
+  int32_t failed = mw_take_error(api, error, what);
+  api->resource_delete(args[0].of.resource);
+  free(vrs);
+  if (failed != 0) {
+    api->val_delete(&result);
+    return -1;
+  }
+  if (result.kind != MW_VAL_RESULT || !result.of.result.is_ok ||
+      result.of.result.val == NULL ||
+      result.of.result.val->kind != MW_VAL_LIST) {
+    mw_set_error(what);
+    api->val_delete(&result);
+    return -1;
+  }
+  size_t size = result.of.result.val->of.list.size;
+  mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
+  int32_t copied = (int32_t)(size < (size_t)capacity ? size : (size_t)capacity);
+  for (int32_t i = 0; i < copied; i++) {
+    uint64_t counter = 0;
+    uint64_t resolution = 1;
+    if (mw_g_parse_fraction(&entries[i], &counter, &resolution) != 0) {
+      mw_set_error(what);
+      failed = -1;
+      break;
+    }
+    counters[i] = counter;
+    resolutions[i] = resolution;
+    if (qualifiers != NULL) {
+      qualifiers[i] = mw_g_qualifier(mw_g_qualifier_of(&entries[i]));
+    }
+  }
+  if (failed == 0) {
+    *count_out = copied;
+  }
+  api->val_delete(&result);
+  return failed;
+}
 static int32_t mw_g_int(mw_api *api, mw_context context, mw_val *resource,
                         mw_func *func, uint32_t reference, uint8_t kind,
                         int64_t value, int64_t *out) {
@@ -4516,27 +5036,13 @@ int32_t moonfmi_wasmtime_me_get_int32(void *raw, uint32_t reference) {
 }
 
 
-int32_t moonfmi_wasmtime_me_set_debug_logging(void *raw, int32_t logging_on) {
+int32_t moonfmi_wasmtime_me_set_debug_logging(void *raw, int32_t logging_on,
+                                              moonbit_bytes_t categories,
+                                              int32_t count) {
   mw_me_handle *h = (mw_me_handle *)raw;
-  mw_val args[3];
-  memset(args, 0, sizeof(args));
-  args[0].kind = MW_VAL_RESOURCE;
-  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
-  args[1].kind = MW_VAL_BOOL;
-  args[1].of.boolean = logging_on != 0;
-  args[2].kind = MW_VAL_LIST;
-  args[2].of.list.size = 0;
-  args[2].of.list.data = NULL;
-  mw_val status;
-  memset(&status, 0, sizeof(status));
-  mw_error error = h->api->func_call(&h->set_debug_logging, h->context, args,
-                                     3, &status, 1);
-  int32_t failed = mw_take_error(h->api, error, "set-debug-logging failed");
-  h->api->resource_delete(args[0].of.resource);
-  if (failed == 0) {
-    failed = mw_status_ok(h->api, &status, "set-debug-logging failed");
-  }
-  return failed;
+  return mw_g_debug_logging(h->api, h->context, &h->resource,
+                            &h->set_debug_logging, logging_on, categories,
+                            count, "set-debug-logging failed");
 }
 
 int32_t moonfmi_wasmtime_me_reset(void *raw) {
@@ -4840,53 +5346,68 @@ uint64_t moonfmi_wasmtime_me_dependency_count(void *raw, uint32_t reference) {
   return value;
 }
 
-static double mw_me_derivative(mw_me_handle *h, mw_func *func, double seed) {
-  mw_val unknowns[1];
-  memset(unknowns, 0, sizeof(unknowns));
-  unknowns[0].kind = MW_VAL_U32;
-  unknowns[0].of.u32 = 2;
-  mw_val knowns[1];
-  memset(knowns, 0, sizeof(knowns));
-  knowns[0].kind = MW_VAL_U32;
-  knowns[0].of.u32 = 0;
-  mw_val seeds[1];
-  memset(seeds, 0, sizeof(seeds));
-  seeds[0].kind = MW_VAL_F64;
-  seeds[0].of.f64 = seed;
-  mw_val args[4];
-  memset(args, 0, sizeof(args));
-  args[0].kind = MW_VAL_RESOURCE;
-  args[0].of.resource = h->api->resource_clone(h->resource.of.resource);
-  args[1].kind = MW_VAL_LIST; args[1].of.list.size = 1; args[1].of.list.data = unknowns;
-  args[2].kind = MW_VAL_LIST; args[2].of.list.size = 1; args[2].of.list.data = knowns;
-  args[3].kind = MW_VAL_LIST; args[3].of.list.size = 1; args[3].of.list.data = seeds;
-  mw_val result;
-  memset(&result, 0, sizeof(result));
-  mw_error error = h->api->func_call(func, h->context, args, 4, &result, 1);
-  double value = 0.0;
-  if (mw_take_error(h->api, error, "derivative failed") == 0 &&
-      result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
-      result.of.result.val != NULL &&
-      result.of.result.val->kind == MW_VAL_LIST &&
-      result.of.result.val->of.list.size >= 1) {
-    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
-    if (entries[0].kind == MW_VAL_F64) {
-      value = entries[0].of.f64;
-    }
-  }
-  h->api->resource_delete(args[0].of.resource);
-  h->api->val_delete(&result);
-  return value;
+static int32_t mw_me_derivative_values(
+    mw_me_handle *handle, mw_func *func, const uint32_t *unknowns,
+    int32_t n_unknowns, const uint32_t *knowns, int32_t n_knowns,
+    const double *seed, int32_t n_seed, double *out, int32_t capacity,
+    int32_t *count) {
+  return mw_g_derivative(handle->api, handle->context, &handle->resource, func,
+                         unknowns, n_unknowns, knowns, n_knowns, seed, n_seed,
+                         out, capacity, count, "derivative failed");
+}
+
+int32_t moonfmi_wasmtime_me_directional_derivative_values(
+    void *raw, const uint32_t *unknowns, int32_t n_unknowns,
+    const uint32_t *knowns, int32_t n_knowns, const double *seed,
+    int32_t n_seed, double *out, int32_t capacity) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  int32_t count = 0;
+  int32_t failed =
+      mw_me_derivative_values(handle, &handle->get_directional_derivative,
+                              unknowns, n_unknowns, knowns, n_knowns, seed,
+                              n_seed, out, capacity, &count);
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_me_adjoint_derivative_values(
+    void *raw, const uint32_t *unknowns, int32_t n_unknowns,
+    const uint32_t *knowns, int32_t n_knowns, const double *seed,
+    int32_t n_seed, double *out, int32_t capacity) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_me_derivative_values(
+      handle, &handle->get_adjoint_derivative, unknowns, n_unknowns, knowns,
+      n_knowns, seed, n_seed, out, capacity, &count);
+  return failed == 0 ? count : -1;
 }
 
 double moonfmi_wasmtime_me_directional_derivative(void *raw, double seed) {
-  mw_me_handle *h = (mw_me_handle *)raw;
-  return mw_me_derivative(h, &h->get_directional_derivative, seed);
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  uint32_t unknown = 2;
+  uint32_t known = 0;
+  double out[1] = {0.0};
+  int32_t count = 0;
+  if (mw_me_derivative_values(handle, &handle->get_directional_derivative,
+                              &unknown, 1, &known, 1, &seed, 1, out, 1,
+                              &count) != 0 ||
+      count < 1) {
+    return 0.0;
+  }
+  return out[0];
 }
 
 double moonfmi_wasmtime_me_adjoint_derivative(void *raw, double seed) {
-  mw_me_handle *h = (mw_me_handle *)raw;
-  return mw_me_derivative(h, &h->get_adjoint_derivative, seed);
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  uint32_t unknown = 2;
+  uint32_t known = 0;
+  double out[1] = {0.0};
+  int32_t count = 0;
+  if (mw_me_derivative_values(handle, &handle->get_adjoint_derivative, &unknown,
+                              1, &known, 1, &seed, 1, out, 1, &count) != 0 ||
+      count < 1) {
+    return 0.0;
+  }
+  return out[0];
 }
 
 static uint64_t mw_me_count(mw_me_handle *h, mw_func *func, const char *what) {
@@ -5392,27 +5913,13 @@ moonbit_bytes_t moonfmi_wasmtime_me_first_dependency(void *raw,
   return bytes;
 }
 
-int32_t moonfmi_wasmtime_se_set_debug_logging(void *raw, int32_t logging_on) {
+int32_t moonfmi_wasmtime_se_set_debug_logging(void *raw, int32_t logging_on,
+                                              moonbit_bytes_t categories,
+                                              int32_t count) {
   mw_se_handle *handle = (mw_se_handle *)raw;
-  mw_val args[3];
-  memset(args, 0, sizeof(args));
-  args[0].kind = MW_VAL_RESOURCE;
-  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
-  args[1].kind = MW_VAL_BOOL;
-  args[1].of.boolean = logging_on != 0;
-  args[2].kind = MW_VAL_LIST;
-  args[2].of.list.size = 0;
-  args[2].of.list.data = NULL;
-  mw_val status;
-  memset(&status, 0, sizeof(status));
-  int32_t failed = mw_se_call(handle, &handle->set_debug_logging, args, 3,
-                              &status, 1, "set-debug-logging failed");
-  handle->api->resource_delete(args[0].of.resource);
-  if (failed == 0) {
-    failed =
-        mw_status_ok(handle->api, &status, "set-debug-logging failed");
-  }
-  return failed;
+  return mw_g_debug_logging(handle->api, handle->context, &handle->resource,
+                            &handle->set_debug_logging, logging_on, categories,
+                            count, "set-debug-logging failed");
 }
 
 int32_t moonfmi_wasmtime_se_reset(void *raw) {
@@ -6157,60 +6664,68 @@ uint64_t moonfmi_wasmtime_se_dependency_count(void *raw, uint32_t reference) {
   return value;
 }
 
-static double mw_se_derivative(mw_se_handle *handle, mw_func *func,
-                               double seed) {
-  mw_val unknowns[1];
-  memset(unknowns, 0, sizeof(unknowns));
-  unknowns[0].kind = MW_VAL_U32;
-  unknowns[0].of.u32 = 2;
-  mw_val knowns[1];
-  memset(knowns, 0, sizeof(knowns));
-  knowns[0].kind = MW_VAL_U32;
-  knowns[0].of.u32 = 0;
-  mw_val seeds[1];
-  memset(seeds, 0, sizeof(seeds));
-  seeds[0].kind = MW_VAL_F64;
-  seeds[0].of.f64 = seed;
-  mw_val args[4];
-  memset(args, 0, sizeof(args));
-  args[0].kind = MW_VAL_RESOURCE;
-  args[0].of.resource = handle->api->resource_clone(handle->resource.of.resource);
-  args[1].kind = MW_VAL_LIST;
-  args[1].of.list.size = 1;
-  args[1].of.list.data = unknowns;
-  args[2].kind = MW_VAL_LIST;
-  args[2].of.list.size = 1;
-  args[2].of.list.data = knowns;
-  args[3].kind = MW_VAL_LIST;
-  args[3].of.list.size = 1;
-  args[3].of.list.data = seeds;
-  mw_val result;
-  memset(&result, 0, sizeof(result));
+static int32_t mw_se_derivative_values(
+    mw_se_handle *handle, mw_func *func, const uint32_t *unknowns,
+    int32_t n_unknowns, const uint32_t *knowns, int32_t n_knowns,
+    const double *seed, int32_t n_seed, double *out, int32_t capacity,
+    int32_t *count) {
+  return mw_g_derivative(handle->api, handle->context, &handle->resource, func,
+                         unknowns, n_unknowns, knowns, n_knowns, seed, n_seed,
+                         out, capacity, count, "derivative failed");
+}
+
+int32_t moonfmi_wasmtime_se_directional_derivative_values(
+    void *raw, const uint32_t *unknowns, int32_t n_unknowns,
+    const uint32_t *knowns, int32_t n_knowns, const double *seed,
+    int32_t n_seed, double *out, int32_t capacity) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  int32_t count = 0;
   int32_t failed =
-      mw_se_call(handle, func, args, 4, &result, 1, "derivative failed");
-  double value = 0.0;
-  if (failed == 0 && result.kind == MW_VAL_RESULT && result.of.result.is_ok &&
-      result.of.result.val != NULL &&
-      result.of.result.val->kind == MW_VAL_LIST &&
-      result.of.result.val->of.list.size >= 1) {
-    mw_val *entries = (mw_val *)result.of.result.val->of.list.data;
-    if (entries[0].kind == MW_VAL_F64) {
-      value = entries[0].of.f64;
-    }
-  }
-  handle->api->resource_delete(args[0].of.resource);
-  handle->api->val_delete(&result);
-  return value;
+      mw_se_derivative_values(handle, &handle->get_directional_derivative,
+                              unknowns, n_unknowns, knowns, n_knowns, seed,
+                              n_seed, out, capacity, &count);
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_se_adjoint_derivative_values(
+    void *raw, const uint32_t *unknowns, int32_t n_unknowns,
+    const uint32_t *knowns, int32_t n_knowns, const double *seed,
+    int32_t n_seed, double *out, int32_t capacity) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_se_derivative_values(
+      handle, &handle->get_adjoint_derivative, unknowns, n_unknowns, knowns,
+      n_knowns, seed, n_seed, out, capacity, &count);
+  return failed == 0 ? count : -1;
 }
 
 double moonfmi_wasmtime_se_directional_derivative(void *raw, double seed) {
   mw_se_handle *handle = (mw_se_handle *)raw;
-  return mw_se_derivative(handle, &handle->get_directional_derivative, seed);
+  uint32_t unknown = 2;
+  uint32_t known = 0;
+  double out[1] = {0.0};
+  int32_t count = 0;
+  if (mw_se_derivative_values(handle, &handle->get_directional_derivative,
+                              &unknown, 1, &known, 1, &seed, 1, out, 1,
+                              &count) != 0 ||
+      count < 1) {
+    return 0.0;
+  }
+  return out[0];
 }
 
 double moonfmi_wasmtime_se_adjoint_derivative(void *raw, double seed) {
   mw_se_handle *handle = (mw_se_handle *)raw;
-  return mw_se_derivative(handle, &handle->get_adjoint_derivative, seed);
+  uint32_t unknown = 2;
+  uint32_t known = 0;
+  double out[1] = {0.0};
+  int32_t count = 0;
+  if (mw_se_derivative_values(handle, &handle->get_adjoint_derivative, &unknown,
+                              1, &known, 1, &seed, 1, out, 1, &count) != 0 ||
+      count < 1) {
+    return 0.0;
+  }
+  return out[0];
 }
 /* ---- SE FMU state and counts ------------------------------------------- */
 
@@ -6387,4 +6902,936 @@ uint64_t moonfmi_wasmtime_se_first_dependency(void *raw, uint32_t reference) {
   handle->api->resource_delete(args[0].of.resource);
   handle->api->val_delete(&result);
   return count;
+}
+
+/* ---- SE list-shaped channels --------------------------------------------
+   The scheduled-execution WIT takes list<value-reference> plus list<T> and
+   returns list<T>. These entry points marshal whole lists; upstream lets one
+   reference cover several values (array variables), so the value count is
+   independent of the reference count. */
+
+/* ---- SE list-shaped channels --------------------------------------------
+   The scheduled-execution WIT takes list<value-reference> plus list<T> and
+   returns list<T>. These entry points marshal whole lists through the
+   shared mw_g_batch_* helpers. */
+
+static int32_t mw_se_batch_set(mw_se_handle *handle, mw_func *func,
+                               const uint32_t *references,
+                               int32_t n_references, mw_val *values,
+                               int32_t n_values, const char *what) {
+  return mw_g_batch_set(handle->api, handle->context, &handle->resource, func,
+                        references, n_references, values, n_values, what);
+}
+
+static int32_t mw_se_batch_get(mw_se_handle *handle, mw_func *func,
+                               const uint32_t *references,
+                               int32_t n_references, mw_val *out,
+                               int32_t capacity, int32_t *count_out,
+                               const char *what) {
+  return mw_g_batch_read(handle->api, handle->context, &handle->resource,
+                         func, references, n_references, out, capacity,
+                         count_out, what);
+}
+
+/* Fixed-width integer channels share one marshalling shape; the value kind
+   and the target field differ per type. */
+#define MW_SE_BATCH_INT(suffix, mwkind, field, ctype)                          \
+  int32_t moonfmi_wasmtime_se_set_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      const ctype *values, int32_t n_values) {                                 \
+    mw_se_handle *handle = (mw_se_handle *)raw;                                \
+    if (values == NULL || n_values <= 0) {                                     \
+      mw_set_error("set-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items =                                                            \
+        (mw_val *)calloc((size_t)n_values, sizeof(mw_val));                    \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    for (int32_t i = 0; i < n_values; i++) {                                   \
+      items[i].kind = mwkind;                                                  \
+      items[i].of.field = values[i];                                           \
+    }                                                                          \
+    int32_t failed =                                                           \
+        mw_se_batch_set(handle, &handle->set_##suffix, references,             \
+                        n_references, items, n_values, "set-" #suffix " failed");\
+    free(items);                                                               \
+    return failed;                                                             \
+  }                                                                            \
+  int32_t moonfmi_wasmtime_se_get_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      ctype *out, int32_t capacity) {                                          \
+    mw_se_handle *handle = (mw_se_handle *)raw;                                \
+    if (out == NULL || capacity <= 0) {                                        \
+      mw_set_error("get-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));        \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    int32_t count = 0;                                                         \
+    int32_t failed =                                                           \
+        mw_se_batch_get(handle, &handle->get_##suffix, references,             \
+                        n_references, items, capacity, &count,                 \
+                        "get-" #suffix " failed");                             \
+    if (failed == 0) {                                                         \
+      for (int32_t i = 0; i < count; i++) {                                    \
+        if (items[i].kind != mwkind) {                                         \
+          mw_set_error("get-" #suffix " returned an unexpected value kind");   \
+          failed = -1;                                                         \
+          break;                                                               \
+        }                                                                      \
+        out[i] = (ctype)items[i].of.field;                                     \
+      }                                                                        \
+    }                                                                          \
+    free(items);                                                               \
+    return failed == 0 ? count : -1;                                           \
+  }
+
+MW_SE_BATCH_INT(int8, MW_VAL_S8, s8, int32_t)
+MW_SE_BATCH_INT(int16, MW_VAL_S16, s16, int32_t)
+MW_SE_BATCH_INT(int32, MW_VAL_S32, s32, int32_t)
+MW_SE_BATCH_INT(int64, MW_VAL_S64, s64, int64_t)
+MW_SE_BATCH_INT(uint8, MW_VAL_U8, u8, uint32_t)
+MW_SE_BATCH_INT(uint16, MW_VAL_U16, u16, uint32_t)
+MW_SE_BATCH_INT(uint32, MW_VAL_U32, u32, uint32_t)
+MW_SE_BATCH_INT(uint64, MW_VAL_U64, u64, uint64_t)
+
+#undef MW_SE_BATCH_INT
+
+#define MW_SE_BATCH_REAL(suffix, mwkind, field, ctype, cast)                   \
+  int32_t moonfmi_wasmtime_se_set_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      const double *values, int32_t n_values) {                                \
+    mw_se_handle *handle = (mw_se_handle *)raw;                                \
+    if (values == NULL || n_values <= 0) {                                     \
+      mw_set_error("set-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items =                                                            \
+        (mw_val *)calloc((size_t)n_values, sizeof(mw_val));                    \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    for (int32_t i = 0; i < n_values; i++) {                                   \
+      items[i].kind = mwkind;                                                  \
+      items[i].of.field = cast;                                                \
+    }                                                                          \
+    int32_t failed =                                                           \
+        mw_se_batch_set(handle, &handle->set_##suffix, references,             \
+                        n_references, items, n_values, "set-" #suffix " failed");\
+    free(items);                                                               \
+    return failed;                                                             \
+  }                                                                            \
+  int32_t moonfmi_wasmtime_se_get_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      double *out, int32_t capacity) {                                         \
+    mw_se_handle *handle = (mw_se_handle *)raw;                                \
+    if (out == NULL || capacity <= 0) {                                        \
+      mw_set_error("get-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));        \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    int32_t count = 0;                                                         \
+    int32_t failed =                                                           \
+        mw_se_batch_get(handle, &handle->get_##suffix, references,             \
+                        n_references, items, capacity, &count,                 \
+                        "get-" #suffix " failed");                             \
+    if (failed == 0) {                                                         \
+      for (int32_t i = 0; i < count; i++) {                                    \
+        if (items[i].kind != mwkind) {                                         \
+          mw_set_error("get-" #suffix " returned an unexpected value kind");   \
+          failed = -1;                                                         \
+          break;                                                               \
+        }                                                                      \
+        out[i] = (double)items[i].of.field;                                    \
+      }                                                                        \
+    }                                                                          \
+    free(items);                                                               \
+    return failed == 0 ? count : -1;                                           \
+  }
+
+MW_SE_BATCH_REAL(float32, MW_VAL_F32, f32, float, (float)values[i])
+MW_SE_BATCH_REAL(float64, MW_VAL_F64, f64, double, values[i])
+MW_SE_BATCH_REAL(shift_decimal, MW_VAL_F64, f64, double, values[i])
+
+#undef MW_SE_BATCH_REAL
+
+int32_t moonfmi_wasmtime_se_set_boolean_values(
+    void *raw, const uint32_t *references, int32_t n_references,
+    const int32_t *values, int32_t n_values) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  if (values == NULL || n_values <= 0) {
+    mw_set_error("set-boolean failed");
+    return -1;
+  }
+  mw_val *items = (mw_val *)calloc((size_t)n_values, sizeof(mw_val));
+  if (items == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < n_values; i++) {
+    items[i].kind = MW_VAL_BOOL;
+    items[i].of.boolean = values[i] != 0;
+  }
+  int32_t failed =
+      mw_se_batch_set(handle, &handle->set_boolean, references, n_references,
+                      items, n_values, "set-boolean failed");
+  free(items);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_se_get_boolean_values(void *raw,
+                                               const uint32_t *references,
+                                               int32_t n_references,
+                                               int32_t *out, int32_t capacity) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  if (out == NULL || capacity <= 0) {
+    mw_set_error("get-boolean failed");
+    return -1;
+  }
+  mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));
+  if (items == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  int32_t count = 0;
+  int32_t failed = mw_se_batch_get(handle, &handle->get_boolean, references,
+                                   n_references, items, capacity, &count,
+                                   "get-boolean failed");
+  if (failed == 0) {
+    for (int32_t i = 0; i < count; i++) {
+      if (items[i].kind != MW_VAL_BOOL) {
+        mw_set_error("get-boolean returned an unexpected value kind");
+        failed = -1;
+        break;
+      }
+      out[i] = items[i].of.boolean ? 1 : 0;
+    }
+  }
+  free(items);
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_se_set_clock_values(
+    void *raw, const uint32_t *references, int32_t n_references,
+    const int32_t *values, int32_t n_values) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  if (values == NULL || n_values <= 0) {
+    mw_set_error("set-clock failed");
+    return -1;
+  }
+  mw_val *items = (mw_val *)calloc((size_t)n_values, sizeof(mw_val));
+  if (items == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < n_values; i++) {
+    items[i].kind = MW_VAL_BOOL;
+    items[i].of.boolean = values[i] != 0;
+  }
+  int32_t failed = mw_se_batch_set(handle, &handle->set_clock, references,
+                                   n_references, items, n_values,
+                                   "set-clock failed");
+  free(items);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_se_get_clock_values(void *raw,
+                                             const uint32_t *references,
+                                             int32_t n_references,
+                                             int32_t *out, int32_t capacity) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  if (out == NULL || capacity <= 0) {
+    mw_set_error("get-clock failed");
+    return -1;
+  }
+  mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));
+  if (items == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  int32_t count = 0;
+  int32_t failed = mw_se_batch_get(handle, &handle->get_clock, references,
+                                   n_references, items, capacity, &count,
+                                   "get-clock failed");
+  if (failed == 0) {
+    for (int32_t i = 0; i < count; i++) {
+      if (items[i].kind != MW_VAL_BOOL) {
+        mw_set_error("get-clock returned an unexpected value kind");
+        failed = -1;
+        break;
+      }
+      out[i] = items[i].of.boolean ? 1 : 0;
+    }
+  }
+  free(items);
+  return failed == 0 ? count : -1;
+}
+
+/* ---- ME list-shaped channels --------------------------------------------
+   Same WIT shape as SE (list<value-reference> + list<T>), so the entry points
+   reuse the shared mw_g_batch_* helpers. */
+
+#define MW_ME_BATCH_INT(suffix, mwkind, field, ctype)                          \
+  int32_t moonfmi_wasmtime_me_set_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      const ctype *values, int32_t n_values) {                                 \
+    mw_me_handle *handle = (mw_me_handle *)raw;                                \
+    if (values == NULL || n_values <= 0) {                                     \
+      mw_set_error("set-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items =                                                            \
+        (mw_val *)calloc((size_t)n_values, sizeof(mw_val));                    \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    for (int32_t i = 0; i < n_values; i++) {                                   \
+      items[i].kind = mwkind;                                                  \
+      items[i].of.field = values[i];                                           \
+    }                                                                          \
+    int32_t failed = mw_g_batch_set(                                           \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->set_##suffix, references, n_references, items, n_values,       \
+        "set-" #suffix " failed");                                             \
+    free(items);                                                               \
+    return failed;                                                             \
+  }                                                                            \
+  int32_t moonfmi_wasmtime_me_get_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      ctype *out, int32_t capacity) {                                          \
+    mw_me_handle *handle = (mw_me_handle *)raw;                                \
+    if (out == NULL || capacity <= 0) {                                        \
+      mw_set_error("get-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));        \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    int32_t count = 0;                                                         \
+    int32_t failed = mw_g_batch_read(                                          \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->get_##suffix, references, n_references, items, capacity,       \
+        &count, "get-" #suffix " failed");                                     \
+    if (failed == 0) {                                                         \
+      for (int32_t i = 0; i < count; i++) {                                    \
+        if (items[i].kind != mwkind) {                                         \
+          mw_set_error("get-" #suffix " returned an unexpected value kind");   \
+          failed = -1;                                                         \
+          break;                                                               \
+        }                                                                      \
+        out[i] = (ctype)items[i].of.field;                                     \
+      }                                                                        \
+    }                                                                          \
+    free(items);                                                               \
+    return failed == 0 ? count : -1;                                           \
+  }
+
+MW_ME_BATCH_INT(int8, MW_VAL_S8, s8, int32_t)
+MW_ME_BATCH_INT(int16, MW_VAL_S16, s16, int32_t)
+MW_ME_BATCH_INT(int32, MW_VAL_S32, s32, int32_t)
+MW_ME_BATCH_INT(int64, MW_VAL_S64, s64, int64_t)
+MW_ME_BATCH_INT(uint8, MW_VAL_U8, u8, uint32_t)
+MW_ME_BATCH_INT(uint16, MW_VAL_U16, u16, uint32_t)
+MW_ME_BATCH_INT(uint32, MW_VAL_U32, u32, uint32_t)
+MW_ME_BATCH_INT(uint64, MW_VAL_U64, u64, uint64_t)
+
+#undef MW_ME_BATCH_INT
+
+#define MW_ME_BATCH_REAL(suffix, mwkind, field, cast)                          \
+  int32_t moonfmi_wasmtime_me_set_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      const double *values, int32_t n_values) {                                \
+    mw_me_handle *handle = (mw_me_handle *)raw;                                \
+    if (values == NULL || n_values <= 0) {                                     \
+      mw_set_error("set-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items =                                                            \
+        (mw_val *)calloc((size_t)n_values, sizeof(mw_val));                    \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    for (int32_t i = 0; i < n_values; i++) {                                   \
+      items[i].kind = mwkind;                                                  \
+      items[i].of.field = cast;                                                \
+    }                                                                          \
+    int32_t failed = mw_g_batch_set(                                           \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->set_##suffix, references, n_references, items, n_values,       \
+        "set-" #suffix " failed");                                             \
+    free(items);                                                               \
+    return failed;                                                             \
+  }                                                                            \
+  int32_t moonfmi_wasmtime_me_get_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      double *out, int32_t capacity) {                                         \
+    mw_me_handle *handle = (mw_me_handle *)raw;                                \
+    if (out == NULL || capacity <= 0) {                                        \
+      mw_set_error("get-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));        \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    int32_t count = 0;                                                         \
+    int32_t failed = mw_g_batch_read(                                          \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->get_##suffix, references, n_references, items, capacity,       \
+        &count, "get-" #suffix " failed");                                     \
+    if (failed == 0) {                                                         \
+      for (int32_t i = 0; i < count; i++) {                                    \
+        if (items[i].kind != mwkind) {                                         \
+          mw_set_error("get-" #suffix " returned an unexpected value kind");   \
+          failed = -1;                                                         \
+          break;                                                               \
+        }                                                                      \
+        out[i] = (double)items[i].of.field;                                    \
+      }                                                                        \
+    }                                                                          \
+    free(items);                                                               \
+    return failed == 0 ? count : -1;                                           \
+  }
+
+MW_ME_BATCH_REAL(float32, MW_VAL_F32, f32, (float)values[i])
+MW_ME_BATCH_REAL(float64, MW_VAL_F64, f64, values[i])
+MW_ME_BATCH_REAL(shift_decimal, MW_VAL_F64, f64, values[i])
+
+#undef MW_ME_BATCH_REAL
+
+#define MW_ME_BATCH_FLAG(suffix, field)                                        \
+  int32_t moonfmi_wasmtime_me_set_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      const int32_t *values, int32_t n_values) {                               \
+    mw_me_handle *handle = (mw_me_handle *)raw;                                \
+    if (values == NULL || n_values <= 0) {                                     \
+      mw_set_error("set-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items =                                                            \
+        (mw_val *)calloc((size_t)n_values, sizeof(mw_val));                    \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    for (int32_t i = 0; i < n_values; i++) {                                   \
+      items[i].kind = MW_VAL_BOOL;                                             \
+      items[i].of.boolean = values[i] != 0;                                    \
+    }                                                                          \
+    int32_t failed = mw_g_batch_set(                                           \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->set_##field, references, n_references, items, n_values,        \
+        "set-" #suffix " failed");                                             \
+    free(items);                                                               \
+    return failed;                                                             \
+  }                                                                            \
+  int32_t moonfmi_wasmtime_me_get_##suffix##_values(                           \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      int32_t *out, int32_t capacity) {                                        \
+    mw_me_handle *handle = (mw_me_handle *)raw;                                \
+    if (out == NULL || capacity <= 0) {                                        \
+      mw_set_error("get-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));        \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    int32_t count = 0;                                                         \
+    int32_t failed = mw_g_batch_read(                                          \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->get_##field, references, n_references, items, capacity,        \
+        &count, "get-" #suffix " failed");                                     \
+    if (failed == 0) {                                                         \
+      for (int32_t i = 0; i < count; i++) {                                    \
+        if (items[i].kind != MW_VAL_BOOL) {                                    \
+          mw_set_error("get-" #suffix " returned an unexpected value kind");   \
+          failed = -1;                                                         \
+          break;                                                               \
+        }                                                                      \
+        out[i] = items[i].of.boolean ? 1 : 0;                                  \
+      }                                                                        \
+    }                                                                          \
+    free(items);                                                               \
+    return failed == 0 ? count : -1;                                           \
+  }
+
+MW_ME_BATCH_FLAG(boolean, boolean)
+MW_ME_BATCH_FLAG(clock, clock)
+
+#undef MW_ME_BATCH_FLAG
+
+/* ---- CS list-shaped channels -------------------------------------------
+   Same WIT shape as ME/SE (list<value-reference> + list<T>), so the entry
+   points reuse the shared mw_g_batch_* helpers. */
+
+#define MW_CS_BATCH_INT(suffix, mwkind, field, ctype)                          \
+  int32_t moonfmi_wasmtime_set_##suffix##_values(                              \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      const ctype *values, int32_t n_values) {                                 \
+    mw_component_handle *handle = (mw_component_handle *)raw;                  \
+    if (values == NULL || n_values <= 0) {                                     \
+      mw_set_error("set-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items =                                                            \
+        (mw_val *)calloc((size_t)n_values, sizeof(mw_val));                    \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    for (int32_t i = 0; i < n_values; i++) {                                   \
+      items[i].kind = mwkind;                                                  \
+      items[i].of.field = values[i];                                           \
+    }                                                                          \
+    int32_t failed = mw_g_batch_set(                                           \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->set_##suffix, references, n_references, items, n_values,       \
+        "set-" #suffix " failed");                                             \
+    free(items);                                                               \
+    return failed;                                                             \
+  }                                                                            \
+  int32_t moonfmi_wasmtime_get_##suffix##_values(                              \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      ctype *out, int32_t capacity) {                                          \
+    mw_component_handle *handle = (mw_component_handle *)raw;                  \
+    if (out == NULL || capacity <= 0) {                                        \
+      mw_set_error("get-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));        \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    int32_t count = 0;                                                         \
+    int32_t failed = mw_g_batch_read(                                          \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->get_##suffix, references, n_references, items, capacity,       \
+        &count, "get-" #suffix " failed");                                     \
+    if (failed == 0) {                                                         \
+      for (int32_t i = 0; i < count; i++) {                                    \
+        if (items[i].kind != mwkind) {                                         \
+          mw_set_error("get-" #suffix " returned an unexpected value kind");   \
+          failed = -1;                                                         \
+          break;                                                               \
+        }                                                                      \
+        out[i] = (ctype)items[i].of.field;                                     \
+      }                                                                        \
+    }                                                                          \
+    free(items);                                                               \
+    return failed == 0 ? count : -1;                                           \
+  }
+
+MW_CS_BATCH_INT(int8, MW_VAL_S8, s8, int32_t)
+MW_CS_BATCH_INT(int16, MW_VAL_S16, s16, int32_t)
+MW_CS_BATCH_INT(int32, MW_VAL_S32, s32, int32_t)
+MW_CS_BATCH_INT(int64, MW_VAL_S64, s64, int64_t)
+MW_CS_BATCH_INT(uint8, MW_VAL_U8, u8, uint32_t)
+MW_CS_BATCH_INT(uint16, MW_VAL_U16, u16, uint32_t)
+MW_CS_BATCH_INT(uint32, MW_VAL_U32, u32, uint32_t)
+MW_CS_BATCH_INT(uint64, MW_VAL_U64, u64, uint64_t)
+
+#undef MW_CS_BATCH_INT
+
+#define MW_CS_BATCH_REAL(suffix, mwkind, field, cast)                          \
+  int32_t moonfmi_wasmtime_set_##suffix##_values(                              \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      const double *values, int32_t n_values) {                                \
+    mw_component_handle *handle = (mw_component_handle *)raw;                  \
+    if (values == NULL || n_values <= 0) {                                     \
+      mw_set_error("set-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items =                                                            \
+        (mw_val *)calloc((size_t)n_values, sizeof(mw_val));                    \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    for (int32_t i = 0; i < n_values; i++) {                                   \
+      items[i].kind = mwkind;                                                  \
+      items[i].of.field = cast;                                                \
+    }                                                                          \
+    int32_t failed = mw_g_batch_set(                                           \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->set_##suffix, references, n_references, items, n_values,       \
+        "set-" #suffix " failed");                                             \
+    free(items);                                                               \
+    return failed;                                                             \
+  }                                                                            \
+  int32_t moonfmi_wasmtime_get_##suffix##_values(                              \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      double *out, int32_t capacity) {                                         \
+    mw_component_handle *handle = (mw_component_handle *)raw;                  \
+    if (out == NULL || capacity <= 0) {                                        \
+      mw_set_error("get-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));        \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    int32_t count = 0;                                                         \
+    int32_t failed = mw_g_batch_read(                                          \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->get_##suffix, references, n_references, items, capacity,       \
+        &count, "get-" #suffix " failed");                                     \
+    if (failed == 0) {                                                         \
+      for (int32_t i = 0; i < count; i++) {                                    \
+        if (items[i].kind != mwkind) {                                         \
+          mw_set_error("get-" #suffix " returned an unexpected value kind");   \
+          failed = -1;                                                         \
+          break;                                                               \
+        }                                                                      \
+        out[i] = (double)items[i].of.field;                                    \
+      }                                                                        \
+    }                                                                          \
+    free(items);                                                               \
+    return failed == 0 ? count : -1;                                           \
+  }
+
+MW_CS_BATCH_REAL(float32, MW_VAL_F32, f32, (float)values[i])
+MW_CS_BATCH_REAL(float64, MW_VAL_F64, f64, values[i])
+MW_CS_BATCH_REAL(shift_decimal, MW_VAL_F64, f64, values[i])
+
+#undef MW_CS_BATCH_REAL
+
+#define MW_CS_BATCH_FLAG(suffix, field)                                        \
+  int32_t moonfmi_wasmtime_set_##suffix##_values(                              \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      const int32_t *values, int32_t n_values) {                               \
+    mw_component_handle *handle = (mw_component_handle *)raw;                  \
+    if (values == NULL || n_values <= 0) {                                     \
+      mw_set_error("set-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items =                                                            \
+        (mw_val *)calloc((size_t)n_values, sizeof(mw_val));                    \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    for (int32_t i = 0; i < n_values; i++) {                                   \
+      items[i].kind = MW_VAL_BOOL;                                             \
+      items[i].of.boolean = values[i] != 0;                                    \
+    }                                                                          \
+    int32_t failed = mw_g_batch_set(                                           \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->set_##field, references, n_references, items, n_values,        \
+        "set-" #suffix " failed");                                             \
+    free(items);                                                               \
+    return failed;                                                             \
+  }                                                                            \
+  int32_t moonfmi_wasmtime_get_##suffix##_values(                              \
+      void *raw, const uint32_t *references, int32_t n_references,             \
+      int32_t *out, int32_t capacity) {                                        \
+    mw_component_handle *handle = (mw_component_handle *)raw;                  \
+    if (out == NULL || capacity <= 0) {                                        \
+      mw_set_error("get-" #suffix " failed");                                  \
+      return -1;                                                               \
+    }                                                                          \
+    mw_val *items = (mw_val *)calloc((size_t)capacity, sizeof(mw_val));        \
+    if (items == NULL) {                                                       \
+      mw_set_error("out of memory");                                           \
+      return -1;                                                               \
+    }                                                                          \
+    int32_t count = 0;                                                         \
+    int32_t failed = mw_g_batch_read(                                          \
+        handle->api, handle->context, &handle->resource,                       \
+        &handle->get_##field, references, n_references, items, capacity,        \
+        &count, "get-" #suffix " failed");                                     \
+    if (failed == 0) {                                                         \
+      for (int32_t i = 0; i < count; i++) {                                    \
+        if (items[i].kind != MW_VAL_BOOL) {                                    \
+          mw_set_error("get-" #suffix " returned an unexpected value kind");   \
+          failed = -1;                                                         \
+          break;                                                               \
+        }                                                                      \
+        out[i] = items[i].of.boolean ? 1 : 0;                                  \
+      }                                                                        \
+    }                                                                          \
+    free(items);                                                               \
+    return failed == 0 ? count : -1;                                           \
+  }
+
+MW_CS_BATCH_FLAG(boolean, boolean)
+MW_CS_BATCH_FLAG(clock, clock)
+
+#undef MW_CS_BATCH_FLAG
+/* ---- clock interval/shift batch: mw_component_handle ---------------------------------- */
+
+int32_t moonfmi_wasmtime_set_interval_decimal_values(void *raw, const uint32_t *references,
+                                     int32_t n_references,
+                                     const double *values, int32_t n_values) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  if (values == NULL || n_values <= 0) {
+    mw_set_error("set-interval-decimal failed");
+    return -1;
+  }
+  mw_val *items = (mw_val *)calloc((size_t)n_values, sizeof(mw_val));
+  if (items == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < n_values; i++) {
+    items[i].kind = MW_VAL_F64;
+    items[i].of.f64 = values[i];
+  }
+  int32_t failed = mw_g_batch_set(
+      handle->api, handle->context, &handle->resource,
+      &handle->set_interval_decimal, references, n_references, items, n_values,
+      "set-interval-decimal failed");
+  free(items);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_get_interval_decimal_values(void *raw, const uint32_t *references,
+                                     int32_t n_references, double *values,
+                                     int32_t *qualifiers, int32_t capacity) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_g_decimal_batch_read(
+      handle->api, handle->context, &handle->resource,
+      &handle->get_interval_decimal, references, n_references, values,
+      qualifiers, capacity, &count, "get-interval-decimal failed");
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_set_shift_fraction_values(void *raw, const uint32_t *references,
+                                   int32_t n_references,
+                                   const uint64_t *counters,
+                                   const uint64_t *resolutions,
+                                   int32_t n_values) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_g_fraction_batch_set(
+      handle->api, handle->context, &handle->resource,
+      &handle->set_shift_fraction, references, n_references, counters,
+      resolutions, n_values, "set-shift-fraction failed");
+}
+
+int32_t moonfmi_wasmtime_get_shift_fraction_values(void *raw, const uint32_t *references,
+                                   int32_t n_references, uint64_t *counters,
+                                   uint64_t *resolutions, int32_t capacity) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_g_fraction_batch_read(
+      handle->api, handle->context, &handle->resource,
+      &handle->get_shift_fraction, references, n_references, counters,
+      resolutions, NULL, capacity, &count, "get-shift-fraction failed");
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_set_interval_fraction_values(
+    void *raw, const uint32_t *references, int32_t n_references,
+    const uint64_t *counters, const uint64_t *resolutions, int32_t n_values) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  return mw_g_fraction_batch_set(
+      handle->api, handle->context, &handle->resource,
+      &handle->set_interval_fraction, references, n_references, counters,
+      resolutions, n_values, "set-interval-fraction failed");
+}
+
+int32_t moonfmi_wasmtime_get_interval_fraction_values(
+    void *raw, const uint32_t *references, int32_t n_references,
+    uint64_t *counters, uint64_t *resolutions, int32_t *qualifiers,
+    int32_t capacity) {
+  mw_component_handle *handle = (mw_component_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_g_fraction_batch_read(
+      handle->api, handle->context, &handle->resource,
+      &handle->get_interval_fraction, references, n_references, counters,
+      resolutions, qualifiers, capacity, &count,
+      "get-interval-fraction failed");
+  return failed == 0 ? count : -1;
+}
+/* ---- clock interval/shift batch: mw_me_handle ---------------------------------- */
+
+int32_t moonfmi_wasmtime_me_set_interval_decimal_values(void *raw, const uint32_t *references,
+                                     int32_t n_references,
+                                     const double *values, int32_t n_values) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  if (values == NULL || n_values <= 0) {
+    mw_set_error("set-interval-decimal failed");
+    return -1;
+  }
+  mw_val *items = (mw_val *)calloc((size_t)n_values, sizeof(mw_val));
+  if (items == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < n_values; i++) {
+    items[i].kind = MW_VAL_F64;
+    items[i].of.f64 = values[i];
+  }
+  int32_t failed = mw_g_batch_set(
+      handle->api, handle->context, &handle->resource,
+      &handle->set_interval_decimal, references, n_references, items, n_values,
+      "set-interval-decimal failed");
+  free(items);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_me_get_interval_decimal_values(void *raw, const uint32_t *references,
+                                     int32_t n_references, double *values,
+                                     int32_t *qualifiers, int32_t capacity) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_g_decimal_batch_read(
+      handle->api, handle->context, &handle->resource,
+      &handle->get_interval_decimal, references, n_references, values,
+      qualifiers, capacity, &count, "get-interval-decimal failed");
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_me_set_shift_fraction_values(void *raw, const uint32_t *references,
+                                   int32_t n_references,
+                                   const uint64_t *counters,
+                                   const uint64_t *resolutions,
+                                   int32_t n_values) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  return mw_g_fraction_batch_set(
+      handle->api, handle->context, &handle->resource,
+      &handle->set_shift_fraction, references, n_references, counters,
+      resolutions, n_values, "set-shift-fraction failed");
+}
+
+int32_t moonfmi_wasmtime_me_get_shift_fraction_values(void *raw, const uint32_t *references,
+                                   int32_t n_references, uint64_t *counters,
+                                   uint64_t *resolutions, int32_t capacity) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_g_fraction_batch_read(
+      handle->api, handle->context, &handle->resource,
+      &handle->get_shift_fraction, references, n_references, counters,
+      resolutions, NULL, capacity, &count, "get-shift-fraction failed");
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_me_set_interval_fraction_values(
+    void *raw, const uint32_t *references, int32_t n_references,
+    const uint64_t *counters, const uint64_t *resolutions, int32_t n_values) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  return mw_g_fraction_batch_set(
+      handle->api, handle->context, &handle->resource,
+      &handle->set_interval_fraction, references, n_references, counters,
+      resolutions, n_values, "set-interval-fraction failed");
+}
+
+int32_t moonfmi_wasmtime_me_get_interval_fraction_values(
+    void *raw, const uint32_t *references, int32_t n_references,
+    uint64_t *counters, uint64_t *resolutions, int32_t *qualifiers,
+    int32_t capacity) {
+  mw_me_handle *handle = (mw_me_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_g_fraction_batch_read(
+      handle->api, handle->context, &handle->resource,
+      &handle->get_interval_fraction, references, n_references, counters,
+      resolutions, qualifiers, capacity, &count,
+      "get-interval-fraction failed");
+  return failed == 0 ? count : -1;
+}
+/* ---- clock interval/shift batch: mw_se_handle ---------------------------------- */
+
+int32_t moonfmi_wasmtime_se_set_interval_decimal_values(void *raw, const uint32_t *references,
+                                     int32_t n_references,
+                                     const double *values, int32_t n_values) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  if (values == NULL || n_values <= 0) {
+    mw_set_error("set-interval-decimal failed");
+    return -1;
+  }
+  mw_val *items = (mw_val *)calloc((size_t)n_values, sizeof(mw_val));
+  if (items == NULL) {
+    mw_set_error("out of memory");
+    return -1;
+  }
+  for (int32_t i = 0; i < n_values; i++) {
+    items[i].kind = MW_VAL_F64;
+    items[i].of.f64 = values[i];
+  }
+  int32_t failed = mw_g_batch_set(
+      handle->api, handle->context, &handle->resource,
+      &handle->set_interval_decimal, references, n_references, items, n_values,
+      "set-interval-decimal failed");
+  free(items);
+  return failed;
+}
+
+int32_t moonfmi_wasmtime_se_get_interval_decimal_values(void *raw, const uint32_t *references,
+                                     int32_t n_references, double *values,
+                                     int32_t *qualifiers, int32_t capacity) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_g_decimal_batch_read(
+      handle->api, handle->context, &handle->resource, &handle->get_interval,
+      references, n_references, values, qualifiers, capacity, &count,
+      "get-interval-decimal failed");
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_se_set_shift_fraction_values(void *raw, const uint32_t *references,
+                                   int32_t n_references,
+                                   const uint64_t *counters,
+                                   const uint64_t *resolutions,
+                                   int32_t n_values) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_g_fraction_batch_set(
+      handle->api, handle->context, &handle->resource,
+      &handle->set_shift_fraction, references, n_references, counters,
+      resolutions, n_values, "set-shift-fraction failed");
+}
+
+int32_t moonfmi_wasmtime_se_get_shift_fraction_values(void *raw, const uint32_t *references,
+                                   int32_t n_references, uint64_t *counters,
+                                   uint64_t *resolutions, int32_t capacity) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_g_fraction_batch_read(
+      handle->api, handle->context, &handle->resource,
+      &handle->get_shift_fraction, references, n_references, counters,
+      resolutions, NULL, capacity, &count, "get-shift-fraction failed");
+  return failed == 0 ? count : -1;
+}
+
+int32_t moonfmi_wasmtime_se_set_interval_fraction_values(
+    void *raw, const uint32_t *references, int32_t n_references,
+    const uint64_t *counters, const uint64_t *resolutions, int32_t n_values) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  return mw_g_fraction_batch_set(
+      handle->api, handle->context, &handle->resource,
+      &handle->set_interval_fraction, references, n_references, counters,
+      resolutions, n_values, "set-interval-fraction failed");
+}
+
+int32_t moonfmi_wasmtime_se_get_interval_fraction_values(
+    void *raw, const uint32_t *references, int32_t n_references,
+    uint64_t *counters, uint64_t *resolutions, int32_t *qualifiers,
+    int32_t capacity) {
+  mw_se_handle *handle = (mw_se_handle *)raw;
+  int32_t count = 0;
+  int32_t failed = mw_g_fraction_batch_read(
+      handle->api, handle->context, &handle->resource,
+      &handle->get_interval_fraction, references, n_references, counters,
+      resolutions, qualifiers, capacity, &count,
+      "get-interval-fraction failed");
+  return failed == 0 ? count : -1;
 }

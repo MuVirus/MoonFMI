@@ -34,6 +34,7 @@ priv struct CsState {
   mut umi : UInt
   mut u32v : UInt
   mut ui : UInt64
+  arrayv : FixedArray[Double]
 }
 
 ///|
@@ -63,7 +64,7 @@ pub fn CoSimulationInstance::instantiate_co_simulation(
   ignore(event_mode_used)
   ignore(early_return_allowed)
   let rep = states.length()
-  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, clockv: false, intervalv: 0.25, shift_counter: 0UL, interval_counter: 0UL, interval_resolution: 1UL, last_derivative: 0.0, shift_resolution: 1UL, shiftv: 0.0, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL })
+  states.push({ u1: 0.0, u2: 0.0, y: 0.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], f32v: 0.0, clockv: false, intervalv: 0.25, shift_counter: 0UL, interval_counter: 0UL, interval_resolution: 1UL, last_derivative: 0.0, shift_resolution: 1UL, shiftv: 0.0, smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, arrayv: FixedArray::make(3, 0.0) })
   if logging_on {
     @callbacks.log_message(
       instance_name,
@@ -103,11 +104,28 @@ pub fn CoSimulationInstance::set_float64(
   values : FixedArray[Double],
 ) -> @types.Status {
   let state = state_of(self)
-  for index, reference in value_references {
-    let value = values[index]
+  let mut position = 0
+  for reference in value_references {
     match reference {
-      0 => state.u1 = value
-      1 => state.u2 = value
+      0 => {
+        if position >= values.length() {
+          return @types.Status::ERROR
+        }
+        state.u1 = values[position]
+        position += 1
+      }
+      1 => {
+        if position >= values.length() {
+          return @types.Status::ERROR
+        }
+        state.u2 = values[position]
+        position += 1
+      }
+      40 =>
+        for index = 0; index < 3 && position < values.length(); index = index + 1 {
+          state.arrayv[index] = values[position]
+          position += 1
+        }
       _ => return @types.Status::ERROR
     }
   }
@@ -120,19 +138,20 @@ pub fn CoSimulationInstance::get_float64(
   value_references : Array[UInt],
 ) -> Result[FixedArray[Double], @types.Status] {
   let state = state_of(self)
-  let values : FixedArray[Double] = FixedArray::make(
-    value_references.length(),
-    0.0,
-  )
-  for index, reference in value_references {
-    values[index] = match reference {
-      0 => state.u1
-      1 => state.u2
-      2 => state.y
+  let values : Array[Double] = []
+  for reference in value_references {
+    match reference {
+      0 => values.push(state.u1)
+      1 => values.push(state.u2)
+      2 => values.push(state.y)
+      40 =>
+        for index = 0; index < 3; index = index + 1 {
+          values.push(state.arrayv[index])
+        }
       _ => return Err(@types.Status::ERROR)
     }
   }
-  Ok(values)
+  Ok(FixedArray::from_array(values))
 }
 
 ///|
@@ -390,7 +409,11 @@ pub fn CoSimulationInstance::set_debug_logging(
 ) -> @types.Status {
   ignore(self)
   ignore(logging_on)
-  ignore(categories)
+  for category in categories {
+    if category.length() == 0 {
+      return @types.Status::ERROR
+    }
+  }
   @types.Status::OK
 }
 

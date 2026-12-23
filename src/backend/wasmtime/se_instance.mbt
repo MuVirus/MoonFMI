@@ -97,6 +97,20 @@ impl @fmi.SeInstance for WasmSeInstance with fn write_real(
 }
 
 ///|
+impl @fmi.SeInstance for WasmSeInstance with fn read_real_values(
+  self,
+  value_reference,
+  n_values,
+) -> Array[Double] raise @fmi.SimulationError {
+  if n_values <= 0 {
+    return []
+  }
+  self.component.get_float64_values([value_reference], n_values=Some(n_values)) catch {
+    error => raise WasmSeInstance::sim_error("get-float64", error)
+  }
+}
+
+///|
 impl @fmi.SeInstance for WasmSeInstance with fn finish(self) raise @fmi.SimulationError {
   self.component.terminate() catch {
     error => raise WasmSeInstance::sim_error("terminate", error)
@@ -108,4 +122,13 @@ impl @fmi.SeInstance for WasmSeInstance with fn finish(self) raise @fmi.Simulati
 /// Upcast for callers that only need the trait object.
 pub fn WasmSeInstance::as_se(self : WasmSeInstance) -> &@fmi.SeInstance {
   self
+}
+
+///|
+/// The full scheduled-execution driver behind this adapter: typed batch
+/// channels, event/configuration modes, FMU state, dependency and derivative
+/// queries. The instance owns the lifecycle, so drive the component through
+/// this handle and let `finish`/`close` run on the instance.
+pub fn WasmSeInstance::component(self : WasmSeInstance) -> WasmSeComponent {
+  self.component
 }

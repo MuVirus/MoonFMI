@@ -25,6 +25,8 @@ priv struct MeState {
   mut interval_counter : UInt64
   mut interval_resolution : UInt64
   mut intervalv : Double
+  mut clock_active : Bool
+  arrayv : FixedArray[Double]
 }
 
 ///|
@@ -48,7 +50,7 @@ pub fn ModelExchangeInstance::instantiate_model_exchange(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0, shiftv: 0.0, intervalv: 0.25, shift_counter: 0UL, shift_resolution: 1UL, interval_counter: 0UL, interval_resolution: 1UL })
+  states.push({ x: 1.0, time: 0.0, terminated: false, i32v: 0, boolv: false, stringv: "", binaryv: [], smi: 0, si: 0L, u8v: 0, umi: 0U, u32v: 0U, ui: 0UL, f32v: 0.0, shiftv: 0.0, intervalv: 0.25, shift_counter: 0UL, shift_resolution: 1UL, interval_counter: 0UL, interval_resolution: 1UL, clock_active: false, arrayv: FixedArray::make(3, 0.0) })
   if logging_on {
     @callbacks.log_message(
       instance_name,
@@ -183,9 +185,21 @@ pub fn ModelExchangeInstance::set_float64(
   values : FixedArray[Double],
 ) -> @types.Status {
   let state = state_of(self)
-  for index, reference in value_references {
+  let mut position = 0
+  for reference in value_references {
     match reference {
-      0 => state.x = values[index]
+      0 => {
+        if position >= values.length() {
+          return @types.Status::ERROR
+        }
+        state.x = values[position]
+        position += 1
+      }
+      40 =>
+        for index = 0; index < 3 && position < values.length(); index = index + 1 {
+          state.arrayv[index] = values[position]
+          position += 1
+        }
       _ => return @types.Status::ERROR
     }
   }
@@ -198,19 +212,20 @@ pub fn ModelExchangeInstance::get_float64(
   value_references : Array[UInt],
 ) -> Result[FixedArray[Double], @types.Status] {
   let state = state_of(self)
-  let values : FixedArray[Double] = FixedArray::make(
-    value_references.length(),
-    0.0,
-  )
-  for index, reference in value_references {
-    values[index] = match reference {
-      0 => state.x
-      1 => -state.x
-      2 => state.x
+  let values : Array[Double] = []
+  for reference in value_references {
+    match reference {
+      0 => values.push(state.x)
+      1 => values.push(-state.x)
+      2 => values.push(state.x)
+      40 =>
+        for index = 0; index < 3; index = index + 1 {
+          values.push(state.arrayv[index])
+        }
       _ => return Err(@types.Status::ERROR)
     }
   }
-  Ok(values)
+  Ok(FixedArray::from_array(values))
 }
 
 ///|
@@ -267,7 +282,11 @@ pub fn ModelExchangeInstance::set_debug_logging(
 ) -> @types.Status {
   ignore(self)
   ignore(logging_on)
-  ignore(categories)
+  for category in categories {
+    if category.length() == 0 {
+      return @types.Status::ERROR
+    }
+  }
   @types.Status::OK
 }
 
@@ -881,4 +900,36 @@ pub fn ModelExchangeInstance::get_variable_dependencies(
     kind: @types.DependencyKind::DEPENDENT,
   }
   Ok([entry])
+}
+
+///|
+pub fn ModelExchangeInstance::set_clock(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+  values : Array[Bool],
+) -> @types.Status {
+  let state = state_of(self)
+  for index, reference in value_references {
+    if reference != 32U || index >= values.length() {
+      return @types.Status::ERROR
+    }
+    state.clock_active = values[index]
+  }
+  @types.Status::OK
+}
+
+///|
+pub fn ModelExchangeInstance::get_clock(
+  self : ModelExchangeInstance,
+  value_references : Array[UInt],
+) -> Result[Array[Bool], @types.Status] {
+  let state = state_of(self)
+  let values : Array[Bool] = []
+  for reference in value_references {
+    if reference != 32U {
+      return Err(@types.Status::ERROR)
+    }
+    values.push(state.clock_active)
+  }
+  Ok(values)
 }

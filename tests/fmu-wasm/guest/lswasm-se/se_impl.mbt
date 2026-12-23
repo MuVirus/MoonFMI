@@ -25,6 +25,7 @@ priv struct SeState {
   mut interval_counter : Int
   mut shift_counter : Int
   mut terminated : Bool
+  arrayv : FixedArray[Double]
 }
 
 ///|
@@ -48,7 +49,7 @@ pub fn ScheduledExecutionInstance::instantiate_scheduled_execution(
   ignore(resource_path)
   ignore(visible)
   let rep = states.length()
-  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, stringv: "", binaryv: [], i8v: 0, i16v: 0, u8v: 0, u16v: 0, i32v: 0, i64v: 0L, u32v: 0, u64v: 0UL, f32v: 0.0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false })
+  states.push({ y: 0.0, time: 0.0, active: false, interval_pending: true, boolv: false, stringv: "", binaryv: [], i8v: 0, i16v: 0, u8v: 0, u16v: 0, i32v: 0, i64v: 0L, u32v: 0, u64v: 0UL, f32v: 0.0, interval: 0.1, shift: 0.0, interval_counter: 0, shift_counter: 0, terminated: false, arrayv: FixedArray::make(3, 0.0) })
   if logging_on {
     @callbacks.log_message(
       instance_name,
@@ -161,9 +162,21 @@ pub fn ScheduledExecutionInstance::set_float64(
   values : FixedArray[Double],
 ) -> @types.Status {
   let state = state_of(self)
-  for index, reference in value_references {
+  let mut position = 0
+  for reference in value_references {
     match reference {
-      1 => state.y = values[index]
+      1 => {
+        if position >= values.length() {
+          return @types.Status::ERROR
+        }
+        state.y = values[position]
+        position += 1
+      }
+      40 =>
+        for index = 0; index < 3 && position < values.length(); index = index + 1 {
+          state.arrayv[index] = values[position]
+          position += 1
+        }
       _ => return @types.Status::ERROR
     }
   }
@@ -176,17 +189,18 @@ pub fn ScheduledExecutionInstance::get_float64(
   value_references : Array[UInt],
 ) -> Result[FixedArray[Double], @types.Status] {
   let state = state_of(self)
-  let values : FixedArray[Double] = FixedArray::make(
-    value_references.length(),
-    0.0,
-  )
-  for index, reference in value_references {
-    values[index] = match reference {
-      1 => state.y
+  let values : Array[Double] = []
+  for reference in value_references {
+    match reference {
+      1 => values.push(state.y)
+      40 =>
+        for index = 0; index < 3; index = index + 1 {
+          values.push(state.arrayv[index])
+        }
       _ => return Err(@types.Status::ERROR)
     }
   }
-  Ok(values)
+  Ok(FixedArray::from_array(values))
 }
 
 ///|
@@ -212,7 +226,11 @@ pub fn ScheduledExecutionInstance::set_debug_logging(
 ) -> @types.Status {
   ignore(self)
   ignore(logging_on)
-  ignore(categories)
+  for category in categories {
+    if category.length() == 0 {
+      return @types.Status::ERROR
+    }
+  }
   @types.Status::OK
 }
 

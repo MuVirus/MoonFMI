@@ -9,6 +9,7 @@ import {
 
 import {
   "MuVirus/fmi/src/backend/native" @native_backend,
+  "MuVirus/fmi/src/backend/wasmtime" @wasmtime_backend,
   "MuVirus/fmi/src/cli",
   "MuVirus/fmi/src/export",
   "MuVirus/fmi/src/fmi",
